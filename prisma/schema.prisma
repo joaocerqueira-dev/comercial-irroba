@@ -33,6 +33,7 @@ model StorePreview {
   aiProvider       String?
   aiModel          String?
   responses        ClientResponse[]
+  workflow         ProposalWorkflow?
 
   @@index([ownerId, status, createdAt])
   @@index([status, createdAt]) // GET /api/previews: where status order by createdAt
@@ -93,4 +94,33 @@ model AiCredential {
   updatedAt       DateTime @updatedAt
 
   @@unique([userId, purpose])
+}
+
+// Modo "Proposta Lime": artefatos de cada etapa do método da skill-lime (src/lib/proposal).
+model ProposalWorkflow {
+  id         String       @id @default(cuid())
+  previewId  String       @unique
+  preview    StorePreview @relation(fields: [previewId], references: [id], onDelete: Cascade)
+  stage      String       @default("briefing") // briefing | identidade | referencias | plano | aberturas | home | conferencia | entrega
+  briefing   Json?
+  identity   Json?
+  voice      Json?
+  references Json?
+  plan       Json?
+  openings   Json?
+  review     Json?
+  summary    Json?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([updatedAt])
+}
+
+// Memória de gosto (gosto.md da skill): vereditos gerais, sem dados de lojista.
+model TasteVerdict {
+  id        String   @id @default(cuid())
+  kind      String // aprovado | reprovado | so-uma-loja
+  principle String
+  reason    String
+  createdAt DateTime @default(now())
 }
