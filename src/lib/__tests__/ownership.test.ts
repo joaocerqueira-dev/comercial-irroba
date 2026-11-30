@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({
     delete: vi.fn(async () => ({ id: "abc", slug: "loja" })),
     deleteMany: vi.fn(async () => ({ count: 0 })),
   },
+  proposalWorkflow: { findUnique: vi.fn(async () => null), upsert: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const sess = vi.hoisted(() => ({ getUserFromToken: vi.fn() }));
@@ -51,6 +52,8 @@ import { POST as MOBILE } from "@/app/api/previews/[id]/mobile-capture/route";
 import { GET as CSV } from "@/app/api/previews/[id]/csv/route";
 import { POST as AI_IMAGE } from "@/app/api/previews/[id]/ai-image/route";
 import { POST as AI_HTML } from "@/app/api/previews/[id]/ai-html/route";
+import { GET as WF_GET, PATCH as WF_PATCH } from "@/app/api/previews/[id]/workflow/route";
+import { POST as WF_IDENTITY } from "@/app/api/previews/[id]/workflow/identity/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 
 const extracted = makeSampleExtracted();
@@ -79,6 +82,9 @@ const routes: [string, Handler, unknown][] = [
   ["csv", CSV, undefined],
   ["ai-image", AI_IMAGE, { prompt: "banner" }],
   ["ai-html", AI_HTML, { prompt: "um bloco" }],
+  ["GET workflow", WF_GET, undefined],
+  ["PATCH workflow", WF_PATCH, { briefing: { publico: "x" } }],
+  ["POST workflow/identity", WF_IDENTITY, undefined],
 ];
 
 beforeEach(() => {

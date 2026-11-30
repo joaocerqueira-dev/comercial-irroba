@@ -138,6 +138,22 @@ export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopB
           {isSaving ? "Salvando..." : savedNotice ? "Salvo!" : "Salvar Alterações"}
         </button>
 
+        <Link
+          href={`/studio/${id}/proposta`}
+          onClick={(e) => {
+            if (
+              hasUnsavedChanges &&
+              !window.confirm("Você tem alterações não salvas. Deseja sair e descartá-las?")
+            ) {
+              e.preventDefault();
+            }
+          }}
+          className="hidden items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-brand-200 hover:text-brand-700 lg:flex"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Proposta Lime
+        </Link>
+
         <details className="relative lg:hidden">
           <summary className="flex min-h-[36px] cursor-pointer list-none items-center rounded-xl border border-zinc-200 px-3 text-xs font-semibold text-zinc-700">
             Mais
@@ -150,6 +166,12 @@ export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopB
             >
               Compartilhar
             </button>
+            <Link
+              href={`/studio/${id}/proposta`}
+              className="rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
+            >
+              Proposta Lime
+            </Link>
             <Link
               href={`/preview/${slug}`}
               target="_blank"

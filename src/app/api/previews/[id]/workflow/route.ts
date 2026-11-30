@@ -1,0 +1,108 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { canAccessPreview, requireUser } from "@/lib/auth/guard";
+import { limitAuthenticated } from "@/lib/net/rate-limit";
+import { inventedPhrases } from "@/lib/proposal/identity";
+import { BriefingSchema, PROMISE_TYPES, VoiceSchema, type Identity } from "@/lib/proposal/schemas";
+import { advance, checkStages, isReached, READY_STAGES, STAGE_LABELS } from "@/lib/proposal/stages";
+import { loadWorkflow, saveWorkflow, workflowView, type Workflow } from "@/lib/proposal/workflow";
+
+type Ctx = { params: Promise<{ id: string }> };
+const MAX_BODY = 200_000;
+
+/** Da identidade, o usuário só edita o que é julgamento dele; o medido vem da captura. */
+const IdentityEditSchema = z.object({
+  desenhoMarca: z.string().max(400).optional(),
+  fotos: z
+    .array(z.object({ url: z.string().max(4096), classe: z.enum(["A", "B", "C"]).nullable(), motivo: z.string().max(200).optional() }))
+    .max(50)
+    .optional(),
+  promessas: z.array(z.object({ tipo: z.enum(PROMISE_TYPES), decisao: z.string().max(300) })).max(10).optional(),
+});
+
+const Body = z.object({
+  briefing: BriefingSchema.optional(),
+  voice: VoiceSchema.optional(),
+  identity: IdentityEditSchema.optional(),
+  approve: z.enum(READY_STAGES).optional(),
+});
+
+async function guard(req: NextRequest, ctx: Ctx) {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  const limited = limitAuthenticated(req, "workflow");
+  if (limited) return limited;
+  const { id } = await ctx.params;
+  const preview = await prisma.storePreview.findUnique({ where: { id }, select: { id: true, ownerId: true } });
+  if (!preview || !canAccessPreview(user, preview.ownerId)) {
+    return NextResponse.json({ error: "Preview não encontrado" }, { status: 404 });
+  }
+  return preview;
+}
+
+function editIdentity(current: Identity, edit: z.infer<typeof IdentityEditSchema>): Identity {
+  const fotos = new Map(edit.fotos?.map((f) => [f.url, f]));
+  const decisoes = new Map(edit.promessas?.map((p) => [p.tipo, p.decisao]));
+  return {
+    ...current,
+    desenhoMarca: edit.desenhoMarca ?? current.desenhoMarca,
+    fotos: current.fotos.map((f) => {
+      const e = fotos.get(f.url);
+      return e ? { ...f, classe: e.classe ?? undefined, motivo: e.motivo ?? f.motivo } : f;
+    }),
+    promessas: current.promessas.map((p) => ({ ...p, decisao: decisoes.get(p.tipo) ?? p.decisao })),
+  };
+}
+
+export async function GET(req: NextRequest, ctx: Ctx) {
+  const p = await guard(req, ctx);
+  if (p instanceof Response) return p;
+  return NextResponse.json(workflowView(await loadWorkflow(p.id)));
+}
+
+export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const p = await guard(req, ctx);
+  if (p instanceof Response) return p;
+
+  const raw = await req.text();
+  if (raw.length > MAX_BODY) return NextResponse.json({ error: "Conteúdo grande demais." }, { status: 413 });
+  let json: unknown = null;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    /* cai na validação */
+  }
+  const parsed = Body.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ error: "Dados inválidos para esta etapa." }, { status: 400 });
+  const body = parsed.data;
+
+  const current = await loadWorkflow(p.id);
+  const patch: Partial<Workflow> = {};
+  if (body.briefing) patch.briefing = body.briefing;
+  if (body.identity) {
+    if (!current.identity) return NextResponse.json({ error: "Capture a identidade da loja antes de editar." }, { status: 409 });
+    patch.identity = editIdentity(current.identity, body.identity);
+  }
+  if (body.voice) {
+    const invented = inventedPhrases(body.voice, current.identity);
+    if (invented.length) {
+      return NextResponse.json(
+        { error: `Frase que não está na captura da loja: "${(invented[0] ?? "").slice(0, 80)}". Inclua como frase manual, com a fonte.` },
+        { status: 400 },
+      );
+    }
+    patch.voice = body.voice;
+  }
+
+  let saved = await saveWorkflow(p.id, current, patch);
+  if (body.approve) {
+    if (!isReached(saved.stage, body.approve)) {
+      return NextResponse.json({ error: `Aprove antes a etapa ${STAGE_LABELS[saved.stage]}.` }, { status: 409 });
+    }
+    const { erros } = checkStages(saved)[body.approve];
+    if (erros.length) return NextResponse.json({ error: "A etapa ainda tem pendências.", ...workflowView(saved) }, { status: 409 });
+    saved = await saveWorkflow(p.id, saved, { stage: advance(saved.stage, body.approve) });
+  }
+  return NextResponse.json(workflowView(saved));
+}

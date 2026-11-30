@@ -28,6 +28,7 @@ export const BriefingSchema = z.object({
   sentirEm5s: text,
   naoPodeMudar: text,
   direcaoCor: z.enum(["manter", "mais-clara", "mais-escura", "ajuste"]).optional(),
+  direcaoCorDetalhe: text,
   imagens: z.enum(["atuais", "novas"]).optional(),
   versoes: z.enum(["uma", "duas", "so-rica"]).optional(),
   problemaReal: text,
@@ -35,6 +36,7 @@ export const BriefingSchema = z.object({
   autorizaNavegacaoCategoria: text,
   lojasAdmiradas: text,
   podeUsarRedes: z.boolean().optional(),
+  /** Campos que o usuário não soube responder e preencheu como suposição. */
   suposicoes: z.array(z.string()).optional(),
 });
 export type Briefing = z.infer<typeof BriefingSchema>;
@@ -44,6 +46,8 @@ export const VoicePhraseSchema = z.object({
   id: z.union([z.number(), z.string()]),
   frase: text,
   fonte: text,
+  /** "site": literal, saiu da captura. "manual": colada pelo usuário (Instagram, avaliações). */
+  origem: z.enum(["site", "manual"]).optional(),
 });
 export const VoiceSchema = z.object({
   comoChamaCliente: text,
@@ -51,6 +55,53 @@ export const VoiceSchema = z.object({
   frases: z.array(VoicePhraseSchema).default([]),
 });
 export type Voice = z.infer<typeof VoiceSchema>;
+
+/** notas/identidade.md + notas/fotos.md: o que foi medido na loja, sempre com a página de origem. */
+export const PhotoSchema = z.object({
+  url: z.string(),
+  alt: text,
+  pagina: text,
+  largura: z.number().optional(),
+  altura: z.number().optional(),
+  /** A: campanha ou estúdio. B: boa luz, loja ou rua. C: selfie, bastidor, baixa resolução. */
+  classe: z.enum(["A", "B", "C"]).optional(),
+  motivo: text,
+});
+export type Photo = z.infer<typeof PhotoSchema>;
+
+export const PROMISE_TYPES = ["frete", "parcelas", "pix", "cupom"] as const;
+export const PromiseSchema = z.object({
+  tipo: z.enum(PROMISE_TYPES),
+  ocorrencias: z.array(
+    z.object({ lugar: z.enum(["tarja", "ficha", "politica", "redes"]), valor: z.string(), trecho: z.string(), fonte: z.string() }),
+  ),
+  situacao: z.enum(["conferida", "uma-fonte", "conflito"]),
+  /** O que usar na proposta, nas palavras do usuário. Obrigatório quando há conflito. */
+  decisao: text,
+});
+export type StorePromise = z.infer<typeof PromiseSchema>;
+
+export const IdentitySchema = z.object({
+  capturadaEm: z.string(),
+  paginas: z.array(z.object({ tipo: z.string(), url: z.string(), titulo: text, erro: text })),
+  paleta: z.object({
+    fundos: z.array(z.string()),
+    textos: z.array(z.string()),
+    botoes: z.array(z.string()),
+    artes: z.array(z.object({ hex: z.string(), fonte: z.string() })),
+  }),
+  fontes: z.array(z.string()),
+  logo: text,
+  /** Uma frase sobre o desenho das letras do logo e das artes: é daí que sai a fonte da proposta. */
+  desenhoMarca: text,
+  menu: z.array(z.string()),
+  redes: z.array(z.string()),
+  promessas: z.array(PromiseSchema),
+  fotos: z.array(PhotoSchema),
+  frasesCandidatas: z.array(z.object({ frase: z.string(), fonte: z.string() })),
+  problemas: z.array(z.string()),
+});
+export type Identity = z.infer<typeof IdentitySchema>;
 
 /** notas/referencias.json */
 export const ReferenceBlockSchema = z.object({
