@@ -8,6 +8,11 @@ import { sanitizeCustomHtmlBlock } from "@/lib/irroba-blocks/sanitize";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
 import { getPreviewWithBlueprint } from "@/lib/previews/repository";
+import { prisma } from "@/lib/db";
+import { isValidPrefix, storePrefix } from "@/lib/irroba-blocks/scoped-css";
+import { COMPOSITION_RULES_PROMPT } from "@/lib/proposal/rules/composition";
+import { TEXT_RULES_PROMPT } from "@/lib/proposal/rules/text";
+import { DEFAULT_TASTE, formatTasteForPrompt, loadTaste } from "@/lib/proposal/taste";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 
 export const runtime = "nodejs";
@@ -17,6 +22,7 @@ const BodySchema = z.object({
   prompt: z.string().trim().min(3, "Descreva o que deseja gerar (mínimo 3 caracteres).").max(2000),
   currentHtml: z.string().max(40000).optional(),
   sectionTitle: z.string().max(120).optional(),
+  prefix: z.string().max(10).optional(),
   widthMode: z.enum(["container", "full"]).optional().default("container"),
   mode: z.enum(["generate", "refine"]).optional().default("generate"),
   themeOverride: z
@@ -101,6 +107,10 @@ export async function POST(
   const images = collectStoreImageHints(bp);
   const currentHtmlSnippet = body.currentHtml?.trim() ? body.currentHtml.trim().slice(0, 12000) : "";
 
+  const prefix = isValidPrefix(body.prefix) ? body.prefix : storePrefix(bp.brand.name);
+  // O gosto melhora o prompt, mas não pode derrubar a geração
+  const taste = await loadTaste(prisma).catch(() => DEFAULT_TASTE);
+
   const systemPrompt = [
     `Você é um especialista em UI/CRO para e-commerce brasileiro na plataforma Irroba (Tema LIME).`,
     `Sua tarefa é ${body.mode === "refine" && currentHtmlSnippet ? "REFINAR e aprimorar o HTML existente" : "CRIAR um bloco HTML elegante e responsivo"} para a loja "${bp.brand.name}" (nicho: ${bp.brand.niche}, tom: ${bp.brand.tone}).`,
@@ -116,21 +126,28 @@ export async function POST(
     `- Modo de largura: ${body.widthMode === "full" ? "Largura total (full-bleed)" : "Container alinhado (max-width: 1280px, margin: 0 auto)"}`,
     images.length > 0
       ? `- URLs reais de imagens da loja (use somente se fizer sentido no layout): ${images.join(" | ")}`
-      : `- Não invente URLs de imagem externas quebradas; use layouts tipográficos, cards ou badges com CSS inline caso não use uma das URLs fornecidas.`,
+      : `- Não invente URLs de imagem externas quebradas; use layouts tipográficos com CSS caso não use uma das URLs fornecidas.`,
     ``,
-    `Regras Obrigatórias de Compatibilidade SunEditor & Segurança:`,
-    `1. Utilize APENAS estilos inline (style="...") e tags HTML semânticas (<section>, <div>, <h2>, <h3>, <p>, <a>, <img>, <ul>, <li>, <details>, <summary>, <table>, <span>).`,
-    `2. PROIBIDO usar <style>, <script>, <iframe>, <form>, <input>, classes externas não-inline ou atributos onclick/onerror/onload.`,
-    `3. Layout 100% responsivo sem media queries: use display:flex; flex-wrap:wrap; gap:...; flex:1 1 260px; box-sizing:border-box; max-width:100%.`,
-    `4. Garanta alto contraste entre texto e fundo e espaçamento equilibrado.`,
-    `5. Se usar links (<a href="#">), estilize como botões acessíveis em português.`,
+    `Regras do bloco (Conteúdo HTML do tema Lime):`,
+    `1. Entregue um bloco autocontido: um único <style> no início e, depois, o HTML semântico. CSS puro, sem bibliotecas.`,
+    `2. Toda classe começa por "${prefix}-" e TODO seletor do <style> começa por uma classe .${prefix}-. Nada de html, body, :root, *, #id ou tag solta no início do seletor; sem CSS aninhado. Nomes de @keyframes também começam por ${prefix}-.`,
+    `3. PROIBIDO: <script>, <iframe>, <form>, <input>, <link>, atributos on* (onclick, onload...), position:fixed e @font-face.`,
+    `4. Cores e fontes pelas variáveis do Lime: var(--primary-background), var(--primary-foreground), var(--secondary-background), var(--secondary-foreground), var(--neutral-background), var(--neutral-foreground), var(--body-background), var(--body-foreground), var(--btn-primary-background), var(--btn-primary-color), var(--title-font-family), var(--text-font-family). Fonte extra só com @import do Google Fonts como primeira linha do <style>.`,
+    `5. Responsivo com @media, de 390px a 1440px, sem rolagem lateral. Contraste mínimo de 4.5:1 entre texto e fundo. Foco de teclado visível.`,
+    `6. Movimento só em CSS, com @media (prefers-reduced-motion:reduce) desligando tudo. O conteúdo precisa aparecer mesmo sem animação.`,
+    ``,
+    COMPOSITION_RULES_PROMPT,
+    ``,
+    TEXT_RULES_PROMPT,
+    ``,
+    formatTasteForPrompt(taste),
     ``,
     currentHtmlSnippet ? `HTML atual para refinar:\n\`\`\`html\n${currentHtmlSnippet}\n\`\`\`\n` : "",
     `Pedido do usuário:\n"${body.prompt}"`,
     ``,
     `Retorne APENAS um JSON válido com esta estrutura exata:`,
     `{`,
-    `  "html": "<div style=\\"...\\">...</div>",`,
+    `  "html": "<style>.${prefix}-bloco{...}</style><section class=\\"${prefix}-bloco\\">...</section>",`,
     `  "summary": "Resumo curto em português do que foi criado ou alterado (até 140 chars)",`,
     `  "suggestedTitle": "Título curto para a seção (até 45 chars)"`,
     `}`,
@@ -143,7 +160,7 @@ export async function POST(
     const response = await generateText({
       model: textAi.model,
       prompt: systemPrompt,
-      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(28_000)]),
+      abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(50_000)]),
     });
     rawText = response.text.trim();
   } catch (err) {
@@ -160,7 +177,7 @@ export async function POST(
   } catch {
     /* resposta inválida, tratada abaixo */
   }
-  const cleanHtml = typeof parsed.html === "string" ? sanitizeCustomHtmlBlock(parsed.html) : "";
+  const cleanHtml = typeof parsed.html === "string" ? sanitizeCustomHtmlBlock(parsed.html, { prefix }) : "";
   if (!cleanHtml) {
     return NextResponse.json({ error: "A IA devolveu uma resposta inválida. Tente de novo." }, { status: 502 });
   }

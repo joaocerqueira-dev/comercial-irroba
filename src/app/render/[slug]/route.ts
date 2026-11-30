@@ -11,6 +11,10 @@ const BOOT = Date.now().toString(36);
 const MAX_CACHED = 50;
 const htmlCache = new Map<string, { version: number; html: string }>();
 
+// ?print=1 (capturas): animações vão direto ao quadro final e transições somem
+const PRINT_STYLE =
+  "<style>*,*::before,*::after{animation-delay:-1ms!important;animation-duration:1ms!important;animation-iteration-count:1!important;animation-fill-mode:both!important;transition:none!important;scroll-behavior:auto!important}</style>";
+
 const notFound = (status: 404 | 500) =>
   new Response(status === 404 ? "<h1>Preview não encontrado</h1>" : "<h1>Blueprint inválido</h1>", {
     status,
@@ -30,7 +34,8 @@ async function render(req: NextRequest, context: { params: Promise<{ slug: strin
   if (result.status !== "ok") return notFound(result.status === "invalid" ? 500 : 404);
 
   const version = new Date(result.preview.updatedAt).getTime() || 0;
-  const etag = `"${BOOT}-${version}"`;
+  const print = req.nextUrl.searchParams.get("print") === "1";
+  const etag = `"${BOOT}-${version}${print ? "-print" : ""}"`;
   const headers = {
     "Content-Type": "text/html; charset=utf-8",
     // Sempre revalida (o Studio salva e recarrega), mas reaproveita com 304 quando nada mudou
@@ -50,5 +55,5 @@ async function render(req: NextRequest, context: { params: Promise<{ slug: strin
     if (htmlCache.size > MAX_CACHED) htmlCache.delete(htmlCache.keys().next().value!);
   }
 
-  return new Response(html, { headers });
+  return new Response(print ? html.replace("</head>", () => `${PRINT_STYLE}</head>`) : html, { headers });
 }

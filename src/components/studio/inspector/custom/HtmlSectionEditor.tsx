@@ -41,6 +41,7 @@ export function HtmlSectionEditor({
         sectionTitle={activeCustomSection.title}
         widthMode={activeCustomSection.width}
         bp={bp}
+        prefix={activeCustomSection.prefix}
         onChange={(nextHtml) =>
           updateCustomSection((cs) => (cs.kind === "html" ? { ...cs, html: nextHtml } : cs))
         }

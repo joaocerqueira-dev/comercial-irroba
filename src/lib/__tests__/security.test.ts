@@ -5,7 +5,7 @@ import {
   sanitizeCustomHtmlBlock,
   sanitizeFontName,
   sanitizeUrl,
-  validateSunEditorHtml,
+  validateCustomHtmlBlock,
 } from "@/lib/irroba-blocks/sanitize";
 import { assertPublicHttpUrl, isPrivateIp } from "@/lib/net/safe-url";
 import { isPublicPath } from "@/middleware";
@@ -78,7 +78,7 @@ describe("auditoria: injeções no HTML/CSS gerado", () => {
   });
 });
 
-describe("sanitizeCustomHtmlBlock & validateSunEditorHtml", () => {
+describe("sanitizeCustomHtmlBlock & validateCustomHtmlBlock", () => {
   it("remove tags perigosas, event handlers e URLs/CSS inseguros preservando estilos inline legítimos", () => {
     const dirty = `
       <div style="background:#fff;padding:16px;color:red;background-image:url(javascript:alert(1));width:expression(alert(1))">
@@ -102,8 +102,8 @@ describe("sanitizeCustomHtmlBlock & validateSunEditorHtml", () => {
     expect(clean).toContain("border-radius:8px");
   });
 
-  it("reporta avisos para HTML incompatível com SunEditor", () => {
-    const warnings = validateSunEditorHtml(
+  it("reporta avisos para o que será removido do bloco", () => {
+    const warnings = validateCustomHtmlBlock(
       '<style>.a{}</style><script>x()</script><div onclick="y()" style="width:expression(1)"></div>'
     );
     expect(warnings.length).toBeGreaterThanOrEqual(4);

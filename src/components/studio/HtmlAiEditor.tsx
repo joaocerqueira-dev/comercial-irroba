@@ -17,11 +17,14 @@ import {
 } from "lucide-react";
 import {
   escapeHtml,
+  rawBlockCss,
   sanitizeCssColor,
   sanitizeCustomHtmlBlock,
   sanitizeFontName,
-  validateSunEditorHtml,
+  validateCustomHtmlBlock,
 } from "@/lib/irroba-blocks/sanitize";
+import { inferPrefix } from "@/lib/irroba-blocks/scoped-css";
+import { checkDelivery } from "@/lib/proposal/delivery-check";
 import Link from "next/link";
 import { useAiStatus } from "./AiStatusContext";
 import { aiDisabledReason } from "@/lib/ai/status";
@@ -36,6 +39,8 @@ interface HtmlAiEditorProps {
   widthMode?: "container" | "full";
   bp: StoreBlueprint;
   defaultResetHtml?: string;
+  /** Prefixo das classes do bloco; sem ele vale o do primeiro seletor do <style>. */
+  prefix?: string;
   label?: string;
 }
 
@@ -61,13 +66,13 @@ const QUICK_PROMPT_CHIPS: Array<{ label: string; prompt: string; preferredMode?:
   {
     label: "FAQ acordeão",
     prompt:
-      "Crie uma seção de Perguntas Frequentes (FAQ) usando tags HTML nativas <details> e <summary> estilizadas inline com as cores da loja.",
+      "Crie uma seção de Perguntas Frequentes (FAQ) usando tags HTML nativas <details> e <summary> estilizadas com as cores da loja.",
     preferredMode: "generate",
   },
   {
     label: "Melhorar responsividade",
     prompt:
-      "Refine o HTML atual preservando textos e imagens, garantindo excelente visualização no celular com flex-wrap, max-width: 100% e espaçamentos confortáveis.",
+      "Refine o HTML atual preservando textos e imagens, garantindo excelente visualização no celular com @media, max-width: 100% e espaçamentos confortáveis.",
     preferredMode: "refine",
   },
   {
@@ -78,8 +83,34 @@ const QUICK_PROMPT_CHIPS: Array<{ label: string; prompt: string; preferredMode?:
   },
 ];
 
-function buildSafeIframeSrcDoc(rawHtml: string, bp: StoreBlueprint, widthMode: "container" | "full"): string {
-  const cleanHtml = sanitizeCustomHtmlBlock(rawHtml);
+/** Variáveis do Lime que o bloco pode usar, com os valores da loja (iguais às do preview). */
+function limeVars(bp: StoreBlueprint): string {
+  const t = bp.theme;
+  const color = (v: string) => sanitizeCssColor(v, "transparent");
+  const font = (v: string) => `'${sanitizeFontName(v, "sans-serif")}', sans-serif`;
+  return [
+    `--primary-background:${color(t.primaryBackground)}`,
+    `--primary-foreground:${color(t.primaryForeground)}`,
+    `--secondary-background:${color(t.secondaryBackground)}`,
+    `--secondary-foreground:${color(t.secondaryForeground)}`,
+    `--neutral-background:${color(t.neutralBackground)}`,
+    `--neutral-foreground:${color(t.neutralForeground)}`,
+    `--body-background:${color(t.bodyBackground)}`,
+    `--body-foreground:${color(t.bodyForeground)}`,
+    `--btn-primary-background:${color(t.btnPrimaryBackground)}`,
+    `--btn-primary-color:${color(t.btnPrimaryColor)}`,
+    `--title-font-family:${font(t.headingFont)}`,
+    `--text-font-family:${font(t.bodyFont)}`,
+  ].join(";");
+}
+
+function buildSafeIframeSrcDoc(
+  rawHtml: string,
+  bp: StoreBlueprint,
+  widthMode: "container" | "full",
+  prefix?: string
+): string {
+  const cleanHtml = sanitizeCustomHtmlBlock(rawHtml, { prefix });
   const bg = sanitizeCssColor(bp.theme.bodyBackground, "#FFFFFF");
   const fg = sanitizeCssColor(bp.theme.bodyForeground, "#111827");
   const bodyFont = escapeHtml(sanitizeFontName(bp.theme.bodyFont, "sans-serif"));
@@ -94,6 +125,7 @@ function buildSafeIframeSrcDoc(rawHtml: string, bp: StoreBlueprint, widthMode: "
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <style>
+  :root { ${limeVars(bp)} }
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: ${bg}; color: ${fg}; font-family: '${bodyFont}', system-ui, -apple-system, sans-serif; }
   img { max-width: 100%; height: auto; }
@@ -114,7 +146,8 @@ export function HtmlAiEditor({
   widthMode = "container",
   bp,
   defaultResetHtml,
-  label = "Editor HTML com IA (SunEditor)",
+  prefix,
+  label = "Editor HTML com IA",
 }: HtmlAiEditorProps) {
   const textReason = aiDisabledReason(useAiStatus(), "text");
   const [prompt, setPrompt] = useState("");
@@ -129,7 +162,12 @@ export function HtmlAiEditor({
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const warnings = useMemo(() => validateSunEditorHtml(html), [html]);
+  const warnings = useMemo(() => {
+    if (!html.trim()) return [];
+    // Só os sinais deste bloco: contraste do tema e fontes da loja são conferidos na entrega
+    const delivery = checkDelivery(html, { prefixo: prefix ?? inferPrefix(rawBlockCss(html)) });
+    return [...validateCustomHtmlBlock(html, { prefix }), ...delivery.erros, ...delivery.avisos];
+  }, [html, prefix]);
 
   const storeImagePool = useMemo(() => {
     const seen = new Set<string>();
@@ -193,6 +231,7 @@ export function HtmlAiEditor({
           prompt: cleanPrompt,
           currentHtml: mode === "refine" && html.trim() ? html : undefined,
           sectionTitle,
+          prefix: prefix ?? inferPrefix(rawBlockCss(html)),
           widthMode,
           mode,
           themeOverride: {
@@ -256,8 +295,8 @@ export function HtmlAiEditor({
 
   // Só monta o srcdoc (cheerio) com o modal aberto: fechado, nenhuma edição do Studio paga esse custo
   const iframeSrcDoc = useMemo(
-    () => (modalOpen ? buildSafeIframeSrcDoc(html, bp, widthMode) : ""),
-    [modalOpen, html, bp, widthMode]
+    () => (modalOpen ? buildSafeIframeSrcDoc(html, bp, widthMode, prefix) : ""),
+    [modalOpen, html, bp, widthMode, prefix]
   );
 
   return (
@@ -337,7 +376,7 @@ export function HtmlAiEditor({
               Refinar HTML atual
             </label>
           ) : (
-            <span className="text-[11px] text-zinc-500">Gera CSS inline (SunEditor)</span>
+            <span className="text-[11px] text-zinc-500">Gera HTML com &lt;style&gt; próprio</span>
           )}
 
           <button
@@ -486,7 +525,7 @@ export function HtmlAiEditor({
                   Editor HTML Avançado {sectionTitle ? `· ${sectionTitle}` : ""}
                 </h3>
                 <p className="text-[11px] text-zinc-500">
-                  Preview isolado em sandbox seguro (SunEditor · estilos inline).
+                  Preview isolado em sandbox seguro, com as cores e fontes da loja.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -523,7 +562,7 @@ export function HtmlAiEditor({
             <div className="grid flex-1 min-h-0 grid-cols-1 lg:grid-cols-2">
               <div className="flex flex-col border-b lg:border-b-0 lg:border-r border-zinc-200 p-3 min-h-0">
                 <span className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                  HTML Inline
+                  HTML e CSS
                 </span>
                 <textarea
                   value={html}

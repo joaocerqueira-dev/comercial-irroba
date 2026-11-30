@@ -238,6 +238,11 @@ export const CustomHtmlSectionSchema = z.object({
   title: z.string().max(5000),
   width: z.enum(["container", "full"]).default("full"),
   html: z.string().max(150000),
+  /** Prefixo das classes do <style> do bloco. Ausente: o do primeiro seletor válido. */
+  prefix: z.string().max(10).optional(),
+  /** Recurso do Lime e mecanismo da skill (modo Proposta Lime). */
+  limeTag: z.string().max(120).optional(),
+  mechanism: z.string().max(120).optional(),
 });
 
 export const CustomBannerSectionSchema = z.object({

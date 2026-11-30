@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { sanitizeScopedCss } from "./scoped-css";
 import { FONT_FALLBACKS, PALETTE } from "@/lib/layout-patterns";
 /**
  * Utilities to sanitize scraped store content before compiling HTML/CSS blocks.
@@ -104,7 +105,6 @@ export function escapeCsvCell(value: string | number | undefined | null): string
 
 const FORBIDDEN_CUSTOM_HTML_TAGS = [
   "script",
-  "style",
   "iframe",
   "object",
   "embed",
@@ -147,15 +147,26 @@ function sanitizeInlineStyle(rawStyle: string): string {
 }
 
 /**
- * Sanitizes custom HTML blocks (user-authored or AI-generated) for safe rendering
- * and SunEditor compatibility (inline CSS only, zero scripts/event handlers).
+ * Sanitizes custom HTML blocks (user-authored or AI-generated): zero scripts/event handlers.
+ * `<style>` fica, reescrito num só no topo do bloco, com todo seletor preso ao prefixo da loja.
  */
-export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): string {
+export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null, opts: { prefix?: string } = {}): string {
   if (!rawHtml || !rawHtml.trim()) return "";
   const $ = cheerio.load(`<div id="__irb_sanitize_root__">${rawHtml}</div>`);
   const root = $("#__irb_sanitize_root__");
 
   root.find(FORBIDDEN_CUSTOM_HTML_TAGS).remove();
+  // Dentro de SVG o conteúdo de <style> é marcação, não texto: sai sem análise
+  root.find("svg style").remove();
+  const styles = root.find("style");
+  const { css } = sanitizeScopedCss(
+    styles
+      .map((_, el) => $(el).text())
+      .get()
+      .join("\n"),
+    opts.prefix,
+  );
+  styles.remove();
   root.find(SMIL_TAGS).each((_, el) => {
     const node = $(el);
     if (/href/i.test(node.attr("attributeName") ?? node.attr("attributename") ?? "")) node.remove();
@@ -209,21 +220,26 @@ export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): str
     }
   });
 
-  return root.html()?.trim() ?? "";
+  const body = root.html()?.trim() ?? "";
+  return css ? `<style>${css}</style>\n${body}`.trim() : body;
+}
+
+/** CSS de todos os <style> do bloco, sem tratamento. */
+export function rawBlockCss(rawHtml: string): string {
+  return [...rawHtml.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((m) => m[1]).join("\n");
 }
 
 /**
- * Validates HTML against SunEditor compatibility rules and returns user-facing warnings.
+ * Avisos para quem edita: o que o sanitizador vai remover do bloco. Não bloqueia nada.
  */
-export function validateSunEditorHtml(rawHtml: string): string[] {
+export function validateCustomHtmlBlock(rawHtml: string, opts: { prefix?: string } = {}): string[] {
   if (!rawHtml || !rawHtml.trim()) return [];
   const warnings: string[] = [];
   if (/<script[\s>]/i.test(rawHtml)) {
-    warnings.push("Tags <script> não são permitidas no SunEditor e serão removidas automaticamente.");
+    warnings.push("Tags <script> não são permitidas e serão removidas automaticamente.");
   }
-  if (/<style[\s>]/i.test(rawHtml)) {
-    warnings.push("Tags <style> não são aceitas pelo SunEditor — use apenas estilos inline (style=\"...\").");
-  }
+  const css = rawBlockCss(rawHtml);
+  if (css.trim()) warnings.push(...sanitizeScopedCss(css, opts.prefix).problems.slice(0, 6));
   if (/<iframe[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <iframe> serão removidas por segurança na publicação.");
   }

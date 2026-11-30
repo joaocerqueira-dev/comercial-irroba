@@ -22,7 +22,11 @@ export function renderCustomSectionHtml(
   const dataAttrs = `data-irb-section="${escapeAttr(sec.id)}" data-irb-custom-section="${escapeAttr(sec.id)}" data-irb-custom-title="${escapeAttr(sec.title)}"`;
 
   if (sec.kind === "html") {
-    const cleanHtml = sanitizeCustomHtmlBlock(sec.html);
+    const blockHtml = sanitizeCustomHtmlBlock(sec.html, { prefix: sec.prefix });
+    // Bloco com CSS próprio: posição absoluta e z-index ficam contidos nele
+    const cleanHtml = blockHtml.startsWith("<style>")
+      ? `<div style="position:relative;isolation:isolate;">${blockHtml}</div>`
+      : blockHtml;
     return `<section class="htmlContent" id="${escapeAttr(sec.id)}" ${dataAttrs}>
   <div class="${sec.width === "full" ? "container-full" : "container"}">${cleanHtml}</div>
 </section>`;

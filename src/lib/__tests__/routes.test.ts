@@ -310,6 +310,26 @@ describe("POST /api/previews/[id]/ai-html", () => {
     expect(sdk.generateText.mock.calls[0][0].abortSignal).toBeInstanceOf(AbortSignal);
   });
 
+  it("ai-html mantém o <style> com prefixo da loja e orienta a IA com as regras da skill", async () => {
+    const bp = buildHeuristicBlueprint(extracted);
+    db.storePreview.findUnique.mockResolvedValueOnce({
+      id: "abc", slug: "loja-abc", sourceUrl: "https://a.com/", extractedData: extracted, blueprint: bp,
+    });
+    sdk.generateText.mockResolvedValueOnce({
+      text: JSON.stringify({
+        html: '<style>.gf-bloco{color:red} body{display:none}</style><section class="gf-bloco">Oi</section>',
+      }),
+    });
+    const res = await AI_HTML(req({ prompt: "Crie um bloco", prefix: "gf" }), ctx());
+    expect(res.status).toBe(200);
+    expect((await res.json()).html).toBe('<style>.gf-bloco{color:red}</style>\n<section class="gf-bloco">Oi</section>');
+    const prompt = sdk.generateText.mock.lastCall![0].prompt as string;
+    expect(prompt).toContain('.gf-');
+    expect(prompt).toContain("TEXTO (sem cara de IA)");
+    expect(prompt).toContain("GOSTO DO USUÁRIO");
+    expect(prompt).not.toMatch(/SunEditor|APENAS estilos inline/);
+  });
+
   it("ai-html: erro do provedor vira 502 com a mensagem fixa; resposta inválida vira 502 própria", async () => {
     const bp = buildHeuristicBlueprint(extracted);
     const validRow = { id: "abc", slug: "loja-abc", sourceUrl: "https://a.com/", extractedData: extracted, blueprint: bp };

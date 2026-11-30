@@ -271,8 +271,8 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
           moduleTitle: `Conteúdo HTML · ${sec.title}`,
           recommendedWidth: sec.width === "full" ? "Largura Total" : "Padrão do site (1280px)",
           placementNote:
-            "Seção personalizada de Conteúdo HTML pronta para colar em Mostrar códigos no SunEditor.",
-          html: sanitizeCustomHtmlBlock(sec.html),
+            "Seção personalizada de Conteúdo HTML pronta para colar em Mostrar códigos no editor do painel.",
+          html: sanitizeCustomHtmlBlock(sec.html, { prefix: sec.prefix }),
         });
       } else if (sec.kind === "gallery") {
         const galleryHtml = buildCustomGalleryBlockHtml(sec, bp);
