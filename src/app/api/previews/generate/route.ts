@@ -14,6 +14,7 @@ import { BrowserBusyError, limitAuthenticated, withBrowserSlot } from "@/lib/net
 import { deletePreviewFiles } from "@/lib/previews/repository";
 import { slugifyHostname } from "@/lib/previews/slug";
 import { cleanupStalePreviewsThrottled } from "@/lib/previews/maintenance";
+import { initialBriefing } from "@/lib/proposal/briefing";
 import { requireUser } from "@/lib/auth/guard";
 
 export const runtime = "nodejs";
@@ -26,6 +27,14 @@ const BROWSER_SLOT_WAIT_MS = 90_000;
 const GenerateRequestSchema = z.object({
   url: z.string().min(4, "Informe a URL da loja").max(2048, "URL longa demais"),
   sellerWhatsapp: z.string().max(32, "WhatsApp inválido").optional(),
+  /** Modo Proposta Lime: o que só quem gera sabe. O resto a IA coleta na loja. */
+  lime: z
+    .object({
+      sentirEm5s: z.string().trim().min(3, "Diga o que a cliente precisa sentir em 5 segundos").max(2000),
+      problemaReal: z.string().trim().min(3, "Diga qual é o problema real da loja").max(2000),
+      lojasAdmiradas: z.string().trim().max(2000).optional(),
+    })
+    .optional(),
 });
 
 function formatFriendlyScrapeError(raw: string): string {
@@ -111,6 +120,7 @@ export async function POST(req: NextRequest) {
             sellerWhatsapp,
             ownerId: user.id,
             legacyPublic: false,
+            ...(parsed.data.lime ? { workflow: { create: { briefing: initialBriefing(parsed.data.lime) } } } : {}),
             status: PREVIEW_STATUS.processing,
           },
         });
@@ -245,6 +255,7 @@ export async function POST(req: NextRequest) {
           storeName: updated.storeName,
           detectedPlatform: updated.detectedPlatform,
           generationMode: updated.generationMode,
+          lime: Boolean(parsed.data.lime),
           warnings: extracted.extractionWarnings ?? [],
           progress: 100,
         });

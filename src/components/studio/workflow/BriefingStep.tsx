@@ -2,21 +2,20 @@
 
 import { useState } from "react";
 import { Field } from "@/components/ui/Field";
+import type { CollectedField } from "@/lib/proposal/briefing";
 import type { Briefing } from "@/lib/proposal/schemas";
 import { CheckList } from "./CheckList";
+import { HumanQuestions } from "./HumanQuestions";
 import { inputClass, labelClass, primaryButton, secondaryButton, type WorkflowPatch, type WorkflowView } from "./types";
 
 type TextKey =
-  | "modeloNegocio" | "publico" | "sentirEm5s" | "naoPodeMudar" | "direcaoCorDetalhe"
-  | "problemaReal" | "autorizaCondicoes" | "autorizaNavegacaoCategoria" | "lojasAdmiradas";
+  | CollectedField | "direcaoCorDetalhe" | "autorizaCondicoes" | "autorizaNavegacaoCategoria";
 
-const QUESTIONS: Array<{ key: TextKey; label: string; hint?: string; optional?: boolean }> = [
+/** Coletados da loja pela IA; o usuário confere e corrige. */
+const COLLECTED: Array<{ key: CollectedField; label: string; hint?: string }> = [
   { key: "modeloNegocio", label: "Modelo de negócio", hint: "Varejo ou atacado, preço visível ou não, ticket médio" },
   { key: "publico", label: "Público", hint: "Quem compra" },
-  { key: "sentirEm5s", label: "O que a cliente precisa sentir ou entender em 5 segundos?" },
   { key: "naoPodeMudar", label: "O que não pode mudar?", hint: 'Logo, cor, nome de linha, banners de campanha, apps. Se nada, escreva "nada"' },
-  { key: "problemaReal", label: "Qual é o problema real da loja?", hint: "O que a cliente erra? O que ela pergunta no WhatsApp?" },
-  { key: "lojasAdmiradas", label: "Lojas que o cliente admira", hint: 'Ou "nenhuma"', optional: true },
 ];
 
 const AUTHORIZATIONS: Array<{ key: TextKey; label: string }> = [
@@ -31,11 +30,14 @@ interface Props {
   onDirty: (dirty: boolean) => void;
 }
 
-/** Etapa 1: perguntas do passo 0 da skill. Sem IA. */
+/** Etapa 1: o que o usuário respondeu, o que a IA coletou (com a prova) e as decisões da proposta. */
 export function BriefingStep({ view, busy, save, onDirty }: Props) {
   const [b, setB] = useState<Briefing>(view.briefing ?? { podeUsarRedes: true });
   const set = (patch: Partial<Briefing>) => {
-    setB((prev) => ({ ...prev, ...patch }));
+    setB((prev) => {
+      const suposicoes = patch.suposicoes ?? prev.suposicoes?.filter((k) => !(k in patch));
+      return { ...prev, ...patch, suposicoes };
+    });
     onDirty(true);
   };
   const guesses = new Set(b.suposicoes ?? []);
@@ -53,25 +55,51 @@ export function BriefingStep({ view, busy, save, onDirty }: Props) {
         void save({ briefing: b });
       }}
     >
-      {QUESTIONS.map((q) => (
-        <div key={q.key}>
-          <Field label={`${q.label}${q.optional ? " (opcional)" : ""}`} labelClassName={labelClass}>
-            <textarea
-              rows={2}
-              maxLength={2000}
-              className={inputClass}
-              placeholder={q.hint}
-              value={b[q.key] ?? ""}
-              onChange={(e) => set({ [q.key]: e.target.value })}
-            />
-          </Field>
-          <label className="mt-1 inline-flex items-center gap-2 text-xs text-zinc-600">
-            <input type="checkbox" checked={guesses.has(q.key)} onChange={() => toggleGuess(q.key)} />
-            É suposição minha: {q.label.toLowerCase().replace(/\?$/, "")}
-          </label>
-        </div>
-      ))}
+      <h2 className="text-base font-bold">O que você respondeu</h2>
+      <HumanQuestions
+        value={{ sentirEm5s: b.sentirEm5s ?? "", problemaReal: b.problemaReal ?? "", lojasAdmiradas: b.lojasAdmiradas ?? "" }}
+        onChange={set}
+        inputClassName={inputClass}
+        labelClassName={labelClass}
+      />
 
+      <h2 className="text-base font-bold">Coletado na loja</h2>
+      {COLLECTED.map((q) => {
+        const found = b.coletado?.[q.key];
+        return (
+          <div key={q.key}>
+            <Field label={q.label} labelClassName={labelClass}>
+              <textarea
+                rows={2}
+                maxLength={2000}
+                className={inputClass}
+                placeholder={q.hint}
+                value={b[q.key] ?? ""}
+                onChange={(e) => set({ [q.key]: e.target.value })}
+              />
+            </Field>
+            {found && found.valor === b[q.key] && (
+              <details className="mt-1 text-xs text-zinc-600">
+                <summary className="cursor-pointer">
+                  {found.evidencias.length ? `De onde a IA tirou (${found.evidencias.length})` : "A IA não achou prova na loja: confirme"}
+                </summary>
+                <ul className="ml-4 list-disc">
+                  {found.evidencias.map((e) => (
+                    <li key={e.trecho} className="break-words">“{e.trecho}” <span className="break-all">{e.fonte}</span></li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <label className="mt-1 inline-flex items-center gap-2 text-xs text-zinc-600">
+              <input type="checkbox" checked={guesses.has(q.key)} onChange={() => toggleGuess(q.key)} />
+              É suposição: {q.label.toLowerCase().replace(/\?$/, "")}
+            </label>
+          </div>
+        );
+      })}
+
+      <h2 className="text-base font-bold">Decisões da proposta</h2>
+      <p className="text-sm text-zinc-600">Vêm preenchidas com o padrão. Mude se o lojista pediu outra coisa.</p>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field className="" label="Direção de cor" labelClassName={labelClass}>
           <select

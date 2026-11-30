@@ -8,6 +8,7 @@ import { readEventStream } from "@/lib/sse/readEventStream";
 import { shareBadgeLabel } from "@/lib/share/badge";
 import { useCopyToClipboard } from "@/components/ui/useCopyToClipboard";
 import Link from "next/link";
+import { HumanQuestions, type HumanAnswers } from "@/components/studio/workflow/HumanQuestions";
 import { isAiMode } from "@/lib/ai/mode";
 import { useRouter } from "next/navigation";
 import {
@@ -51,6 +52,7 @@ export default function HomePage() {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [sellerWhatsapp, setSellerWhatsapp] = useState("");
+  const [answers, setAnswers] = useState<HumanAnswers>({ sentirEm5s: "", problemaReal: "", lojasAdmiradas: "" });
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
@@ -67,7 +69,8 @@ export default function HomePage() {
   const normalizedUrl = normalizeStoreUrl(url);
   const urlError = url.trim() && !normalizedUrl ? "Informe um domínio válido, ex: loja.com.br" : null;
   const whatsappError = !isValidWhatsapp(sellerWhatsapp) ? "Use 55 + DDD + número, ex: +55 (11) 99999-9999" : null;
-  const canSubmit = Boolean(normalizedUrl) && !whatsappError && !isGenerating;
+  const canQuick = Boolean(normalizedUrl) && !whatsappError && !isGenerating;
+  const canSubmit = canQuick && answers.sentirEm5s.trim().length >= 3 && answers.problemaReal.trim().length >= 3;
   const groups = useMemo(() => {
     const map = new Map<string, PreviewSummary[]>();
     for (const p of previews) {
@@ -132,10 +135,10 @@ export default function HomePage() {
     };
   }, []);
 
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // quick: só o preview, sem o método da Proposta Lime
+  const handleGenerate = async (quick: boolean) => {
     setTouched({ url: true, whatsapp: true });
-    if (!canSubmit || !normalizedUrl) return;
+    if (!(quick ? canQuick : canSubmit) || !normalizedUrl) return;
 
     setIsGenerating(true);
     setProgress(10);
@@ -151,7 +154,7 @@ export default function HomePage() {
         method: "POST",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: normalizedUrl, sellerWhatsapp: sellerWhatsapp.replace(/\D/g, "") }),
+        body: JSON.stringify({ url: normalizedUrl, sellerWhatsapp: sellerWhatsapp.replace(/\D/g, ""), ...(quick ? {} : { lime: answers }) }),
       });
 
       if (!response.ok || !response.body) {
@@ -169,7 +172,7 @@ export default function HomePage() {
           setProgress(100);
           setStatusMessage("Preview gerado com sucesso!");
           if (!mountedRef.current) return true;
-          router.push(`/studio/${String(payload.id)}`);
+          router.push(`/studio/${String(payload.id)}${payload.lime ? "/proposta" : ""}`);
           // Caso a navegação não desmonte a página, não deixa o formulário travado
           setIsGenerating(false);
           return true;
@@ -313,7 +316,10 @@ export default function HomePage() {
               )}
 
               <form
-                onSubmit={handleGenerate}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleGenerate(false);
+                }}
                 className="mt-7 rounded-2xl border border-zinc-200/90 bg-irroba-surface p-4 text-left sm:p-5"
               >
                 <div className="grid items-end gap-3 sm:grid-cols-12">
@@ -388,9 +394,30 @@ export default function HomePage() {
                       ) : (
                         <Wand2 className="h-4 w-4 shrink-0" />
                       )}
-                      {isGenerating ? "Gerando..." : "Gerar preview"}
+                      {isGenerating ? "Gerando..." : "Gerar proposta"}
                     </button>
                   </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <p className="text-xs text-zinc-600">
+                    Modelo de negócio, público, voz e fotos são coletados da loja pela IA. Responda o que só você sabe:
+                  </p>
+                  <HumanQuestions
+                    value={answers}
+                    onChange={setAnswers}
+                    disabled={isGenerating}
+                    inputClassName="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-irroba-ink shadow-sm placeholder:text-zinc-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15 disabled:bg-zinc-100"
+                    labelClassName="mb-1.5 block font-heading text-xs font-semibold text-zinc-700"
+                  />
+                  <button
+                    type="button"
+                    disabled={!canQuick}
+                    onClick={() => void handleGenerate(true)}
+                    className="text-xs font-semibold text-zinc-600 underline hover:text-brand-700 disabled:opacity-55"
+                  >
+                    Gerar só o preview rápido, sem as etapas
+                  </button>
                 </div>
 
                 {/* Quick test chip */}

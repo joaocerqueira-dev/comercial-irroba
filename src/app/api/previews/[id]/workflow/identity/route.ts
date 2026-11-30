@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { describeAiError } from "@/lib/ai/errors";
-import { analyzeIdentity, MAX_AI_PHOTOS } from "@/lib/ai/identity-analyst";
+import { analyzeIdentity, MAX_AI_PHOTOS, storeFacts } from "@/lib/ai/identity-analyst";
 import { getUserTextAi } from "@/lib/ai/providers";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
 import { BrowserBusyError, limitAuthenticated, withBrowserSlot } from "@/lib/net/rate-limit";
+import { applyCollected } from "@/lib/proposal/briefing";
 import { carryOver, inventedPhrases } from "@/lib/proposal/identity";
 import type { Voice } from "@/lib/proposal/schemas";
-import { isReached } from "@/lib/proposal/stages";
 import { loadWorkflow, saveWorkflow, workflowView } from "@/lib/proposal/workflow";
 import { captureStoreIdentity, fetchPhoto } from "@/lib/scraper/identity-extractor";
 import { ExtractedStoreDataSchema } from "@/lib/types/blueprint";
@@ -18,7 +18,7 @@ export const maxDuration = 300;
 const BUDGET_MS = 270_000;
 const AI_TIMEOUT_MS = 60_000;
 
-/** Etapa 2: captura a loja (só leitura) e propõe voz e classes de foto. Responde em SSE. */
+/** Preparação: captura a loja (só leitura); a IA preenche o briefing com evidência e propõe voz e classes de foto. SSE. */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser(req);
   if (user instanceof Response) return user;
@@ -28,9 +28,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const preview = await prisma.storePreview.findUnique({ where: { id } });
   if (!preview || !canAccessPreview(user, preview.ownerId)) {
     return NextResponse.json({ error: "Preview não encontrado" }, { status: 404 });
-  }
-  if (!isReached((await loadWorkflow(id)).stage, "identidade")) {
-    return NextResponse.json({ error: "Aprove o briefing antes de capturar a identidade." }, { status: 409 });
   }
 
   const extracted = ExtractedStoreDataSchema.safeParse(preview.extractedData);
@@ -78,9 +75,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         // Quem executa paga: a IA é a do usuário da requisição
         const ai = await getUserTextAi(user.id);
         if (!ai) {
-          send("warning", { message: "Sem IA configurada: escolha as frases e classifique as fotos à mão, ou cadastre sua chave em Minha IA." });
+          send("warning", { message: "Sem IA configurada: preencha modelo de negócio e público, escolha as frases e classifique as fotos à mão, ou cadastre sua chave em Minha IA." });
         } else {
-          send("progress", { message: `Separando a voz da loja e as fotos com a sua IA (${ai.provider})...`, progress: 78 });
+          send("progress", { message: `Lendo modelo de negócio, público, voz e fotos com a sua IA (${ai.provider})...`, progress: 78 });
           try {
             const targets = identity.fotos.filter((f) => !f.classe).slice(0, MAX_AI_PHOTOS);
             const [logo, ...files] = ai.supportsImageInput
@@ -95,6 +92,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
               identity,
               { logo, photos },
               AbortSignal.any([signal, AbortSignal.timeout(AI_TIMEOUT_MS)]),
+              storeFacts(identity, extracted.success ? extracted.data.products : [], preview.sourceUrl),
             );
             wf = await loadWorkflow(id);
             const classes = new Map(result.fotos.map((f) => [f.url, f]));
@@ -103,6 +101,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
             const nextId = Math.max(0, ...(wf.voice?.frases ?? []).map((f) => Number(f.id) || 0)) + 1;
             const novas = result.frases.filter((f) => !have.has(f.frase.trim().toLowerCase()));
             wf = await saveWorkflow(id, wf, {
+              briefing: applyCollected(wf.briefing, result.coletado),
               identity: {
                 ...current,
                 desenhoMarca: current.desenhoMarca || result.desenhoMarca,

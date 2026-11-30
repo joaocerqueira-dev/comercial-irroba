@@ -53,6 +53,7 @@ import { GET as CSV } from "@/app/api/previews/[id]/csv/route";
 import { POST as AI_IMAGE } from "@/app/api/previews/[id]/ai-image/route";
 import { POST as AI_HTML } from "@/app/api/previews/[id]/ai-html/route";
 import { GET as WF_GET, PATCH as WF_PATCH } from "@/app/api/previews/[id]/workflow/route";
+import { POST as WF_REFS } from "@/app/api/previews/[id]/workflow/references/route";
 import { POST as WF_IDENTITY } from "@/app/api/previews/[id]/workflow/identity/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 
@@ -85,6 +86,7 @@ const routes: [string, Handler, unknown][] = [
   ["GET workflow", WF_GET, undefined],
   ["PATCH workflow", WF_PATCH, { briefing: { publico: "x" } }],
   ["POST workflow/identity", WF_IDENTITY, undefined],
+  ["POST workflow/references", WF_REFS, undefined],
 ];
 
 beforeEach(() => {

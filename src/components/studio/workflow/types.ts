@@ -1,5 +1,5 @@
 import type { CheckResult } from "@/lib/proposal/plan-check";
-import type { Briefing, Identity, Voice, WorkflowStage } from "@/lib/proposal/schemas";
+import type { Briefing, Identity, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
 import type { ReadyStage } from "@/lib/proposal/stages";
 
 /** Resposta de /api/previews/[id]/workflow. */
@@ -8,6 +8,7 @@ export interface WorkflowView {
   briefing: Briefing | null;
   identity: Identity | null;
   voice: Voice | null;
+  references: References | null;
   checks: Record<ReadyStage, CheckResult>;
 }
 
@@ -19,6 +20,7 @@ export interface WorkflowPatch {
     fotos?: Array<{ url: string; classe: "A" | "B" | "C" | null }>;
     promessas?: Array<{ tipo: Identity["promessas"][number]["tipo"]; decisao: string }>;
   };
+  escolha?: { esqueleto: string; itens: string[]; observacao?: string };
   approve?: ReadyStage;
 }
 

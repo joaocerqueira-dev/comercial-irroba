@@ -8,7 +8,7 @@ import { buildIdentity } from "@/lib/proposal/identity";
 
 const fetchMock = vi.fn();
 const make = (over: Partial<WorkflowView> = {}): WorkflowView => {
-  const v = { stage: "briefing" as const, briefing: null, identity: null, voice: null, ...over };
+  const v = { stage: "briefing" as const, briefing: null, identity: null, voice: null, references: null, ...over };
   return { ...v, checks: checkStages(v) };
 };
 const identity = buildIdentity(
@@ -33,11 +33,57 @@ afterEach(() => {
 });
 
 describe("ProposalWizard", () => {
-  it("etapas não alcançadas ficam travadas e a pendência do servidor aparece", async () => {
+  const sse = (view: WorkflowView, warning?: string) => ({
+    ok: true,
+    body: new Response(`${warning ? `event: warning\ndata: ${JSON.stringify({ message: warning })}\n\n` : ""}event: done\ndata: ${JSON.stringify(view)}\n\n`).body,
+  });
+
+  it("proposta sem respostas pede só o que a pessoa sabe e prepara o resto sozinha, na ordem", async () => {
     mount(make());
+    const start = screen.getByRole("button", { name: "Começar" }) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    expect(screen.queryByLabelText("Modelo de negócio")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/5 segundos/), { target: { value: "couro" } });
+    fireEvent.change(screen.getByLabelText(/problema real/), { target: { value: "erra o número" } });
+    const human = { sentirEm5s: "couro", problemaReal: "erra o número" };
+    const done = make({ identity, briefing: { ...human, modeloNegocio: "varejo", coletado: { modeloNegocio: { valor: "varejo", evidencias: [{ trecho: "R$ 10", fonte: "u" }] } } } });
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+      init.method === "PATCH" ? { ok: true, json: async () => make({ briefing: human }) } : sse(done, url.endsWith("references") ? "Sem busca na web" : undefined),
+    );
+    fireEvent.click(start);
+    expect(((await screen.findByLabelText("Modelo de negócio")) as HTMLTextAreaElement).value).toBe("varejo");
+    expect(fetchMock.mock.calls.map((c) => String(c[0]).split("/workflow")[1])).toEqual(["", "/identity", "/references"]);
+    expect(screen.getByText(/De onde a IA tirou/)).toBeTruthy();
+    expect(screen.getByText("Sem busca na web")).toBeTruthy();
+  });
+
+  it("captura que falha deixa tentar de novo ou preencher à mão", async () => {
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: "Loja fora do ar" }) });
+    mount(make({ briefing: { sentirEm5s: "x", problemaReal: "y" } }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Loja fora do ar");
+    fireEvent.click(screen.getByRole("button", { name: "Preencher à mão" }));
+    expect(screen.getByLabelText("Modelo de negócio")).toBeTruthy();
+  });
+
+  it("referências: escolhe esqueleto e ideia", async () => {
+    const references = {
+      candidatas: [],
+      referencias: [{ nome: "Farm", url: "https://farmrio.com.br/", origem: "informada" as const, achada_em: "link", capturas: [], blocos: [], mecanismos: ["lema"], ideias: ["foto inteira"] }],
+    };
+    mount(make({ stage: "referencias", identity, references }));
+    fireEvent.click(screen.getByLabelText("foto inteira"));
+    fireEvent.click(screen.getByLabelText("Usar R1 como esqueleto"));
+    fetchMock.mockResolvedValue({ ok: true, json: async () => make({ stage: "plano", identity, references }) });
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar e continuar" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ approve: "referencias", escolha: { esqueleto: "R1", itens: ["R1.v1"] } });
+  });
+
+  it("etapas não alcançadas ficam travadas e a pendência do servidor aparece", async () => {
+    mount(make({ identity }));
     expect((screen.getByRole("button", { name: /Identidade e voz/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Público"), { target: { value: "mulheres" } });
-    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: "A etapa ainda tem pendências.", ...make({ briefing: { publico: "mulheres" } }) }) });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ error: "A etapa ainda tem pendências.", ...make({ identity, briefing: { publico: "mulheres" } }) }) });
     fireEvent.click(screen.getByRole("button", { name: "Aprovar e continuar" }));
     expect((await screen.findByRole("alert")).textContent).toContain("pendências");
     expect(sent()).toMatchObject({ approve: "briefing", briefing: { publico: "mulheres" } });
@@ -45,7 +91,7 @@ describe("ProposalWizard", () => {
   });
 
   it("aprovado, abre a etapa seguinte", async () => {
-    mount(make());
+    mount(make({ identity }));
     fetchMock.mockResolvedValue({ ok: true, json: async () => make({ stage: "identidade", briefing: { publico: "x" } }) });
     fireEvent.click(screen.getByRole("button", { name: "Aprovar e continuar" }));
     expect(await screen.findByRole("button", { name: /Capturar a identidade/ })).toBeTruthy();
@@ -71,7 +117,7 @@ describe("ProposalWizard", () => {
   });
 
   it("todo campo tem rótulo", () => {
-    for (const v of [make(), make({ stage: "identidade", identity, voice: { frases: [] } })]) {
+    for (const v of [make(), make({ identity }), make({ stage: "referencias", identity }), make({ stage: "identidade", identity, voice: { frases: [] } })]) {
       const { container, unmount } = mount(v);
       for (const el of container.querySelectorAll("input, select, textarea")) {
         expect(el.getAttribute("aria-label") || (el as HTMLInputElement).labels?.length, el.outerHTML).toBeTruthy();

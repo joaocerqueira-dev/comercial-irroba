@@ -44,8 +44,11 @@ export function checkVoice(voice: Voice | null | undefined, out: CheckResult): M
 export function checkReferences(refs: References | null | undefined, out: CheckResult): Set<string> {
   const list = refs?.referencias ?? [];
   const ids = new Set<string>();
+  // Links dados pelo usuário mandam: os mínimos da busca viram aviso, e basta uma referência completa.
+  const informed = list.some((r) => r.origem === "informada");
+  const minimum = informed ? out.avisos : out.erros;
   const candidates = refs?.candidatas?.length ?? 0;
-  if (candidates < MIN_CANDIDATES) {
+  if (candidates < MIN_CANDIDATES && !informed) {
     out.erros.push(`referências: ${candidates} candidata(s); pesquise ao menos ${MIN_CANDIDATES} e liste em "candidatas"`);
   }
   let complete = 0;
@@ -58,13 +61,14 @@ export function checkReferences(refs: References | null | undefined, out: CheckR
       out.erros.push(`R${i}: diga em "achada_em" a busca ou página onde achou (memória não conta)`);
     }
   });
+  if (informed && complete < 1) out.erros.push("nenhuma referência com página inteira capturada e blocos anotados");
   if (complete < MIN_FULL_REFERENCES) {
-    out.erros.push(
+    minimum.push(
       `${complete} referência(s) com página inteira capturada e ${MIN_REFERENCE_BLOCKS} ou mais blocos anotados; o mínimo é ${MIN_FULL_REFERENCES}`,
     );
   }
   if (!list.some((r) => r.tipo === "fora do segmento")) {
-    out.erros.push("nenhuma referência de fora do segmento");
+    minimum.push("nenhuma referência de fora do segmento");
   }
   return ids;
 }

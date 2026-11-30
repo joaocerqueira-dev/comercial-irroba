@@ -13,6 +13,8 @@ const sess = vi.hoisted(() => ({ getUserFromToken: vi.fn() }));
 vi.mock("@/lib/auth/session", async (orig) => ({ ...(await orig<object>()), ...sess }));
 const scraper = vi.hoisted(() => ({ captureStoreIdentity: vi.fn(), fetchPhoto: vi.fn(async () => Buffer.from("x")) }));
 vi.mock("@/lib/scraper/identity-extractor", () => scraper);
+const refCap = vi.hoisted(() => ({ captureReference: vi.fn() }));
+vi.mock("@/lib/scraper/reference-capture", () => refCap);
 const providers = vi.hoisted(() => ({ getUserTextAi: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => providers);
 const sdk = vi.hoisted(() => ({ generateText: vi.fn() }));
@@ -20,6 +22,7 @@ vi.mock("ai", async (orig) => ({ ...(await orig<object>()), ...sdk }));
 
 import { GET, PATCH } from "@/app/api/previews/[id]/workflow/route";
 import { POST as CAPTURE } from "@/app/api/previews/[id]/workflow/identity/route";
+import { POST as REFS } from "@/app/api/previews/[id]/workflow/references/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 import { readEventStream } from "@/lib/sse/readEventStream";
 
@@ -43,8 +46,8 @@ const raw: RawPage = {
 const identity = buildIdentity([raw], [{ tipo: "home", url: raw.url }]);
 const siteVoice = (n: number) => ({ frases: identity.frasesCandidatas.slice(0, n).map((f, i) => ({ id: i + 1, ...f, origem: "site" })) });
 
-async function capture() {
-  const res = await CAPTURE(req(), ctx);
+async function capture(handler: typeof CAPTURE = CAPTURE, body?: unknown) {
+  const res = await handler(req(body), ctx);
   if (!res.headers.get("content-type")?.includes("event-stream")) return { status: res.status, events: [] };
   const events: Array<{ event: string; data: Record<string, unknown> }> = [];
   await readEventStream(res.body!, (e) => {
@@ -78,10 +81,24 @@ describe("workflow: briefing", () => {
     expect(stored).toMatchObject({ stage: "briefing", briefing: { publico: "x" } });
     expect((await patch({ briefing, approve: "briefing" })).json.stage).toBe("identidade");
   });
-  it("não aprova nem captura a identidade antes do briefing", async () => {
+  it("não aprova a identidade antes do briefing, mas captura: é ela que preenche o briefing", async () => {
     expect((await patch({ approve: "identidade" })).status).toBe(409);
-    expect((await capture()).status).toBe(409);
-    expect(scraper.captureStoreIdentity).not.toHaveBeenCalled();
+    stored = { stage: "briefing", briefing: { sentirEm5s: "couro", problemaReal: "erra o número", publico: "escrito por mim" } };
+    providers.getUserTextAi.mockResolvedValue({ provider: "google", modelId: "m", model: {}, supportsImageInput: false });
+    sdk.generateText.mockResolvedValue({
+      text: JSON.stringify({
+        frases: [],
+        modeloNegocio: { valor: "Varejo com preço visível", evidencias: ["F1", "3", "F99", "inventada"] },
+        publico: { valor: "outro público", evidencias: ["1"] },
+        naoPodeMudar: { valor: "o logo", evidencias: [] },
+      }),
+    });
+    const { events } = await capture();
+    const b = events.at(-1)!.data.briefing as Record<string, unknown>;
+    expect(b).toMatchObject({ sentirEm5s: "couro", modeloNegocio: "Varejo com preço visível", publico: "escrito por mim", naoPodeMudar: "o logo", suposicoes: ["naoPodeMudar"] });
+    const proof = (b.coletado as Record<string, { evidencias: Array<{ trecho: string }> }>).modeloNegocio.evidencias;
+    expect(proof).toHaveLength(2);
+    expect(proof[0].trecho).toMatch(/^Preço visível em/);
   });
   it("recusa JSON inválido, campo com valor fora da lista e corpo enorme", async () => {
     expect((await patch({ briefing: { direcaoCor: "roxo" } })).status).toBe(400);
@@ -150,5 +167,89 @@ describe("workflow: identidade", () => {
     expect(r.json.identity.logo).toBe("https://cdn/l.png");
     expect(r.json.identity.fotos).toHaveLength(1);
     expect(r.json.identity.fotos[0].classe).toBeUndefined();
+  });
+});
+
+describe("workflow: referências", () => {
+  const cap = (url: string) => ({ url, titulo: "Site", capturas: ["/api/captures/up-abc-ref-x-1440.jpg"], estrutura: [] });
+  const notes = JSON.stringify({
+    blocos: Array.from({ length: 6 }, (_, i) => ({ composicao: `bloco ${i}`, funcao: "x" })),
+    mecanismos: ["lema", "inventado"], ideias: ["foto inteira na abertura"], naoServe: "",
+  });
+  const searchAi = { provider: "google", modelId: "m", model: {}, supportsImageInput: false, searchTools: { google_search: {} } };
+  const last = (r: Awaited<ReturnType<typeof capture>>) => r.events.at(-1)!.data as { references: { candidatas: unknown[]; referencias: Array<Record<string, unknown>> } };
+  beforeEach(() => {
+    stored = { stage: "referencias", briefing, identity, voice: siteVoice(30) };
+    refCap.captureReference.mockImplementation(async (url: string) => cap(url));
+  });
+
+  it("exige a identidade", async () => {
+    stored = { stage: "briefing", briefing };
+    expect((await capture(REFS)).status).toBe(409);
+  });
+
+  it("com links no briefing: estuda exatamente eles, sem busca na web, e libera com uma completa", async () => {
+    stored!.briefing = { ...briefing, lojasAdmiradas: "gosto de farmrio.com.br e https://www.schutz.com.br/sale, instagram.com/x, loja.com.br" };
+    providers.getUserTextAi.mockResolvedValue(searchAi);
+    sdk.generateText.mockResolvedValue({ text: notes });
+    const r = last(await capture(REFS));
+    expect(refCap.captureReference.mock.calls.map((c) => c[0])).toEqual(["https://farmrio.com.br/", "https://www.schutz.com.br/sale"]);
+    expect(sdk.generateText.mock.calls.every((c) => !c[0].tools)).toBe(true);
+    expect(r.references.referencias[0]).toMatchObject({ origem: "informada", mecanismos: ["lema"], ideias: ["foto inteira na abertura"] });
+    expect((await patch({ approve: "referencias" })).status).toBe(409);
+    expect((await patch({ escolha: { esqueleto: "R1", itens: ["R2.v1"] }, approve: "referencias" })).json.stage).toBe("plano");
+  });
+
+  it("sem links: busca na web e só aceita site que apareceu nas fontes", async () => {
+    providers.getUserTextAi.mockResolvedValue(searchAi);
+    sdk.generateText.mockImplementation(async (o: { tools?: unknown }) =>
+      o.tools
+        ? {
+            text: 'Achei: {"sites":[{"nome":"A","url":"https://a.com.br","tipo":"segmento","busca":"botas"},{"nome":"Memória","url":"https://inventada.com","busca":"x"},{"nome":"M","url":"https://museu.org","tipo":"fora do segmento","busca":"museu"},{"nome":"ML","url":"https://mercadolivre.com.br/x","busca":"y"}]}',
+            sources: [
+              { sourceType: "url", url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc", title: "a.com.br" },
+              { sourceType: "url", url: "https://museu.org/visite", title: "Museu" },
+              { sourceType: "url", url: "https://mercadolivre.com.br/x" },
+            ],
+          }
+        : { text: notes },
+    );
+    const r = last(await capture(REFS));
+    expect(r.references.referencias.map((x) => x.url)).toEqual(["https://a.com.br/", "https://museu.org/"]);
+    expect(refCap.captureReference.mock.calls[0][0]).toBe("https://museu.org/");
+    // poucas referências buscadas: os mínimos da skill barram
+    expect((await patch({ escolha: { esqueleto: "R1", itens: ["R1.1"] }, approve: "referencias" })).status).toBe(409);
+  });
+
+  it("sem IA e sem links: avisa e não abre navegador", async () => {
+    const r = await capture(REFS);
+    expect(r.events.map((e) => e.event)).toEqual(["warning", "done"]);
+    expect(refCap.captureReference).not.toHaveBeenCalled();
+  });
+
+  it("incluir links mantém as anteriores e a escolha; site que não abre é avisado; nova busca vazia não apaga", async () => {
+    stored!.briefing = { ...briefing, lojasAdmiradas: "farmrio.com.br" };
+    await capture(REFS);
+    await patch({ escolha: { esqueleto: "R1", itens: [] } });
+    refCap.captureReference.mockImplementation(async (url: string) => {
+      if (url.includes("caiu")) throw new Error("net::ERR http://10.0.0.1");
+      return cap(url);
+    });
+    const r = await capture(REFS, { links: "nova.com.br caiu.com.br" });
+    expect(last(r).references.referencias.map((x) => x.url)).toEqual(["https://farmrio.com.br/", "https://nova.com.br/", "https://caiu.com.br/"]);
+    expect(JSON.stringify(r.events)).not.toContain("10.0.0.1");
+    expect(stored?.references).toMatchObject({ escolha: { esqueleto: "R1" } });
+    refCap.captureReference.mockRejectedValue(new Error("x"));
+    await capture(REFS);
+    expect((stored?.references as { referencias: unknown[] }).referencias).toHaveLength(3);
+    expect((await capture(REFS, { links: "só texto, sem link" })).status).toBe(400);
+  });
+
+  it("o usuário não edita o que foi capturado, e redirecionamento para a própria loja não conta", async () => {
+    stored!.briefing = { ...briefing, lojasAdmiradas: "farmrio.com.br" };
+    refCap.captureReference.mockResolvedValue(cap("https://loja.com.br/"));
+    expect(last(await capture(REFS)).references.referencias[0]).toMatchObject({ erro: "redirecionou para outro site", capturas: [] });
+    await patch({ references: { referencias: [] } });
+    expect((stored?.references as { referencias: unknown[] }).referencias).toHaveLength(1);
   });
 });

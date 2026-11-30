@@ -3,6 +3,7 @@ import { buildIdentity, carryOver, collectPhraseCandidates, findPromises, invent
 import { advance, checkBriefing, checkIdentity, checkStages, settle } from "@/lib/proposal/stages";
 import type { Briefing, Identity, Voice } from "@/lib/proposal/schemas";
 import { parseAnalysis } from "@/lib/ai/identity-analyst";
+import { parseAdmired } from "@/lib/proposal/references";
 import { pickPages, sameStoreUrl } from "@/lib/scraper/identity-extractor";
 
 const page = (over: Partial<RawPage> = {}): RawPage => ({
@@ -80,10 +81,10 @@ describe("travas", () => {
   it("aprovar avança uma etapa; quebrar uma trava volta para ela", () => {
     expect(advance("briefing", "briefing")).toBe("identidade");
     expect(advance("plano", "briefing")).toBe("plano");
-    const ok = checkStages({ briefing, identity: identity(), voice: voice(30) });
+    const ok = checkStages({ briefing, identity: identity(), voice: voice(30), references: null });
     expect(settle("referencias", ok)).toBe("referencias");
-    expect(settle("referencias", checkStages({ briefing, identity: identity(), voice: voice(3) }))).toBe("identidade");
-    expect(settle("referencias", checkStages({ briefing: null, identity: identity(), voice: voice(3) }))).toBe("briefing");
+    expect(settle("referencias", checkStages({ briefing, identity: identity(), voice: voice(3), references: null }))).toBe("identidade");
+    expect(settle("referencias", checkStages({ briefing: null, identity: identity(), voice: voice(3), references: null }))).toBe("briefing");
   });
 });
 
@@ -139,5 +140,14 @@ describe("páginas a abrir", () => {
       { categorias: ["#cat", "/botas", "/saias"], produtos: ["/p1", "/p1", "/p2", "/p3"] },
     );
     expect(r.map((x) => x.url.replace("https://loja.com.br", ""))).toEqual(["/sobre", "/trocas", "/entrega", "/botas", "/p1", "/p2"]);
+  });
+});
+
+describe("lojas admiradas", () => {
+  it("separa links de nomes e descarta rede social, marketplace e a própria loja", () => {
+    const r = parseAdmired("Farm, https://www.animale.com.br/nova; animale.com.br e shopee.com.br/x instagram.com/y www.loja.com.br", "https://loja.com.br");
+    expect(r.urls).toEqual(["https://www.animale.com.br/nova"]);
+    expect(r.names).toContain("Farm");
+    expect(parseAdmired("nenhuma", "https://loja.com.br")).toEqual({ urls: [], names: "nenhuma" });
   });
 });

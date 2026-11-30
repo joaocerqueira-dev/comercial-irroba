@@ -6,8 +6,9 @@ import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Field } from "@/components/ui/Field";
 import { MIN_VOICE_PHRASES } from "@/lib/proposal/plan-check";
 import type { Identity, Voice } from "@/lib/proposal/schemas";
-import { readEventStream } from "@/lib/sse/readEventStream";
 import { CheckList } from "./CheckList";
+import { ProgressBar } from "./ProgressBar";
+import { runStream, type StreamProgress } from "./runStream";
 import { inputClass, labelClass, primaryButton, secondaryButton, type WorkflowPatch, type WorkflowView } from "./types";
 
 type Phrase = Voice["frases"][number];
@@ -52,7 +53,7 @@ export function IdentityStep({ previewId, view, busy, hasTextAi, dirty, save, on
   const [manualText, setManualText] = useState("");
   const [manualSource, setManualSource] = useState("");
   const [manualError, setManualError] = useState("");
-  const [progress, setProgress] = useState<{ message: string; progress: number } | null>(null);
+  const [progress, setProgress] = useState<StreamProgress | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
@@ -75,19 +76,14 @@ export function IdentityStep({ previewId, view, busy, hasTextAi, dirty, save, on
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const res = await fetch(`/api/previews/${previewId}/workflow/identity`, { method: "POST", signal: controller.signal });
-      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.error ?? "Não foi possível iniciar a captura.");
-      await readEventStream(res.body, ({ event, data }) => {
-        if (event === "progress") setProgress({ message: String(data.message), progress: Number(data.progress) || 0 });
-        if (event === "warning") setNotice(String(data.message));
-        if (event === "error") throw new Error(String(data.message));
-        if (event !== "done") return false;
-        const next = data as unknown as WorkflowView;
-        setVoice(next.voice ?? { frases: [] });
-        setEdits(editsOf(next.identity));
-        onCaptured(next);
-        return true;
+      const next = await runStream(`/api/previews/${previewId}/workflow/identity`, {}, {
+        signal: controller.signal,
+        onProgress: setProgress,
+        onWarning: setNotice,
       });
+      setVoice(next.voice ?? { frases: [] });
+      setEdits(editsOf(next.identity));
+      onCaptured(next);
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Falha na captura.");
     } finally {
@@ -131,14 +127,7 @@ export function IdentityStep({ previewId, view, busy, hasTextAi, dirty, save, on
   );
   const feedback = (
     <>
-      {progress && (
-        <div role="status" className="space-y-1 text-sm text-zinc-700">
-          <p>{progress.message}</p>
-          <div className="h-2 overflow-hidden rounded-full bg-zinc-200">
-            <div className="h-full bg-brand-600 transition-all" style={{ width: `${progress.progress}%` }} />
-          </div>
-        </div>
-      )}
+      {progress && <ProgressBar value={progress} />}
       {notice && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{notice}</p>}
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
     </>

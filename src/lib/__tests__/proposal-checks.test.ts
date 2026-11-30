@@ -17,6 +17,7 @@ const ref = (i: number, extra: Partial<References["referencias"][number]> = {}) 
   tipo: "segmento",
   achada_em: "busca: botas couro loja",
   pagina_inteira: true,
+  ideias: [],
   capturas: [`r${i}-1440.jpg`],
   blocos: Array.from({ length: 5 }, (_, j) => ({ ordem: j + 1, composicao: "x", funcao: "y" })),
   mecanismos: ["trocar foto ao passar o mouse", "índice gigante"],

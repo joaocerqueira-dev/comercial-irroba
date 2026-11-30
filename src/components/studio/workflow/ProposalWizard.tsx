@@ -7,6 +7,9 @@ import { WORKFLOW_STAGES, type WorkflowStage } from "@/lib/proposal/schemas";
 import { isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "@/lib/proposal/stages";
 import { BriefingStep } from "./BriefingStep";
 import { IdentityStep } from "./IdentityStep";
+import { Preparation } from "./Preparation";
+import { Notices } from "./ProgressBar";
+import { ReferencesStep } from "./ReferencesStep";
 import type { WorkflowPatch, WorkflowView } from "./types";
 
 interface Props {
@@ -24,6 +27,9 @@ const LEAVE = "Há alterações não salvas nesta etapa. Deseja sair e descartá
 export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, initial }: Props) {
   const [view, setView] = useState(initial);
   const [open, setOpen] = useState<WorkflowStage>(initial.stage);
+  // Sem captura, o assistente começa pela preparação automática
+  const [preparing, setPreparing] = useState(!initial.identity && initial.stage === "briefing");
+  const [notices, setNotices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -67,6 +73,7 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
     if (s === open || (dirty && !window.confirm(LEAVE))) return;
     setDirty(false);
     setMessage(null);
+    setNotices([]);
     setOpen(s);
   };
 
@@ -96,7 +103,7 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
                 <li key={s} className="shrink-0">
                   <button
                     type="button"
-                    disabled={!reached}
+                    disabled={!reached || preparing}
                     aria-current={open === s ? "step" : undefined}
                     onClick={() => go(s)}
                     className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold ${
@@ -125,8 +132,24 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
               {message.text}
             </p>
           )}
-          {open === "briefing" && <BriefingStep view={view} busy={busy} save={save} onDirty={setDirty} />}
-          {open === "identidade" && (
+          <Notices items={notices} />
+          {preparing && (
+            <Preparation
+              previewId={previewId}
+              view={view}
+              busy={busy}
+              save={save}
+              onSkip={() => setPreparing(false)}
+              onReady={(next, warnings) => {
+                setView(next);
+                setNotices(warnings);
+                setMessage(null);
+                setPreparing(false);
+              }}
+            />
+          )}
+          {!preparing && open === "briefing" && <BriefingStep view={view} busy={busy} save={save} onDirty={setDirty} />}
+          {!preparing && open === "identidade" && (
             <IdentityStep
               previewId={previewId}
               view={view}
@@ -141,9 +164,22 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
               }}
             />
           )}
+          {!preparing && open === "referencias" && (
+            <ReferencesStep
+              previewId={previewId}
+              view={view}
+              busy={busy}
+              save={save}
+              onDirty={setDirty}
+              onUpdated={(next) => {
+                setView(next);
+                setDirty(false);
+              }}
+            />
+          )}
           {!isReady(open) && (
             <p className="text-sm text-zinc-700">
-              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing e a identidade desta proposta estão salvos.
+              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade e as referências desta proposta estão salvos.
             </p>
           )}
         </main>

@@ -38,6 +38,13 @@ export const BriefingSchema = z.object({
   podeUsarRedes: z.boolean().optional(),
   /** Campos que o usuário não soube responder e preencheu como suposição. */
   suposicoes: z.array(z.string()).optional(),
+  /** O que a IA coletou na loja, com a prova. O texto que vale é o do campo, que o usuário pode corrigir. */
+  coletado: z
+    .record(
+      z.string(),
+      z.object({ valor: z.string(), evidencias: z.array(z.object({ trecho: z.string(), fonte: z.string() })) }),
+    )
+    .optional(),
 });
 export type Briefing = z.infer<typeof BriefingSchema>;
 
@@ -114,6 +121,12 @@ export const ReferenceSchema = z.object({
   url: text,
   tipo: z.string().optional(), // "segmento" | "fora do segmento"
   achada_em: text,
+  /** "informada": link do usuário. "buscada": achada pela busca na web. */
+  origem: z.enum(["informada", "buscada"]).optional(),
+  /** Por que a captura não serviu (site fora do ar, bloqueado). */
+  erro: text,
+  /** Ideias de visual lidas na captura. Entram como inspiração, nunca como cópia. */
+  ideias: z.array(z.string()).default([]),
   pagina_inteira: z.boolean().optional(),
   capturas: z.array(z.string()).default([]),
   blocos: z.array(ReferenceBlockSchema).default([]),
@@ -135,6 +148,8 @@ export const ReferencesSchema = z.object({
     .optional(),
   candidatas: z.array(z.object({ nome: text, url: text, achada_em: text })).default([]),
   referencias: z.array(ReferenceSchema).default([]),
+  /** O que o usuário escolheu no painel: R2 (esqueleto), R1.2 (mecanismo), R1.v1 (ideia de visual). */
+  escolha: z.object({ esqueleto: text, itens: z.array(z.string()).default([]), observacao: text }).optional(),
 });
 export type References = z.infer<typeof ReferencesSchema>;
 

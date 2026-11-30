@@ -1,6 +1,6 @@
 /** Travas de cada etapa do modo Proposta Lime: uma etapa só libera a próxima sem erros. */
-import { checkVoice, has, type CheckResult } from "./plan-check";
-import { WORKFLOW_STAGES, type Briefing, type Identity, type Voice, type WorkflowStage } from "./schemas";
+import { checkReferences, checkVoice, has, type CheckResult } from "./plan-check";
+import { WORKFLOW_STAGES, type Briefing, type Identity, type References, type Voice, type WorkflowStage } from "./schemas";
 
 export const STAGE_LABELS: Record<WorkflowStage, string> = {
   briefing: "Briefing",
@@ -14,7 +14,7 @@ export const STAGE_LABELS: Record<WorkflowStage, string> = {
 };
 
 /** Etapas que já têm tela. As demais chegam nas próximas entregas. */
-export const READY_STAGES = ["briefing", "identidade"] as const;
+export const READY_STAGES = ["briefing", "identidade", "referencias"] as const;
 export type ReadyStage = (typeof READY_STAGES)[number];
 
 const REQUIRED_BRIEFING: ReadonlyArray<[keyof Briefing, string]> = [
@@ -33,6 +33,7 @@ export interface WorkflowData {
   briefing: Briefing | null;
   identity: Identity | null;
   voice: Voice | null;
+  references: References | null;
 }
 
 export function checkBriefing(b: Briefing | null): CheckResult {
@@ -45,7 +46,7 @@ export function checkBriefing(b: Briefing | null): CheckResult {
 
 const SOCIAL = /instagram|facebook|tiktok|youtube|redes/i;
 
-export function checkIdentity({ briefing, identity, voice }: WorkflowData): CheckResult {
+export function checkIdentity({ briefing, identity, voice }: Pick<WorkflowData, "briefing" | "identity" | "voice">): CheckResult {
   const out: CheckResult = { erros: [], avisos: [] };
   if (!identity) {
     out.erros.push("Capture a identidade da loja");
@@ -68,8 +69,22 @@ export function checkIdentity({ briefing, identity, voice }: WorkflowData): Chec
   return out;
 }
 
+export function checkReferencesStage(refs: References | null): CheckResult {
+  const out: CheckResult = { erros: [], avisos: [] };
+  if (!refs?.referencias.length) {
+    out.erros.push("Busque as referências ou informe links");
+    return out;
+  }
+  const ids = checkReferences(refs, out);
+  refs.referencias.forEach((r, i) => r.ideias.forEach((_, j) => ids.add(`R${i + 1}.v${j + 1}`)));
+  const { esqueleto, itens = [] } = refs.escolha ?? {};
+  if (!esqueleto || !/^R\d+$/.test(esqueleto) || !ids.has(esqueleto)) out.erros.push("Escolha qual referência define o esqueleto da home");
+  if (!itens.some((i) => ids.has(i))) out.erros.push("Escolha ao menos uma ideia ou mecanismo das referências");
+  return out;
+}
+
 export function checkStages(data: WorkflowData): Record<ReadyStage, CheckResult> {
-  return { briefing: checkBriefing(data.briefing), identidade: checkIdentity(data) };
+  return { briefing: checkBriefing(data.briefing), identidade: checkIdentity(data), referencias: checkReferencesStage(data.references) };
 }
 
 const index = (s: WorkflowStage) => WORKFLOW_STAGES.indexOf(s);

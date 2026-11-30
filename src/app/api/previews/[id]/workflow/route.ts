@@ -25,6 +25,10 @@ const Body = z.object({
   briefing: BriefingSchema.optional(),
   voice: VoiceSchema.optional(),
   identity: IdentityEditSchema.optional(),
+  /** Das referências, o usuário só edita a escolha; o capturado vem da busca. */
+  escolha: z
+    .object({ esqueleto: z.string().max(10), itens: z.array(z.string().max(10)).max(60), observacao: z.string().max(1000).optional() })
+    .optional(),
   approve: z.enum(READY_STAGES).optional(),
 });
 
@@ -93,6 +97,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       );
     }
     patch.voice = body.voice;
+  }
+
+  if (body.escolha) {
+    if (!current.references) return NextResponse.json({ error: "Busque as referências antes de escolher." }, { status: 409 });
+    patch.references = { ...current.references, escolha: body.escolha };
   }
 
   let saved = await saveWorkflow(p.id, current, patch);

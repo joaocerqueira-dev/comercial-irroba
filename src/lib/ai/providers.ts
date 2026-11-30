@@ -1,7 +1,7 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
-import type { LanguageModel } from "ai";
+import type { LanguageModel, ToolSet } from "ai";
 import { prisma } from "@/lib/db";
 import { assertPublicHttpUrl } from "@/lib/net/safe-url";
 import { getSafeDispatcher } from "@/lib/net/safe-dispatcher";
@@ -17,6 +17,8 @@ export interface UserTextAi {
   modelId: string;
   model: LanguageModel;
   supportsImageInput: boolean;
+  /** Busca na web executada pelo próprio provedor; ausente em provedor compatível com OpenAI. */
+  searchTools?: ToolSet;
 }
 export interface UserImageAi {
   provider: "google" | "openai";
@@ -45,7 +47,14 @@ export function buildTextModel(cred: {
         : provider === "google"
           ? createGoogleGenerativeAI({ apiKey })(modelId)
           : createOpenAI({ apiKey, baseURL: cred.baseUrl ?? undefined, fetch: safeProviderFetch }).chat(modelId);
-  return { provider, modelId, model, supportsImageInput: provider !== "openai-compatible" };
+  return { provider, modelId, model, supportsImageInput: provider !== "openai-compatible", searchTools: buildSearchTools(provider, apiKey) };
+}
+
+function buildSearchTools(provider: AiProvider, apiKey: string): ToolSet | undefined {
+  if (provider === "openai") return { web_search: createOpenAI({ apiKey }).tools.webSearch({}) };
+  if (provider === "anthropic") return { web_search: createAnthropic({ apiKey }).tools.webSearch_20250305({ maxUses: 8 }) };
+  if (provider === "google") return { google_search: createGoogleGenerativeAI({ apiKey }).tools.googleSearch({}) };
+  return undefined;
 }
 
 // Linha da credencial → chave em claro; null se não existe ou não decifra (segredo trocado).

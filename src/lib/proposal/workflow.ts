@@ -1,7 +1,7 @@
 /** Leitura e gravação do ProposalWorkflow (servidor). */
 import type { z } from "zod";
 import { prisma } from "@/lib/db";
-import { BriefingSchema, IdentitySchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
+import { BriefingSchema, IdentitySchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
 import { checkStages, settle, type WorkflowData } from "./stages";
 
 export interface Workflow extends WorkflowData {
@@ -20,6 +20,7 @@ export async function loadWorkflow(previewId: string): Promise<Workflow> {
     briefing: read(BriefingSchema, row?.briefing),
     identity: read(IdentitySchema, row?.identity),
     voice: read(VoiceSchema, row?.voice),
+    references: read(ReferencesSchema, row?.references),
   };
 }
 
@@ -32,6 +33,7 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
     ...(patch.briefing ? { briefing: patch.briefing as object } : {}),
     ...(patch.identity ? { identity: patch.identity as object } : {}),
     ...(patch.voice ? { voice: patch.voice as object } : {}),
+    ...(patch.references ? { references: patch.references as object } : {}),
   };
   await prisma.proposalWorkflow.upsert({ where: { previewId }, create: { previewId, ...data }, update: data });
   return next;
