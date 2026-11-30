@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Field } from "@/components/ui/Field";
 import { isMechanism, MECHANISMS } from "@/lib/proposal/mechanisms";
+import { OUTSIDE } from "@/lib/proposal/references";
 import { CheckList } from "./CheckList";
 import { Notices, ProgressBar } from "./ProgressBar";
 import { runStream, type StreamProgress } from "./runStream";
@@ -26,11 +27,14 @@ export function ReferencesStep({ previewId, view, busy, save, onUpdated, onDirty
   const [itens, setItens] = useState<Set<string>>(new Set(chosen?.itens ?? []));
   const [observacao, setObservacao] = useState(chosen?.observacao ?? "");
   const [links, setLinks] = useState("");
+  const [fora, setFora] = useState(false);
   const [progress, setProgress] = useState<StreamProgress | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  const leftOut = (view.references?.candidatas ?? []).filter((c) => c.motivo);
 
   const patch = (): WorkflowPatch => ({ escolha: { esqueleto, itens: [...itens], observacao } });
   const toggle = (id: string) => {
@@ -42,7 +46,7 @@ export function ReferencesStep({ previewId, view, busy, save, onUpdated, onDirty
     onDirty(true);
   };
 
-  const run = async (body: { links?: string }) => {
+  const run = async (body: { links?: string; fora?: boolean }) => {
     if (!body.links && refs.length && !window.confirm("Buscar de novo troca todas as referências e apaga a sua escolha. Continuar?")) return;
     setError("");
     setNotices([]);
@@ -60,6 +64,7 @@ export function ReferencesStep({ previewId, view, busy, save, onUpdated, onDirty
       setEsqueleto(next.references?.escolha?.esqueleto ?? "");
       setItens(new Set(next.references?.escolha?.itens ?? []));
       setLinks("");
+      setFora(false);
       onUpdated(next);
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "A busca falhou.");
@@ -91,8 +96,11 @@ export function ReferencesStep({ previewId, view, busy, save, onUpdated, onDirty
               <div className="flex flex-wrap items-baseline gap-2">
                 <h2 className="text-base font-bold">{id}. {r.nome}</h2>
                 <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700">
-                  {r.origem === "informada" ? "Link informado" : r.tipo === "fora do segmento" ? "Fora do segmento" : "Loja parecida"}
+                  {r.origem === "informada" ? "Link informado" : r.tipo === OUTSIDE ? "Fora do segmento" : "Loja parecida"}
                 </span>
+                {r.origem === "informada" && r.tipo === OUTSIDE && (
+                  <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700">Fora do segmento</span>
+                )}
               </div>
               <p className="break-all text-xs text-zinc-600">
                 <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">{r.url}</a> ({r.achada_em})
@@ -163,11 +171,29 @@ export function ReferencesStep({ previewId, view, busy, save, onUpdated, onDirty
         })}
       </ul>
 
+      {leftOut.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold">Sites encontrados que ficaram de fora ({leftOut.length})</summary>
+          <ul className="mt-1 space-y-1 text-zinc-700">
+            {leftOut.map((c) => (
+              <li key={c.url} className="break-words">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="underline">{c.nome}</a>
+                {c.tipo === OUTSIDE && " (fora do segmento)"}: {c.motivo}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       <div className="space-y-3 rounded-xl border border-zinc-200 p-4">
         <Field label="Incluir links de lojas ou sites" labelClassName={labelClass}>
           <textarea rows={2} maxLength={2000} className={inputClass} value={links} onChange={(e) => setLinks(e.target.value)} />
         </Field>
-        <button type="button" disabled={busy || !links.trim()} className={secondaryButton} onClick={() => void run({ links })}>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={fora} onChange={(e) => setFora(e.target.checked)} />
+          São de fora do segmento da loja (museu, revista, restaurante, marca de outro produto)
+        </label>
+        <button type="button" disabled={busy || !links.trim()} className={secondaryButton} onClick={() => void run({ links, fora })}>
           Estudar estes links
         </button>
       </div>

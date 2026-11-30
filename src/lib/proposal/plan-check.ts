@@ -67,7 +67,7 @@ export function checkReferences(refs: References | null | undefined, out: CheckR
       `${complete} referência(s) com página inteira capturada e ${MIN_REFERENCE_BLOCKS} ou mais blocos anotados; o mínimo é ${MIN_FULL_REFERENCES}`,
     );
   }
-  if (!list.some((r) => r.tipo === "fora do segmento")) {
+  if (!list.some((r) => r.tipo === "fora do segmento" && !r.erro)) {
     minimum.push("nenhuma referência de fora do segmento");
   }
   return ids;

@@ -71,10 +71,17 @@ export function keepVerified(
     .slice(0, MAX_SEARCHED);
 }
 
-/** Ordem de captura: garante ao menos uma de fora do segmento entre as primeiras. */
+export const OUTSIDE = "fora do segmento";
+
+/**
+ * Ordem de captura: uma de fora do segmento, as lojas parecidas e, antes de completar a cota,
+ * as outras de fora, para a vaga não se perder se a primeira não abrir.
+ */
 export function captureOrder<T extends { tipo: string }>(list: ReadonlyArray<T>): T[] {
-  const outside = list.find((c) => c.tipo === "fora do segmento");
-  return outside ? [outside, ...list.filter((c) => c !== outside)] : [...list];
+  const outside = list.filter((c) => c.tipo === OUTSIDE);
+  const inside = list.filter((c) => c.tipo !== OUTSIDE);
+  const slot = TARGET_CAPTURES - 1;
+  return [...outside.slice(0, 1), ...inside.slice(0, slot), ...outside.slice(1), ...inside.slice(slot)];
 }
 
 /** Junta a nova rodada às referências guardadas; a escolha some se apontar para algo que mudou. */

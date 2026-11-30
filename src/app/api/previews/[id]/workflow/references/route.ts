@@ -6,11 +6,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { describeAiError } from "@/lib/ai/errors";
 import { getUserTextAi } from "@/lib/ai/providers";
-import { annotateReference, searchReferences } from "@/lib/ai/reference-scout";
+import { annotateReference, searchOutside, searchReferences, type StoreProfile } from "@/lib/ai/reference-scout";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
 import { CAPTURES_DIR } from "@/lib/files/captures";
 import { BrowserBusyError, limitAuthenticated, withBrowserSlot } from "@/lib/net/rate-limit";
-import { captureOrder, hostOf, isUsableReference, MAX_INFORMED, mergeReferences, parseAdmired, TARGET_CAPTURES } from "@/lib/proposal/references";
+import { captureOrder, hostOf, isUsableReference, MAX_INFORMED, mergeReferences, OUTSIDE, parseAdmired, TARGET_CAPTURES } from "@/lib/proposal/references";
 import type { Reference, References } from "@/lib/proposal/schemas";
 import { loadWorkflow, saveWorkflow, workflowView } from "@/lib/proposal/workflow";
 import { captureReference, type ReferenceCapture } from "@/lib/scraper/reference-capture";
@@ -24,8 +24,14 @@ const SEARCH_TIMEOUT_MS = 75_000;
 const NOTES_TIMEOUT_MS = 60_000;
 /** Depois disto não começa outra captura: sobra tempo para a IA ler as que já existem. */
 const CAPTURE_DEADLINE_MS = 190_000;
+/** Sem nenhuma de fora do segmento, as capturas param antes: sobra tempo para a segunda busca. */
+const NO_OUTSIDE_DEADLINE_MS = 130_000;
+const OUTSIDE_SEARCH_START_MS = 180_000;
+const OUTSIDE_SEARCH_TIMEOUT_MS = 35_000;
+const OUTSIDE_CAPTURE_DEADLINE_MS = 210_000;
 
-const Body = z.object({ links: z.string().max(2000).optional() });
+/** `fora`: quem informou os links diz que são de fora do segmento da loja. */
+const Body = z.object({ links: z.string().max(2000).optional(), fora: z.boolean().optional() });
 
 /** Reduz a captura para a IA: largura pequena e altura limitada. */
 async function shrink(publicPath: string): Promise<Buffer | null> {
@@ -67,14 +73,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const prices = products.map((p) => p.price).filter((p) => p > 0);
   const faixaPreco = prices.length ? `R$ ${Math.min(...prices).toFixed(2)} a R$ ${Math.max(...prices).toFixed(2)}` : "sem preço visível";
 
+  const profile: StoreProfile = { nome: preview.storeName, url: preview.sourceUrl, produtos: products.map((p) => p.title), faixaPreco, briefing: wf.briefing, identity, nomesAdmirados: admired.names };
+  const informedType = append && body.data.fora ? OUTSIDE : "segmento";
+
   return eventStreamResponse(async (send) => {
     const started = Date.now();
+    const elapsed = () => Date.now() - started;
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(BUDGET_MS)]);
     try {
       type Target = Pick<Reference, "nome" | "url" | "tipo" | "achada_em" | "origem"> & { url: string; tipo: string };
       let targets: Target[];
       if (admired.urls.length) {
-        targets = admired.urls.map((url) => ({ nome: hostOf(url), url, tipo: "segmento", achada_em: "link informado por quem gera a proposta", origem: "informada" }));
+        targets = admired.urls.map((url) => ({ nome: hostOf(url), url, tipo: informedType, achada_em: "link informado por quem gera a proposta", origem: "informada" }));
       } else if (!ai?.searchTools) {
         send("warning", {
           message: ai
@@ -87,7 +97,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         send("progress", { message: "Buscando lojas parecidas na web...", progress: 5 });
         const found = await searchReferences(
           ai,
-          { nome: preview.storeName, url: preview.sourceUrl, produtos: products.map((p) => p.title), faixaPreco, briefing: wf.briefing, identity, nomesAdmirados: admired.names },
+          profile,
           AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)]),
         ).catch((err: unknown) => {
           signal.throwIfAborted();
@@ -107,43 +117,94 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const max = admired.urls.length ? MAX_INFORMED : TARGET_CAPTURES;
       const captures = new Map<string, ReferenceCapture>();
       const errors = new Map<string, string>();
+      const searched = !admired.urls.length;
+      const hasOutside = () => targets.some((t) => t.tipo === OUTSIDE && captures.has(t.url));
+
+      const capture = async (t: Target) => {
+        signal.throwIfAborted();
+        const ratio = Math.min(1, (captures.size + errors.size) / max);
+        send("progress", { message: `Abrindo ${t.nome}...`, progress: 20 + Math.round(45 * ratio) });
+        try {
+          const cap = await captureReference(t.url, id, { signal }).catch((err: unknown) => {
+            signal.throwIfAborted();
+            // Link escolhido por quem gera merece uma segunda chance (site lento, queda momentânea)
+            if (t.origem !== "informada" || elapsed() > CAPTURE_DEADLINE_MS) throw err;
+            return captureReference(t.url, id, { signal });
+          });
+          // Redirecionou para marketplace, rede social ou a própria loja: não serve
+          if (!isUsableReference(cap.url, preview.sourceUrl)) throw new Error("redirecionou para outro site");
+          captures.set(t.url, cap);
+        } catch (err) {
+          signal.throwIfAborted();
+          const raw = err instanceof Error ? err.message : "";
+          errors.set(t.url, /^(o site respondeu|a página veio|redirecionou)/.test(raw) ? raw : "não abriu");
+        }
+      };
+
       await withBrowserSlot(
         async () => {
-          for (const t of captureOrder(targets)) {
-            if (captures.size >= max || Date.now() - started > CAPTURE_DEADLINE_MS) break;
-            signal.throwIfAborted();
-            send("progress", { message: `Abrindo ${t.nome}...`, progress: 20 + Math.round((45 * (captures.size + errors.size)) / max) });
-            try {
-              const cap = await captureReference(t.url, id, { signal }).catch((err: unknown) => {
-                signal.throwIfAborted();
-                // Link escolhido por quem gera merece uma segunda chance (site lento, queda momentânea)
-                if (t.origem !== "informada" || Date.now() - started > CAPTURE_DEADLINE_MS) throw err;
-                return captureReference(t.url, id, { signal });
-              });
-              // Redirecionou para marketplace, rede social ou a própria loja: não serve
-              if (!isUsableReference(cap.url, preview.sourceUrl)) throw new Error("redirecionou para outro site");
-              captures.set(t.url, cap);
-            } catch (err) {
-              signal.throwIfAborted();
-              const raw = err instanceof Error ? err.message : "";
-              errors.set(t.url, /^(o site respondeu|a página veio|redirecionou)/.test(raw) ? raw : "não abriu");
-            }
+          const queue = captureOrder(targets);
+          for (let t = queue.shift(); t; t = queue.shift()) {
+            const deadline = searched && !hasOutside() ? NO_OUTSIDE_DEADLINE_MS : CAPTURE_DEADLINE_MS;
+            if (captures.size >= max || elapsed() > deadline) break;
+            // Já há uma de fora: as lojas parecidas vêm antes das outras de fora
+            if (t.tipo === OUTSIDE && hasOutside() && queue.some((q) => q.tipo !== OUTSIDE)) queue.push(t);
+            else await capture(t);
           }
         },
         { signal, timeoutMs: 90_000 },
       );
 
+      if (searched && ai?.searchTools && captures.size && !hasOutside()) {
+        if (elapsed() < OUTSIDE_SEARCH_START_MS) {
+          send("progress", { message: "Nenhum site de fora do segmento abriu. Buscando outros...", progress: 66 });
+          try {
+            const tried = targets.filter((t) => captures.has(t.url) || errors.has(t.url)).map((t) => hostOf(t.url));
+            const found = await searchOutside(ai, profile, tried, AbortSignal.any([signal, AbortSignal.timeout(OUTSIDE_SEARCH_TIMEOUT_MS)]));
+            const extra = found.map((f): Target => ({ nome: f.nome || hostOf(f.url), url: f.url, tipo: f.tipo, achada_em: f.achada_em, origem: "buscada" }));
+            const hosts = new Set(extra.map((t) => hostOf(t.url)));
+            targets = [...targets.filter((t) => !hosts.has(hostOf(t.url))), ...extra];
+            if (extra.length) {
+              await withBrowserSlot(
+                async () => {
+                  for (const t of extra) {
+                    if (hasOutside() || elapsed() > OUTSIDE_CAPTURE_DEADLINE_MS) break;
+                    await capture(t);
+                  }
+                },
+                { signal, timeoutMs: 20_000 },
+              );
+            }
+          } catch (err) {
+            // A segunda busca é um reforço: se falhar, o que já foi capturado continua valendo
+            signal.throwIfAborted();
+            console.error(`[referencias] busca de fora do segmento falhou (${ai.provider}): ${describeAiError(err)}`);
+          }
+        }
+        if (!hasOutside()) {
+          send("warning", {
+            message: "Nenhum site de fora do segmento abriu. Inclua um link na etapa Referências e marque que ele é de fora do segmento.",
+          });
+        }
+      }
+      const reason = (t: Target) =>
+        captures.has(t.url)
+          ? undefined
+          : (errors.get(t.url) ?? (captures.size >= max || (t.tipo === OUTSIDE && hasOutside()) ? "não foi aberto: já havia páginas suficientes" : "não deu tempo de abrir"));
+
       send("progress", { message: ai ? "Lendo os blocos e as ideias de visual de cada site..." : "Organizando as capturas...", progress: 72 });
-      const picked = targets.filter((t) => captures.has(t.url) || (t.origem === "informada" && errors.has(t.url)));
+      const picked = targets.filter((t) => captures.has(t.url) || t.origem === "informada");
       let aiError = "";
+      // Termina antes do limite da rota: leitura que não coube não pode perder as capturas
+      const notesMs = Math.max(5_000, Math.min(NOTES_TIMEOUT_MS, BUDGET_MS - elapsed() - 8_000));
       const referencias: Reference[] = await Promise.all(
         picked.map(async (t): Promise<Reference> => {
           const cap = captures.get(t.url);
-          const base: Reference = { ...t, capturas: cap?.capturas ?? [], pagina_inteira: Boolean(cap), blocos: [], mecanismos: [], ideias: [], erro: cap ? undefined : errors.get(t.url) };
+          const base: Reference = { ...t, capturas: cap?.capturas ?? [], pagina_inteira: Boolean(cap), blocos: [], mecanismos: [], ideias: [], erro: reason(t) };
           if (!cap || !ai) return base;
           try {
             const images = ai.supportsImageInput ? (await Promise.all(cap.capturas.map(shrink))).filter((b) => b !== null) : [];
-            return { ...base, ...(await annotateReference(ai, cap, images, wf.briefing, AbortSignal.any([signal, AbortSignal.timeout(NOTES_TIMEOUT_MS)]))) };
+            return { ...base, ...(await annotateReference(ai, cap, images, wf.briefing, AbortSignal.any([signal, AbortSignal.timeout(notesMs)]))) };
           } catch (err) {
             signal.throwIfAborted();
             aiError = describeAiError(err);
@@ -156,11 +217,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         send("warning", { message: `Nem todas as capturas foram lidas pela IA: ${aiError}` });
       }
       const blocked = picked.filter((t) => !captures.has(t.url));
-      if (blocked.length) send("warning", { message: `Não abriu: ${blocked.map((t) => `${t.nome} (${errors.get(t.url)})`).join(", ")}` });
+      if (blocked.length) send("warning", { message: `Não abriu: ${blocked.map((t) => `${t.nome} (${reason(t)})`).join(", ")}` });
 
       const next: References = {
         perfil: { produto: products.slice(0, 5).map((p) => p.title).join("; "), faixaPreco, publico: wf.briefing?.publico, modeloNegocio: wf.briefing?.modeloNegocio },
-        candidatas: targets.map(({ nome, url, achada_em }) => ({ nome, url, achada_em })),
+        candidatas: targets.map((t) => ({ nome: t.nome, url: t.url, achada_em: t.achada_em, tipo: t.tipo, motivo: t.origem === "buscada" ? reason(t) : undefined })),
         referencias,
       };
       const latest = await loadWorkflow(id);

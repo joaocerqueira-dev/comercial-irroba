@@ -146,7 +146,8 @@ export const ReferencesSchema = z.object({
       regiao: text,
     })
     .optional(),
-  candidatas: z.array(z.object({ nome: text, url: text, achada_em: text })).default([]),
+  /** `motivo`: por que um site achado pela busca não foi estudado. */
+  candidatas: z.array(z.object({ nome: text, url: text, achada_em: text, tipo: text, motivo: text })).default([]),
   referencias: z.array(ReferenceSchema).default([]),
   /** O que o usuário escolheu no painel: R2 (esqueleto), R1.2 (mecanismo), R1.v1 (ideia de visual). */
   escolha: z.object({ esqueleto: text, itens: z.array(z.string()).default([]), observacao: text }).optional(),

@@ -73,6 +73,11 @@ describe("checkVoiceAndReferences", () => {
     expect(checkVoiceAndReferences(voice, references).erros).toEqual([]);
   });
 
+  it("site de fora do segmento que não abriu não cumpre a regra", () => {
+    const refs = { ...references, referencias: [ref(1), ref(2), ref(3), ref(4), ref(5, { tipo: "fora do segmento", erro: "não abriu" })] };
+    expect(checkVoiceAndReferences(voice, refs).erros).toEqual(["nenhuma referência de fora do segmento"]);
+  });
+
   it("barra voz curta, sem fonte ou repetida, e referências sem busca real", () => {
     const r = checkVoiceAndReferences(
       { frases: [{ id: 1, frase: "oi", fonte: "" }, { id: 2, frase: "Oi", fonte: "ig" }, { id: 3, frase: "oi", fonte: "ig" }] },

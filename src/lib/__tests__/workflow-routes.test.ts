@@ -221,6 +221,81 @@ describe("workflow: referências", () => {
     expect((await patch({ escolha: { esqueleto: "R1", itens: ["R1.1"] }, approve: "referencias" })).status).toBe(409);
   });
 
+  const site = (url: string, tipo = "segmento") => ({ nome: url, url: `https://${url}`, tipo, busca: "x" });
+  const answer = (sites: ReturnType<typeof site>[]) => ({
+    text: JSON.stringify({ sites }),
+    sources: sites.map((s) => ({ sourceType: "url", url: s.url })),
+  });
+  const stores = ["a", "b", "c", "d", "e", "f"].map((n) => site(`${n}.com.br`));
+  type Candidate = { url: string; tipo: string; motivo?: string };
+  /** Primeira busca com `first`, segunda (a de reforço) com `second`; abre tudo que não tem "caiu". */
+  const search = (first: ReturnType<typeof site>[], second: ReturnType<typeof site>[] | Error = []) => {
+    providers.getUserTextAi.mockResolvedValue(searchAi);
+    let n = 0;
+    sdk.generateText.mockImplementation(async (o: { tools?: unknown }) => {
+      if (!o.tools) return { text: notes };
+      if (n++ === 0) return answer(first);
+      if (second instanceof Error) throw second;
+      return answer(second);
+    });
+    refCap.captureReference.mockImplementation(async (url: string) => {
+      if (url.includes("caiu")) throw new Error("net::ERR http://10.0.0.1");
+      return cap(url);
+    });
+  };
+  const searches = () => sdk.generateText.mock.calls.filter((c) => c[0].tools).length;
+  const opened = () => refCap.captureReference.mock.calls.map((c) => c[0]);
+
+  it("a primeira de fora do segmento não abre: tenta a próxima já achada, sem nova busca", async () => {
+    search([...stores, site("caiu.org", "fora do segmento"), site("museu.org", "fora do segmento")]);
+    const r = last(await capture(REFS)).references;
+    expect(searches()).toBe(1);
+    expect(r.referencias).toHaveLength(5);
+    expect(r.referencias.filter((x) => x.tipo === "fora do segmento").map((x) => x.url)).toEqual(["https://museu.org/"]);
+    const cands = r.candidatas as Candidate[];
+    expect(cands.find((c) => c.url.includes("caiu"))?.motivo).toBe("não abriu");
+    expect(cands.find((c) => c.url.includes("f.com.br"))?.motivo).toMatch(/páginas suficientes/);
+    expect(cands.find((c) => c.url.includes("museu"))?.motivo).toBeUndefined();
+    expect((await patch({ escolha: { esqueleto: "R1", itens: ["R1.1"] }, approve: "referencias" })).json.stage).toBe("plano");
+  });
+
+  it("as outras de fora não tomam a vaga das lojas parecidas", async () => {
+    search([site("m1.org", "fora do segmento"), site("m2.org", "fora do segmento"), ...stores.slice(0, 2), site("caiu.com.br"), site("caiu2.com.br"), ...stores.slice(2, 4)]);
+    await capture(REFS);
+    expect(opened().slice(-2)).toEqual(["https://c.com.br/", "https://d.com.br/"]);
+    expect(opened()).not.toContain("https://m2.org/");
+  });
+
+  it("nenhuma de fora abre: busca outras sozinho e destrava a etapa", async () => {
+    search(
+      [...stores, site("caiu.org", "fora do segmento")],
+      [site("a.com.br", "fora do segmento"), site("g.com.br"), site("hotel.com", "fora do segmento"), site("revista.com", "fora do segmento")],
+    );
+    const r = await capture(REFS);
+    expect(searches()).toBe(2);
+    expect(last(r).references.referencias).toHaveLength(6);
+    expect(last(r).references.referencias.at(-1)).toMatchObject({ url: "https://hotel.com/", tipo: "fora do segmento", origem: "buscada" });
+    // loja já capturada não vira "de fora", e quem é do segmento não entra por esta busca
+    expect(opened().filter((u) => u === "https://a.com.br/")).toHaveLength(1);
+    expect(opened()).not.toContain("https://g.com.br/");
+    expect((last(r).references.candidatas as Candidate[]).find((c) => c.url.includes("revista"))?.motivo).toMatch(/páginas suficientes/);
+    expect((await patch({ escolha: { esqueleto: "R1", itens: ["R1.1"] }, approve: "referencias" })).json.stage).toBe("plano");
+  });
+
+  it("a segunda busca falha: guarda as capturas, avisa o que fazer e a trava continua", async () => {
+    search(stores, new Error("cota"));
+    const r = await capture(REFS);
+    expect(r.events.at(-1)!.event).toBe("done");
+    expect(last(r).references.referencias).toHaveLength(5);
+    expect(r.events.some((e) => e.event === "warning" && /de fora do segmento abriu/.test(String(e.data.message)))).toBe(true);
+    expect((await patch({ escolha: { esqueleto: "R1", itens: ["R1.1"] }, approve: "referencias" })).status).toBe(409);
+    // link marcado cumpre a regra, sem aviso; a escolha continua
+    const added = await capture(REFS, { links: "museu.org", fora: true });
+    expect(last(added).references.referencias.at(-1)).toMatchObject({ tipo: "fora do segmento", origem: "informada" });
+    expect(JSON.stringify(added.events.at(-1)!.data.checks)).not.toContain("fora do segmento");
+    expect((await patch({ escolha: { esqueleto: "R1", itens: ["R1.1"] }, approve: "referencias" })).json.stage).toBe("plano");
+  });
+
   it("sem IA e sem links: avisa e não abre navegador", async () => {
     const r = await capture(REFS);
     expect(r.events.map((e) => e.event)).toEqual(["warning", "done"]);
