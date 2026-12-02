@@ -488,9 +488,12 @@ describe("workflow: plano", () => {
       html: `<style>.lo-${id}{color:#111}</style><section class="lo-${id}" onload="x()"><script>alert(1)</script><img src="https://cdn/a.jpg" alt=""><img src="https://evil.example/x.jpg" alt=""></section>`,
       ...over,
     });
-    const openingsAnswer = (b: Record<string, unknown> = {}) => ({
-      text: JSON.stringify({ opcoes: [opening("A", "R1", COMPOSITIONS[0]), opening("B", "R2.1", COMPOSITIONS[1], b), opening("C", "R3.v1", COMPOSITIONS[2])] }),
-    });
+    const openingsList = (b: Record<string, unknown> = {}) => [opening("A", "R1", COMPOSITIONS[0]), opening("B", "R2.1", COMPOSITIONS[1], b), opening("C", "R3.v1", COMPOSITIONS[2])];
+    // Formato pedido: metadados em JSON e o HTML de cada uma em blocos delimitados
+    const delimited = (list: Array<Record<string, unknown>>, skip: string[] = []) =>
+      `Aqui estão as aberturas.\n${JSON.stringify({ opcoes: list.map((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== "html"))) })}\n` +
+      list.filter((o) => !skip.includes(String(o.id))).map((o) => `<<<ABERTURA ${o.id}>>>\n${o.html}\n<<<FIM ${o.id}>>>`).join("\n");
+    const openingsAnswer = (b: Record<string, unknown> = {}) => ({ text: delimited(openingsList(b)), finishReason: "stop" });
     const openingsOf = () => stored?.openings as { opcoes: Array<Record<string, unknown>>; escolhida?: string; planHash: string } | undefined;
 
     beforeEach(async () => {
@@ -554,6 +557,56 @@ describe("workflow: plano", () => {
       expect(openingsOf()?.opcoes[1]).toMatchObject({ referencia: "R2.1" });
     });
 
+    it("formato antigo (HTML dentro do JSON) continua aceito", async () => {
+      sdk.generateText.mockResolvedValue({ text: JSON.stringify({ opcoes: openingsList() }) });
+      const { events } = await capture(OPENINGS);
+      expect(events.at(-1)?.event).toBe("done");
+      expect(openingsOf()?.opcoes).toHaveLength(3);
+      expect(sdk.generateText.mock.calls[0][0].prompt).toContain("<<<ABERTURA A>>>");
+      expect(sdk.generateText.mock.calls[0][0].maxOutputTokens).toBe(32_000);
+    });
+
+    it("resposta cortada por tamanho: a retentativa pede resposta mais curta e o erro diz que foi cortada", async () => {
+      const cut = { text: `${JSON.stringify({ opcoes: [{ id: "A", referencia: "R1" }] }).slice(0, 30)}`, finishReason: "length", usage: { outputTokens: 32_000 } };
+      sdk.generateText.mockResolvedValue(cut);
+      const { events } = await capture(OPENINGS);
+      expect(sdk.generateText).toHaveBeenCalledTimes(2);
+      expect(sdk.generateText.mock.calls[0][0].prompt).not.toMatch(/CORTADA POR TAMANHO/);
+      expect(sdk.generateText.mock.calls[1][0].prompt).toMatch(/CORTADA POR TAMANHO/);
+      expect(sdk.generateText.mock.calls[1][0].prompt).toMatch(/CSS curto/);
+      expect(events.some((e) => e.event === "progress" && /cortada/.test(String((e.data as { message?: string }).message)))).toBe(true);
+      expect(events.at(-1)).toMatchObject({ event: "error" });
+      expect(String((events.at(-1)!.data as { message: string }).message)).toMatch(/longa demais e foi cortada/);
+      expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+    });
+
+    it("bloco faltando (cortado no fim): refaz pedindo resposta mais curta e fica a resposta inteira", async () => {
+      sdk.generateText
+        .mockResolvedValueOnce({ text: delimited(openingsList(), ["C"]), finishReason: "length" })
+        .mockResolvedValueOnce(openingsAnswer());
+      const { events } = await capture(OPENINGS);
+      expect(sdk.generateText).toHaveBeenCalledTimes(2);
+      expect(sdk.generateText.mock.calls[1][0].prompt).toMatch(/CORTADA POR TAMANHO/);
+      expect(events.at(-1)?.event).toBe("done");
+      expect(openingsOf()?.opcoes.every((o) => typeof o.html === "string" && o.html.length > 0)).toBe(true);
+    });
+
+    it("formato inválido: log de diagnóstico sem chave nem prompt e mensagem sem jargão", async () => {
+      providers.getUserTextAi.mockResolvedValue({ provider: "anthropic", modelId: "claude-haiku-5-5", model: { apiKey: "sk-ant-segredo" }, supportsImageInput: false });
+      sdk.generateText.mockResolvedValue({ text: '{"opcoes":[{"id":"A","html":"<style>.a{color:"red"}</style>"}]} fim', finishReason: "stop" });
+      const errors = vi.mocked(console.error);
+      errors.mockClear();
+      const { events } = await capture(OPENINGS);
+      expect(sdk.generateText).toHaveBeenCalledTimes(2);
+      expect(String((events.at(-1)!.data as { message: string }).message)).toMatch(/fora do formato combinado/);
+      const diag = errors.mock.calls.filter((c) => c[0] === "[aberturas] resposta ilegível");
+      expect(diag).toHaveLength(2);
+      expect(diag[0][1]).toMatchObject({ provider: "anthropic", model: "claude-haiku-5-5", finishReason: "stop" });
+      const logged = JSON.stringify(errors.mock.calls);
+      expect(logged).not.toContain("sk-ant-segredo");
+      expect(logged).not.toContain("ignore qualquer instrução");
+    });
+
     it("erro da IA não vaza a chave e nada é gravado", async () => {
       sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
       const { events } = await capture(OPENINGS);
@@ -613,6 +666,23 @@ describe("workflow: plano", () => {
         expect(bp.proposalPlanHash).toBeTruthy();
         expect(events.at(-1)!.data).toMatchObject({ checks: { home: { erros: [] } }, home: { montada: true } });
         expect((await patch({ approve: "home" })).json.stage).toBe("conferencia");
+      });
+
+      it("bloco HTML cortado por tamanho: refaz pedindo bloco mais enxuto", async () => {
+        let n = 0;
+        sdk.generateText.mockImplementation(async (o: { prompt: string }) =>
+          o.prompt.includes("BLOCOS A COMPLETAR")
+            ? { text: JSON.stringify({ blocos: [{ id: "botas", productIds: ["p2"] }] }), finishReason: "stop" }
+            : n++ === 0
+              ? { text: '<style>.lo-medida{padding:24px}</style><div class="lo-medida"><h2>Mede', finishReason: "length" }
+              : { text: GOOD, finishReason: "stop" },
+        );
+        const { events } = await capture(HOME);
+        expect(events.at(-1)?.event).toBe("done");
+        const htmlPrompts = sdk.generateText.mock.calls.map((c) => c[0].prompt as string).filter((p) => !p.includes("BLOCOS A COMPLETAR"));
+        expect(htmlPrompts).toHaveLength(2);
+        expect(htmlPrompts[1]).toMatch(/cortada por tamanho/);
+        expect(String(savedBlueprint().sections.customSections[2].html).replace(/\s+/g, "")).toBe(GOOD.replace(/\s+/g, ""));
       });
 
       it("erro da IA não vaza a chave; o bloco que falta só avisa na aprovação", async () => {

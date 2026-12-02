@@ -5,8 +5,7 @@
  */
 import { generateText } from "ai";
 import { z } from "zod";
-import { extractJsonObject } from "./architect";
-import { jsonPart } from "./reference-scout";
+import { logUnreadable, parseJsonLoose } from "./structured-output";
 import type { UserTextAi } from "./providers";
 import type { ImageSlot } from "@/lib/proposal/summary";
 import type { Identity, ImagePrompts, Plan } from "@/lib/proposal/schemas";
@@ -140,10 +139,8 @@ export function parseImagePrompts(raw: unknown, ctx: Pick<ImagePromptContext, "l
 
 /** Uma chamada. Sem JSON devolve null. */
 export async function writeImagePrompts(ai: UserTextAi, ctx: ImagePromptContext, signal: AbortSignal): Promise<Record<string, unknown> | null> {
-  const { text } = await generateText({ model: ai.model, prompt: buildImagePromptsPrompt(ctx), maxOutputTokens: MAX_TOKENS, abortSignal: signal });
-  try {
-    return extractJsonObject(jsonPart(text));
-  } catch {
-    return null;
-  }
+  const result = await generateText({ model: ai.model, prompt: buildImagePromptsPrompt(ctx), maxOutputTokens: MAX_TOKENS, abortSignal: signal });
+  const obj = parseJsonLoose(result.text);
+  if (!obj) logUnreadable("entrega", ai, result);
+  return obj;
 }

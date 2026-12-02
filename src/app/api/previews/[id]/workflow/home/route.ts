@@ -106,28 +106,42 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const writeOne = async (block: PlanBlock) => {
         const name = block.id ?? "?";
         let previous: PreviousHtml | undefined;
+        let cortada = false;
         for (let attempt = 1; attempt <= 2; attempt++) {
           if (remaining() < MIN_ATTEMPT_MS) break;
-          let raw: string;
+          let answer;
           try {
-            raw = await writeHomeHtml(ai, promptCtx, block, attemptSignal(), previous);
+            answer = await writeHomeHtml(ai, promptCtx, block, attemptSignal(), previous);
           } catch (err) {
             failed(`bloco ${name}`, err);
             break;
           }
-          const { html, problemas } = prepareHomeHtml(raw, { prefix, images });
-          if (html && !problemas.length) {
+          cortada = answer.cortada;
+          const { html, problemas } = prepareHomeHtml(answer.html, { prefix, images });
+          if (html && !problemas.length && !cortada) {
             htmlOut.set(name, html);
             return;
           }
           if (attempt === 2 && html) {
             htmlOut.set(name, html);
-            avisos.push(`Bloco ${name}: o sanitize ainda mexeu nele (${problemas.slice(0, 3).join("; ")})`);
+            if (problemas.length) avisos.push(`Bloco ${name}: o sanitize ainda mexeu nele (${problemas.slice(0, 3).join("; ")})`);
+            if (cortada) avisos.push(`Bloco ${name}: a resposta da IA foi cortada por tamanho; confira se o bloco ficou inteiro`);
             return;
           }
-          previous = { problemas };
+          previous = {
+            problemas: [
+              ...(cortada ? ["a resposta passou do tamanho máximo e foi cortada antes do fim"] : []),
+              ...(html ? [] : ["a resposta não trouxe o HTML do bloco"]),
+              ...problemas,
+            ],
+            cortada,
+          };
         }
-        avisos.push(`O bloco ${name} não ficou pronto e saiu da home; monte de novo`);
+        avisos.push(
+          cortada
+            ? `O bloco ${name} saiu da home: a resposta da IA ficou longa demais e foi cortada; monte de novo`
+            : `O bloco ${name} não ficou pronto e saiu da home; monte de novo`,
+        );
       };
       const htmlTask = async () => {
         const queue = [...htmlBlocks];

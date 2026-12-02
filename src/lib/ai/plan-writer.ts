@@ -3,8 +3,7 @@
  * Recebe tudo numerado e devolve só ids; quem transforma id em texto é `resolvePlan`.
  */
 import { generateText } from "ai";
-import { extractJsonObject } from "./architect";
-import { jsonPart } from "./reference-scout";
+import { logUnreadable, parseJsonLoose } from "./structured-output";
 import type { UserTextAi } from "./providers";
 import { LIME_RULES_PROMPT } from "@/lib/proposal/lime-capabilities";
 import { MECHANISMS, NEEDS_USER_REQUEST } from "@/lib/proposal/mechanisms";
@@ -156,18 +155,18 @@ Responda APENAS com JSON:
 
 /** Resposta em rascunho; lixo vira rascunho vazio. */
 export function parsePlanDraft(raw: string): PlanDraft {
-  try {
-    const parsed = PlanDraftSchema.safeParse(extractJsonObject(jsonPart(raw)));
-    return parsed.success ? parsed.data : emptyPlanDraft();
-  } catch {
-    return emptyPlanDraft();
-  }
+  const obj = parseJsonLoose(raw);
+  if (!obj) return emptyPlanDraft();
+  const parsed = PlanDraftSchema.safeParse(obj);
+  return parsed.success ? parsed.data : emptyPlanDraft();
 }
 
 /** Rascunho sem ideia nem blocos: a IA não devolveu um plano. */
 export const isEmptyDraft = (d: PlanDraft) => !d.ideia_central && !d.blocos.length;
 
 export async function writePlan(ai: UserTextAi, ctx: PlanPromptContext, signal: AbortSignal, previous?: PreviousPlan): Promise<PlanDraft> {
-  const { text } = await generateText({ model: ai.model, prompt: buildPlanPrompt(ctx, previous), abortSignal: signal });
-  return parsePlanDraft(text);
+  const result = await generateText({ model: ai.model, prompt: buildPlanPrompt(ctx, previous), abortSignal: signal });
+  const draft = parsePlanDraft(result.text);
+  if (isEmptyDraft(draft)) logUnreadable("plano", ai, result);
+  return draft;
 }

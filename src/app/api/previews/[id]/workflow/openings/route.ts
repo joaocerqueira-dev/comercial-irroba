@@ -83,27 +83,40 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       let bestErrors: string[] = [];
       let previous: PreviousOpenings | undefined;
       let aiError = "";
+      // Como terminou a última resposta lida: cortada por tamanho ou fora do formato
+      let lastProblem: "cortada" | "formato" | null = null;
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         const remaining = BUDGET_MS - (Date.now() - started) - CAPTURE_RESERVE_MS;
         if (remaining < MIN_ATTEMPT_MS) break;
         send("progress", {
-          message: attempt === 1 ? "Desenhando as três aberturas..." : `A trava barrou ${previous?.erros.length ?? 0} ponto(s), refazendo (${attempt}/${MAX_ATTEMPTS})...`,
+          message:
+            attempt === 1
+              ? "Desenhando as três aberturas..."
+              : previous?.cortada
+                ? `A resposta veio longa demais e foi cortada, pedindo uma mais curta (${attempt}/${MAX_ATTEMPTS})...`
+                : `A trava barrou ${previous?.erros.length ?? 0} ponto(s), refazendo (${attempt}/${MAX_ATTEMPTS})...`,
           progress: 10 + (attempt - 1) * 30,
         });
-        let raw;
+        let answer;
         try {
-          raw = await writeOpenings(ai, promptCtx, AbortSignal.any([signal, AbortSignal.timeout(Math.min(ATTEMPT_MS, remaining))]), previous);
+          answer = await writeOpenings(ai, promptCtx, AbortSignal.any([signal, AbortSignal.timeout(Math.min(ATTEMPT_MS, remaining))]), previous);
         } catch (err) {
           signal.throwIfAborted();
           aiError = describeAiError(err);
           console.error(`[aberturas] IA falhou (${ai.provider}): ${aiError}`);
           break;
         }
-        const parsed = parseOpenings(raw, octx);
+        const parsed = parseOpenings(answer.data, octx);
         if (!parsed.opcoes.length) {
-          previous = { opcoes: [], erros: ["a resposta não trouxe as aberturas em JSON no formato pedido"] };
+          lastProblem = answer.cortada ? "cortada" : "formato";
+          previous = {
+            opcoes: [],
+            erros: [answer.cortada ? "a resposta passou do tamanho máximo e foi cortada antes de terminar" : "a resposta não veio no formato pedido (JSON das opções e, para HTML, os blocos <<<ABERTURA X>>>)"],
+            cortada: answer.cortada,
+          };
           continue;
         }
+        lastProblem = null;
         const errs = [...parsed.recusados.map((r) => `id que não existe: ${r}`), ...checkOpeningOptions(parsed.opcoes).erros];
         best = parsed;
         bestErrors = errs;
@@ -111,10 +124,19 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         previous = {
           opcoes: parsed.opcoes.map(({ id: oid, referencia, eixo, composicao, titulo }) => ({ id: oid, referencia, eixo, composicao, titulo })),
           erros: errs,
+          cortada: answer.cortada,
         };
       }
       if (!best) {
-        send("error", { message: aiError || "A IA não devolveu as aberturas. Tente de novo." });
+        send("error", {
+          message:
+            aiError ||
+            (lastProblem === "cortada"
+              ? "A resposta da IA ficou longa demais e foi cortada antes de terminar as aberturas. Tente de novo; se continuar, use um modelo com resposta maior em Minha IA."
+              : lastProblem === "formato"
+                ? "A IA respondeu, mas fora do formato combinado, e as aberturas não puderam ser lidas. Tente de novo."
+                : "A IA não devolveu as aberturas. Tente de novo."),
+        });
         return;
       }
       const opcoes = best.opcoes;

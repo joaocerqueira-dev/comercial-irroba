@@ -5,8 +5,7 @@
  * Quem confere os ids é `parseReview`.
  */
 import { generateText, type ImagePart, type TextPart } from "ai";
-import { extractJsonObject } from "./architect";
-import { jsonPart } from "./reference-scout";
+import { logUnreadable, parseJsonLoose } from "./structured-output";
 import type { UserTextAi } from "./providers";
 import { historyUsage } from "@/lib/proposal/plan-check";
 import type { PreviousSection, ReviewSection } from "@/lib/proposal/review";
@@ -122,11 +121,7 @@ Responda APENAS com JSON:
 
 /** Texto da IA em objeto; lixo vira objeto vazio. */
 export function parseReviewJson(raw: string): Record<string, unknown> | null {
-  try {
-    return extractJsonObject(jsonPart(raw));
-  } catch {
-    return null;
-  }
+  return parseJsonLoose(raw);
 }
 
 /** Uma chamada. `images` só vai quando a IA lê imagens. Sem JSON devolve null. */
@@ -141,11 +136,13 @@ export async function writeReview(
   const prompt = buildReviewPrompt(vision ? ctx : { ...ctx, imagens: [] }, previous);
   const parts: Array<TextPart | ImagePart> = [{ type: "text", text: prompt }];
   if (vision) images.forEach((image) => parts.push({ type: "image", image, mediaType: "image/jpeg" }));
-  const { text } = await generateText({
+  const result = await generateText({
     model: ai.model,
     messages: [{ role: "user", content: parts }],
     maxOutputTokens: MAX_TOKENS,
     abortSignal: signal,
   });
-  return parseReviewJson(text);
+  const obj = parseReviewJson(result.text);
+  if (!obj) logUnreadable("conferência", ai, result);
+  return obj;
 }

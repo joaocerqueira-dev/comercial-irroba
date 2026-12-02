@@ -4,8 +4,7 @@
  * edita, e o servidor recusa o que citar a loja (`tasteLeaks`). O motivo nunca é reescrito.
  */
 import { generateText } from "ai";
-import { extractJsonObject } from "./architect";
-import { jsonPart } from "./reference-scout";
+import { logUnreadable, parseJsonLoose } from "./structured-output";
 import type { UserTextAi } from "./providers";
 import type { TasteEntry, TasteKind } from "@/lib/proposal/taste";
 
@@ -50,11 +49,9 @@ Responda APENAS com JSON: {"principle":""}`;
 
 /** Uma chamada. Sem JSON ou sem princípio devolve "". */
 export async function suggestPrinciple(ai: UserTextAi, ctx: VerdictPromptContext, signal: AbortSignal): Promise<string> {
-  const { text } = await generateText({ model: ai.model, prompt: buildVerdictPrompt(ctx), maxOutputTokens: MAX_TOKENS, abortSignal: signal });
-  try {
-    const p = extractJsonObject(jsonPart(text)).principle;
-    return typeof p === "string" ? p.replace(/\s+/g, " ").trim().slice(0, 300) : "";
-  } catch {
-    return "";
-  }
+  const result = await generateText({ model: ai.model, prompt: buildVerdictPrompt(ctx), maxOutputTokens: MAX_TOKENS, abortSignal: signal });
+  const obj = parseJsonLoose(result.text);
+  if (!obj) logUnreadable("veredito", ai, result);
+  const p = obj?.principle;
+  return typeof p === "string" ? p.replace(/\s+/g, " ").trim().slice(0, 300) : "";
 }

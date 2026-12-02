@@ -6,8 +6,7 @@
  */
 import { generateText } from "ai";
 import { z } from "zod";
-import { extractJsonObject } from "./architect";
-import { jsonPart } from "./reference-scout";
+import { logUnreadable, parseJsonLoose, wasTruncated } from "./structured-output";
 import type { UserTextAi } from "./providers";
 import type { HomeBlockContent, HomeContents } from "@/lib/proposal/home";
 import type { PlanIds } from "@/lib/proposal/plan-draft";
@@ -106,14 +105,8 @@ const ContentDraftSchema = z.object({
 
 /** Resposta da IA em conteúdo por bloco; lixo vira vazio (a home usa os padrões e avisa). */
 export function parseHomeContent(raw: string): HomeContents {
-  let obj: unknown = {};
-  try {
-    obj = extractJsonObject(jsonPart(raw));
-  } catch {
-    /* vazio */
-  }
   const out: HomeContents = {};
-  for (const b of ContentDraftSchema.parse(obj ?? {}).blocos) {
+  for (const b of ContentDraftSchema.parse(parseJsonLoose(raw) ?? {}).blocos) {
     const c: HomeBlockContent = { productIds: b.productIds };
     if (b.foto.trim()) c.foto = b.foto.trim();
     if (b.cta.trim()) c.cta = b.cta.trim();
@@ -123,12 +116,16 @@ export function parseHomeContent(raw: string): HomeContents {
 }
 
 export async function writeHomeContent(ai: UserTextAi, ctx: HomePromptContext, signal: AbortSignal): Promise<HomeContents> {
-  const { text } = await generateText({ model: ai.model, prompt: buildHomeContentPrompt(ctx), maxOutputTokens: CONTENT_TOKENS, abortSignal: signal });
-  return parseHomeContent(text);
+  const result = await generateText({ model: ai.model, prompt: buildHomeContentPrompt(ctx), maxOutputTokens: CONTENT_TOKENS, abortSignal: signal });
+  const contents = parseHomeContent(result.text);
+  if (!Object.keys(contents).length && contentBlocks(ctx.plan).length) logUnreadable("home", ai, result);
+  return contents;
 }
 
 export interface PreviousHtml {
   problemas: string[];
+  /** A resposta anterior parou no limite de tamanho: esta precisa ser mais curta. */
+  cortada?: boolean;
 }
 
 export function buildHomeHtmlPrompt(ctx: HomePromptContext, block: PlanBlock, previous?: PreviousHtml): string {
@@ -140,7 +137,7 @@ export function buildHomeHtmlPrompt(ctx: HomePromptContext, block: PlanBlock, pr
 
 A TENTATIVA ANTERIOR FOI BARRADA PELO SANITIZE:
 ${previous.problemas.map((p) => `- ${safe(p, 300)}`).join("\n")}
-Escreva de novo resolvendo cada ponto.`
+Escreva de novo resolvendo cada ponto.${previous.cortada ? "\nA resposta anterior foi cortada por tamanho: escreva um bloco mais enxuto, com CSS curto (só as regras que mudam o desenho, sem comentários) e marcação simples." : ""}`
     : "";
   return `Você escreve um bloco de Conteúdo HTML da home de uma proposta visual para uma loja virtual no tema Lime (Irroba), do zero, para esta loja.
 ${UNTRUSTED}
@@ -185,15 +182,17 @@ Responda APENAS com o HTML do bloco (o <style> e depois a marcação), sem expli
 export function parseHomeHtml(raw: string): string {
   let t = raw.trim().replace(/^```[a-z]*\s*/i, "").replace(/\s*```\s*$/i, "");
   if (t.startsWith("{")) {
-    try {
-      const obj = extractJsonObject(jsonPart(t));
-      if (typeof obj.html === "string") t = obj.html;
-    } catch {
-      /* segue como texto */
-    }
+    const obj = parseJsonLoose(t);
+    if (typeof obj?.html === "string") t = obj.html;
   }
   const start = t.indexOf("<");
   return start >= 0 ? t.slice(start).trim() : "";
+}
+
+export interface HomeHtmlAnswer {
+  html: string;
+  /** A resposta parou no limite de tokens. */
+  cortada: boolean;
 }
 
 export async function writeHomeHtml(
@@ -202,12 +201,16 @@ export async function writeHomeHtml(
   block: PlanBlock,
   signal: AbortSignal,
   previous?: PreviousHtml,
-): Promise<string> {
-  const { text } = await generateText({
+): Promise<HomeHtmlAnswer> {
+  const result = await generateText({
     model: ai.model,
     prompt: buildHomeHtmlPrompt(ctx, block, previous),
     maxOutputTokens: HTML_TOKENS,
     abortSignal: signal,
   });
-  return parseHomeHtml(text);
+  const html = parseHomeHtml(result.text);
+  const cortada = wasTruncated(result.finishReason);
+  if (!html) logUnreadable(`home ${block.id ?? "?"}`, ai, result);
+  else if (cortada) console.warn(`[home ${block.id ?? "?"}] resposta cortada por tamanho`, { provider: ai.provider, model: ai.modelId, usage: result.usage });
+  return { html, cortada };
 }
