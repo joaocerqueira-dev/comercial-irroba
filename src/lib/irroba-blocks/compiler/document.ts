@@ -13,10 +13,28 @@ import { renderCategoryView } from "./sections/category-view";
 import { renderProductView } from "./sections/product-view";
 import { renderFooter } from "./sections/footer";
 import { renderOverlays } from "./sections/overlays";
+import { renderHeroSection } from "./sections/hero";
+import { renderCustomSectionHtml } from "./sections/custom";
+import { PRINT_STYLE } from "./print-style";
 
 export interface StorefrontCompileOptions {
   /** Injeta inspetor visual estilo Irroba (hover com nome + clique para editar) apenas no Studio. */
   studioInspector?: boolean;
+}
+
+function documentHead(bp: StoreBlueprint, ctx: ReturnType<typeof buildStorefrontContext>, extra = ""): string {
+  return `<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(bp.brand.name)} — Preview Irroba LIME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?${ctx.fontsParam}&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
+  <style>
+${buildStorefrontCss(bp, ctx)}
+  </style>${extra}
+</head>`;
 }
 
 export function compileStorefrontDocument(
@@ -25,23 +43,11 @@ export function compileStorefrontDocument(
   options?: StorefrontCompileOptions
 ): string {
   const ctx = buildStorefrontContext(bp);
-  const { fontsParam } = ctx;
   const exportPkg = precompiledExport ?? compileIrrobaExport(bp);
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(bp.brand.name)} — Preview Irroba LIME</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?${fontsParam}&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
-  <style>
-${buildStorefrontCss(bp, ctx)}
-  </style>
-</head>
+${documentHead(bp, ctx)}
 <body class="page-common-home common-home theme-_lime">
   ${renderAnnouncementBar(bp, ctx)}
 
@@ -72,4 +78,60 @@ ${buildStorefrontRuntime(bp, ctx)}
 /** Versão sem inspetor de um documento compilado com `studioInspector` (evita compilar 2x no Studio). */
 export function withoutStudioInspector(html: string): string {
   return html.replace(buildStudioInspectorSnippet(), "");
+}
+
+/** O que a prévia de uma abertura precisa (formato de `Opening` em proposal/schemas). */
+export interface OpeningPreviewInput {
+  id: string;
+  tipo: "html" | "banner";
+  titulo?: string;
+  html?: string;
+  prefix?: string;
+  banner?: { url: string; titulo: string; cta: string };
+}
+
+/**
+ * Prévia de uma abertura para captura: cabeçalho, tarja e cabeçalho da loja e, abaixo, o
+ * bloco HTML ou o Banner v2 com a variação. Sem `<script>` e com as animações congeladas.
+ */
+export function compileOpeningPreview(bp: StoreBlueprint, opening: OpeningPreviewInput): string {
+  let section = "";
+  if (opening.tipo === "banner" && opening.banner) {
+    const slide = {
+      id: `abertura-${opening.id}`,
+      imageUrl: opening.banner.url,
+      headline: opening.banner.titulo,
+      subheadline: "",
+      ctaText: opening.banner.cta,
+      ctaHref: "#vitrines",
+      mode: "editorial" as const,
+      enabled: true,
+    };
+    const withSlide: StoreBlueprint = { ...bp, sections: { ...bp.sections, heroSlides: [slide] } };
+    section = renderHeroSection(withSlide, buildStorefrontContext(withSlide));
+  } else if (opening.tipo === "html" && opening.html) {
+    const visible = bp.products.filter((p) => p.visible !== false);
+    section = renderCustomSectionHtml(
+      { id: `abertura-${opening.id}`, kind: "html", title: opening.titulo ?? `Abertura ${opening.id}`, width: "full", html: opening.html, prefix: opening.prefix },
+      bp,
+      new Map(visible.map((p) => [p.id, p])),
+      visible,
+    );
+  }
+  const ctx = buildStorefrontContext(bp);
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+${documentHead(bp, ctx, PRINT_STYLE)}
+<body class="page-common-home common-home theme-_lime">
+  ${renderAnnouncementBar(bp, ctx)}
+
+${renderHeader(bp, ctx)}
+
+  <main>
+    <div id="irb-view-home" class="storeView active">
+      ${section}
+    </div>
+  </main>
+</body>
+</html>`;
 }

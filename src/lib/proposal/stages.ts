@@ -1,21 +1,10 @@
 /** Travas de cada etapa do modo Proposta Lime: uma etapa só libera a próxima sem erros. */
 import { checkPlan, checkReferences, checkVoice, has, type CheckResult } from "./plan-check";
-import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Plan, type References, type Voice, type WorkflowStage } from "./schemas";
+import { checkOpeningsStage } from "./openings";
+import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Openings, type Plan, type References, type Voice, type WorkflowStage } from "./schemas";
+import { READY_STAGES, type ReadyStage } from "./stage-list";
 
-export const STAGE_LABELS: Record<WorkflowStage, string> = {
-  briefing: "Briefing",
-  identidade: "Identidade e voz",
-  referencias: "Referências",
-  plano: "Plano",
-  aberturas: "Três aberturas",
-  home: "Home",
-  conferencia: "Conferência",
-  entrega: "Entrega",
-};
-
-/** Etapas que já têm tela. As demais chegam nas próximas entregas. */
-export const READY_STAGES = ["briefing", "identidade", "referencias", "plano"] as const;
-export type ReadyStage = (typeof READY_STAGES)[number];
+export { advance, isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "./stage-list";
 
 const REQUIRED_BRIEFING: ReadonlyArray<[keyof Briefing, string]> = [
   ["modeloNegocio", "modelo de negócio"],
@@ -35,6 +24,8 @@ export interface WorkflowData {
   voice: Voice | null;
   references: References | null;
   plan: Plan | null;
+  /** As três aberturas geradas a partir do plano (e a escolhida). */
+  openings: Openings | null;
   /** Propostas anteriores ao plano atual (não é gravado). */
   history: HistoryEntry[];
   /** Nenhuma outra proposta tem plano: histórico vazio não barra (não é gravado). */
@@ -111,17 +102,11 @@ export function checkStages(data: WorkflowData): Record<ReadyStage, CheckResult>
     identidade: checkIdentity(data),
     referencias: checkReferencesStage(data.references),
     plano: checkPlanStage(data),
+    aberturas: checkOpeningsStage(data),
   };
 }
 
 const index = (s: WorkflowStage) => WORKFLOW_STAGES.indexOf(s);
-export const isReached = (current: WorkflowStage, stage: WorkflowStage) => index(current) >= index(stage);
-
-/** Próxima etapa depois de aprovar; nunca volta quem já passou dali. */
-export function advance(current: WorkflowStage, approved: ReadyStage): WorkflowStage {
-  const next = index(approved) + 1;
-  return index(current) >= next ? current : WORKFLOW_STAGES[next];
-}
 
 /** Editou algo e a trava de uma etapa já aprovada deixou de passar: volta para ela. */
 export function settle(current: WorkflowStage, checks: Record<ReadyStage, CheckResult>): WorkflowStage {

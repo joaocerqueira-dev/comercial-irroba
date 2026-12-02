@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { compileStorefrontDocument } from "@/lib/irroba-blocks/compiler";
+import { PRINT_STYLE } from "@/lib/irroba-blocks/compiler/print-style";
 import { getPreviewWithBlueprint } from "@/lib/previews/repository";
 import { RENDER_CSP } from "@/lib/security/preview-isolation";
 import { requestCanView, withShareSecret } from "@/lib/share/access";
@@ -11,9 +12,6 @@ const BOOT = Date.now().toString(36);
 const MAX_CACHED = 50;
 const htmlCache = new Map<string, { version: number; html: string }>();
 
-// ?print=1 (capturas): animações vão direto ao quadro final e transições somem
-const PRINT_STYLE =
-  "<style>*,*::before,*::after{animation-delay:-1ms!important;animation-duration:1ms!important;animation-iteration-count:1!important;animation-fill-mode:both!important;transition:none!important;scroll-behavior:auto!important}</style>";
 
 const notFound = (status: 404 | 500) =>
   new Response(status === 404 ? "<h1>Preview não encontrado</h1>" : "<h1>Blueprint inválido</h1>", {

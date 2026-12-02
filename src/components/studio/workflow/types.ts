@@ -1,7 +1,7 @@
 import type { CheckResult } from "@/lib/proposal/plan-check";
 import type { PlanDraft, PlanIds } from "@/lib/proposal/plan-draft";
-import type { Briefing, Identity, Plan, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
-import type { ReadyStage } from "@/lib/proposal/stages";
+import type { Briefing, Identity, Openings, Plan, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
+import type { ReadyStage } from "@/lib/proposal/stage-list";
 
 /** Resposta de /api/previews/[id]/workflow. */
 export interface WorkflowView {
@@ -11,6 +11,8 @@ export interface WorkflowView {
   voice: Voice | null;
   references: References | null;
   plan: Plan | null;
+  /** As três aberturas do plano atual e a escolhida. */
+  openings: Openings | null;
   /** O que o plano pode apontar (voz:N, F*, R*, C*, P*, pedidos), já com o texto. */
   planIds: PlanIds;
   /** O plano gravado, de volta em ids, para a tela editar. */
@@ -28,6 +30,7 @@ export interface WorkflowPatch {
   };
   escolha?: { esqueleto: string; itens: string[]; observacao?: string };
   plano?: PlanDraft;
+  abertura?: "A" | "B" | "C";
   approve?: ReadyStage;
 }
 

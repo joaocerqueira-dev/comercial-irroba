@@ -209,3 +209,42 @@ export interface HistoryEntry {
   data: string; // ISO
   blocos: Array<{ mecanismo: string; forma?: string }>;
 }
+
+export const OPENING_IDS = ["A", "B", "C"] as const;
+export const OPENING_AXES = ["composicao", "foto", "tipografia"] as const;
+
+/**
+ * Uma das três aberturas (passo 4 da skill-lime). `tipo` vem do primeiro bloco do plano:
+ * "html" é um bloco de Conteúdo HTML; "banner" é uma variação do Banner v2 nativo, sem HTML.
+ */
+export const OpeningSchema = z.object({
+  id: z.enum(OPENING_IDS),
+  tipo: z.enum(["html", "banner"]),
+  /** R*, R*.n ou R*.v*: a referência que inspira esta abertura. */
+  referencia: text,
+  /** Onde ela difere das outras duas. */
+  eixo: z.enum(OPENING_AXES),
+  /** A composição em poucas palavras ("foto sangrando à direita, título empilhado"). */
+  composicao: text,
+  titulo: text,
+  /** voz:N, fato:F* (fonte) ou sem-titulo, como no plano. */
+  origem_titulo: text,
+  /** Já sanitizado, com o <style> preso ao prefixo. */
+  html: text,
+  /** `foto` é o id P* da identidade; `url` é o endereço dela no momento da geração. */
+  banner: z.object({ foto: z.string(), url: z.string(), titulo: z.string(), cta: z.string() }).optional(),
+  prefix: z.string(),
+  /** Caminhos públicos: [computador 1440, celular 390]. */
+  capturas: z.array(z.string()).default([]),
+  avisos: z.array(z.string()).default([]),
+});
+export type Opening = z.infer<typeof OpeningSchema>;
+
+export const OpeningsSchema = z.object({
+  /** Hash do plano de onde saíram: plano editado depois deixa as aberturas obsoletas. */
+  planHash: z.string(),
+  geradasEm: z.string(),
+  opcoes: z.array(OpeningSchema).max(3).default([]),
+  escolhida: z.enum(OPENING_IDS).optional(),
+});
+export type Openings = z.infer<typeof OpeningsSchema>;

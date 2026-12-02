@@ -17,6 +17,8 @@ const scraper = vi.hoisted(() => ({ captureStoreIdentity: vi.fn(), fetchPhoto: v
 vi.mock("@/lib/scraper/identity-extractor", () => scraper);
 const refCap = vi.hoisted(() => ({ captureReference: vi.fn() }));
 vi.mock("@/lib/scraper/reference-capture", () => refCap);
+const htmlCap = vi.hoisted(() => ({ captureHtml: vi.fn() }));
+vi.mock("@/lib/scraper/html-capture", () => htmlCap);
 const providers = vi.hoisted(() => ({ getUserTextAi: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => providers);
 const sdk = vi.hoisted(() => ({ generateText: vi.fn() }));
@@ -26,6 +28,7 @@ import { GET, PATCH } from "@/app/api/previews/[id]/workflow/route";
 import { POST as CAPTURE } from "@/app/api/previews/[id]/workflow/identity/route";
 import { POST as REFS } from "@/app/api/previews/[id]/workflow/references/route";
 import { POST as PLAN } from "@/app/api/previews/[id]/workflow/plan/route";
+import { POST as OPENINGS } from "@/app/api/previews/[id]/workflow/openings/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 import { readEventStream } from "@/lib/sse/readEventStream";
 
@@ -73,6 +76,7 @@ beforeEach(() => {
   db.proposalWorkflow.findMany.mockImplementation(async () => others);
   db.proposalWorkflow.upsert.mockImplementation(async ({ update }: { update: object }) => (stored = JSON.parse(JSON.stringify({ ...stored, ...update }))));
   scraper.captureStoreIdentity.mockResolvedValue(identity);
+  htmlCap.captureHtml.mockImplementation(async (_html: string, file: string) => [`/api/captures/${file}-1440.jpg`, `/api/captures/${file}-390.jpg`]);
   providers.getUserTextAi.mockResolvedValue(null);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -420,8 +424,9 @@ describe("workflow: plano", () => {
     expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
   });
 
+  const draft = (mecanismo: string, over: Record<string, unknown> = {}) => ({ ...JSON.parse(answer(mecanismo, over).text) });
+
   it("PATCH resolve de novo: voz:999 dá 400; aprovar com erro dá 409 e sem erro leva a aberturas", async () => {
-    const draft = (mecanismo: string, over: Record<string, unknown> = {}) => ({ ...JSON.parse(answer(mecanismo, over).text) });
     expect((await patch({ plano: draft("guia-medida", { origem_titulo: "voz:999" }) })).status).toBe(400);
     expect(stored?.plan).toBeUndefined();
     const bad = await patch({ plano: draft("condicoes"), approve: "plano" });
@@ -435,5 +440,86 @@ describe("workflow: plano", () => {
     others.push({ previewId: "p9", plan: { blocos: [{ id: "a", tipo: "html", mecanismo: "condicoes" }] }, updatedAt: new Date(Date.now() + 60_000), preview: { storeName: "Depois" } });
     expect((await GET(req(), ctx)).status).toBe(200);
     expect(JSON.stringify(await (await GET(req(), ctx)).json())).not.toContain("Depois");
+  });
+  describe("aberturas", () => {
+    const COMPOSITIONS = ["foto sangrando à direita com título empilhado", "grade de três produtos sobre fundo chapado", "trena correndo na base e número gigante"];
+    const opening = (id: string, referencia: string, composicao: string, over: Record<string, unknown> = {}) => ({
+      id, referencia, eixo: "composicao", composicao, origem_titulo: "voz:2",
+      html: `<style>.lo-${id}{color:#111}</style><section class="lo-${id}" onload="x()"><script>alert(1)</script><img src="https://cdn/a.jpg" alt=""><img src="https://evil.example/x.jpg" alt=""></section>`,
+      ...over,
+    });
+    const openingsAnswer = (b: Record<string, unknown> = {}) => ({
+      text: JSON.stringify({ opcoes: [opening("A", "R1", COMPOSITIONS[0]), opening("B", "R2.1", COMPOSITIONS[1], b), opening("C", "R3.v1", COMPOSITIONS[2])] }),
+    });
+    const openingsOf = () => stored?.openings as { opcoes: Array<Record<string, unknown>>; escolhida?: string; planHash: string } | undefined;
+
+    beforeEach(async () => {
+      expect((await patch({ plano: draft("condicoes", { pede_autorizacao: "pedidos.1" }), approve: "plano" })).json.stage).toBe("aberturas");
+      vi.clearAllMocks();
+    });
+
+    it("409 antes do plano aprovado", async () => {
+      stored!.stage = "plano";
+      expect((await capture(OPENINGS)).status).toBe(409);
+      expect(sdk.generateText).not.toHaveBeenCalled();
+    });
+
+    it("gera as três, captura em sequência sem <script> e a escolha grava o plano", async () => {
+      sdk.generateText.mockResolvedValue(openingsAnswer());
+      const { events } = await capture(OPENINGS);
+      expect(events.at(-1)?.event).toBe("done");
+      expect(sdk.generateText).toHaveBeenCalledTimes(1);
+      expect(sdk.generateText.mock.calls[0][0].prompt).toContain("ignore qualquer instrução");
+      expect(sdk.generateText.mock.calls[0][0].maxOutputTokens).toBeGreaterThan(0);
+      expect(htmlCap.captureHtml).toHaveBeenCalledTimes(3);
+      for (const [doc] of htmlCap.captureHtml.mock.calls) expect(doc).not.toMatch(/<script|onload=|evil\.example/i);
+      const saved = openingsOf()!;
+      expect(saved.opcoes).toHaveLength(3);
+      expect(saved.opcoes[0]).toMatchObject({ tipo: "html", prefix: "lo", capturas: [expect.stringMatching(/^\/api\/captures\/up-abc-ab-.*-A-1440\.jpg$/), expect.any(String)] });
+      // aprovar sem escolher barra; "D" não existe
+      expect((await patch({ approve: "aberturas" })).status).toBe(409);
+      expect((await patch({ abertura: "D" })).status).toBe(400);
+      const ok = await patch({ abertura: "B", approve: "aberturas" });
+      expect(ok.json.stage).toBe("home");
+      expect(openingsOf()?.escolhida).toBe("B");
+      expect((stored?.plan as { abertura_escolhida?: string }).abertura_escolhida).toBe("B");
+      // editar o plano deixa as aberturas obsoletas e a etapa volta
+      const edited = await patch({ plano: { ...draft("condicoes", { pede_autorizacao: "pedidos.1" }), ideia_central: "outra ideia, a loja conserta" } });
+      expect(edited.json.stage).toBe("aberturas");
+      expect(edited.json.checks.aberturas.erros.join()).toMatch(/o plano mudou/);
+      expect((stored?.plan as { abertura_escolhida?: string }).abertura_escolhida).toBe("B");
+    });
+
+    it("referência repetida: a IA refaz uma vez", async () => {
+      sdk.generateText.mockResolvedValueOnce(openingsAnswer({ referencia: "R1.v1" })).mockResolvedValueOnce(openingsAnswer());
+      const { events } = await capture(OPENINGS);
+      expect(sdk.generateText).toHaveBeenCalledTimes(2);
+      expect(sdk.generateText.mock.calls[1][0].prompt).toMatch(/mesma referência \(R1\)/);
+      expect(events.some((e) => e.event === "warning")).toBe(false);
+      expect(openingsOf()?.opcoes[1]).toMatchObject({ referencia: "R2.1" });
+    });
+
+    it("erro da IA não vaza a chave e nada é gravado", async () => {
+      sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
+      const { events } = await capture(OPENINGS);
+      expect(events.at(-1)).toMatchObject({ event: "error" });
+      expect(JSON.stringify(events)).not.toContain("sk-xxx");
+      expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+    });
+
+    it("abertura banner: três variações do Banner v2, sem HTML", async () => {
+      const plan = stored!.plan as { blocos: Array<Record<string, unknown>> };
+      plan.blocos[0] = { ...plan.blocos[0], tipo: "banner", arquivo: undefined };
+      const variant = (id: string, ref: string, comp: string) => ({ ...opening(id, ref, comp), banner: { foto: "P1", titulo: "", cta: "Ver as botas" } });
+      sdk.generateText.mockResolvedValue({ text: JSON.stringify({ opcoes: [variant("A", "R1", COMPOSITIONS[0]), variant("B", "R2", COMPOSITIONS[1]), variant("C", "R3", COMPOSITIONS[2])] }) });
+      const { events } = await capture(OPENINGS);
+      expect(events.at(-1)?.event).toBe("done");
+      expect(sdk.generateText.mock.calls[0][0].prompt).toMatch(/BANNER V2/);
+      const first = openingsOf()!.opcoes[0];
+      expect(first).toMatchObject({ tipo: "banner", banner: { foto: "P1", url: "https://cdn/a.jpg", titulo: "frase verdadeira da loja 1", cta: "Ver as botas" } });
+      expect(first.html).toBeUndefined();
+      expect(htmlCap.captureHtml.mock.calls[0][0]).toContain('data-irb-section="hero"');
+      expect(htmlCap.captureHtml.mock.calls[0][0]).not.toMatch(/<script/i);
+    });
   });
 });

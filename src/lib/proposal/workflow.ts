@@ -5,7 +5,7 @@ import { storeFacts, type StoreFact } from "@/lib/ai/identity-analyst";
 import { ExtractedStoreDataSchema } from "@/lib/types/blueprint";
 import { loadHistory } from "./history";
 import { draftFromPlan, planIds } from "./plan-draft";
-import { BriefingSchema, IdentitySchema, PlanSchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
+import { BriefingSchema, IdentitySchema, OpeningsSchema, PlanSchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
 import { checkStages, settle, type WorkflowData } from "./stages";
 
 export interface Workflow extends WorkflowData {
@@ -39,6 +39,7 @@ export async function loadWorkflow(previewId: string): Promise<Workflow> {
     voice: read(VoiceSchema, row?.voice),
     references: read(ReferencesSchema, row?.references),
     plan,
+    openings: read(OpeningsSchema, row?.openings),
     history,
     firstProject,
     storeName: preview?.storeName ?? "",
@@ -57,6 +58,7 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
     ...(patch.voice ? { voice: patch.voice as object } : {}),
     ...(patch.references ? { references: patch.references as object } : {}),
     ...(patch.plan ? { plan: patch.plan as object } : {}),
+    ...(patch.openings ? { openings: patch.openings as object } : {}),
   };
   await prisma.proposalWorkflow.upsert({ where: { previewId }, create: { previewId, ...data }, update: data });
   return next;
@@ -67,7 +69,7 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
  * O histórico de outras propostas não vai para o navegador; só os avisos da trava.
  */
 export function workflowView(w: Workflow) {
-  const { stage, briefing, identity, voice, references, plan, firstProject, storeName } = w;
+  const { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName } = w;
   const ids = planIds(w, w.facts);
-  return { stage, briefing, identity, voice, references, plan, firstProject, storeName, planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w) };
+  return { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName, planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w) };
 }

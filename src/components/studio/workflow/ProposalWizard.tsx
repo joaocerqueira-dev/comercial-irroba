@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, Lock } from "lucide-react";
 import { WORKFLOW_STAGES, type WorkflowStage } from "@/lib/proposal/schemas";
-import { isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "@/lib/proposal/stages";
+import { isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "@/lib/proposal/stage-list";
 import { BriefingStep } from "./BriefingStep";
 import { IdentityStep } from "./IdentityStep";
 import { Preparation } from "./Preparation";
 import { PlanStep } from "./PlanStep";
+import { OpeningsStep } from "./OpeningsStep";
 import { Notices } from "./ProgressBar";
 import { ReferencesStep } from "./ReferencesStep";
 import type { WorkflowPatch, WorkflowView } from "./types";
@@ -192,9 +193,23 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
               }}
             />
           )}
+          {!preparing && open === "aberturas" && (
+            <OpeningsStep
+              previewId={previewId}
+              view={view}
+              busy={busy}
+              hasTextAi={hasTextAi}
+              save={save}
+              onDirty={setDirty}
+              onUpdated={(next) => {
+                setView(next);
+                setDirty(false);
+              }}
+            />
+          )}
           {!isReady(open) && (
             <p className="text-sm text-zinc-700">
-              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade, as referências e o plano desta proposta estão salvos.
+              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade, as referências, o plano e as aberturas desta proposta estão salvos.
             </p>
           )}
         </main>

@@ -9,7 +9,7 @@ import { buildIdentity } from "@/lib/proposal/identity";
 
 const fetchMock = vi.fn();
 const make = (over: Partial<WorkflowView> = {}): WorkflowView => {
-  const v = { stage: "briefing" as const, briefing: null, identity: null, voice: null, references: null, plan: null, ...over };
+  const v = { stage: "briefing" as const, briefing: null, identity: null, voice: null, references: null, plan: null, openings: null, ...over };
   return { planIds: planIds(v, []), planDraft: null, ...v, checks: checkStages({ ...v, history: [], firstProject: true }) };
 };
 const identity = buildIdentity(
@@ -136,6 +136,25 @@ describe("ProposalWizard", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(sent().plano.blocos.map((b: { id: string }) => b.id)).toEqual(["b", "a"]);
     expect(sent().plano).toMatchObject({ tema: { fundo: "C1" }, blocos: [{ pede_autorizacao: "pedidos.1" }, { pede_autorizacao: "" }] });
+  });
+
+  it("aberturas: mostra as capturas e aprova a escolhida", async () => {
+    const opt = (id: "A" | "B" | "C") => ({
+      id, tipo: "html" as const, referencia: `R${id === "A" ? 1 : 2}`, eixo: "composicao" as const, composicao: `composição ${id}`, titulo: "Bota", origem_titulo: "voz:1",
+      html: "<p>x</p>", prefix: "lo", capturas: [`/api/captures/up-p1-ab-x-${id}-1440.jpg`, `/api/captures/up-p1-ab-x-${id}-390.jpg`], avisos: id === "C" ? ["1 imagem(ns) de fora da loja removida(s)"] : [],
+    });
+    const plan = { blocos: [{ id: "abertura", tipo: "html" }], evidencia_ideia: [] };
+    const openings = { planHash: "h", geradasEm: "2026-12-02", opcoes: [opt("A"), opt("B"), opt("C")] };
+    mount(make({ stage: "aberturas", identity, plan, openings }));
+    expect(screen.getByAltText("Abertura B no celular").getAttribute("src")).toBe("/api/captures/up-p1-ab-x-B-390.jpg?w=320");
+    expect(screen.getByText(/fora da loja removida/)).toBeTruthy();
+    const approve = screen.getByRole("button", { name: "Aprovar abertura" }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Abertura B"));
+    fetchMock.mockResolvedValue({ ok: true, json: async () => make({ stage: "home", identity, plan, openings: { ...openings, escolhida: "B" } }) });
+    fireEvent.click(approve);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent()).toEqual({ abertura: "B", approve: "aberturas" });
   });
 
   it("todo campo tem rótulo", () => {

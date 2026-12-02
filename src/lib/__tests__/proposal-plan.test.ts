@@ -58,7 +58,7 @@ const draft = (over: Partial<PlanDraft> = {}, blocos = [block()]): PlanDraft =>
     ...over,
   });
 const check = (plan: ReturnType<typeof resolvePlan>["plan"]) =>
-  checkPlanStage({ briefing, identity, voice, references, plan, history: [], firstProject: true }).erros;
+  checkPlanStage({ briefing, identity, voice, references, plan, openings: null, history: [], firstProject: true }).erros;
 
 describe("resolvePlan", () => {
   it("resolve ids em texto e o plano bom passa na trava", () => {
@@ -112,7 +112,7 @@ describe("resolvePlan", () => {
     // escolha mudou depois do plano: a etapa acusa
     const { plan } = resolvePlan(d, ctx);
     const changed = { ...references, escolha: { esqueleto: "R3", itens: [] } };
-    const erros = checkPlanStage({ briefing, identity, voice, references: changed, plan, history: [], firstProject: true }).erros;
+    const erros = checkPlanStage({ briefing, identity, voice, references: changed, plan, openings: null, history: [], firstProject: true }).erros;
     expect(erros.join("\n")).toMatch(/difere da escolha/);
   });
 

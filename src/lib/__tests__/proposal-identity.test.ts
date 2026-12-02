@@ -81,10 +81,10 @@ describe("travas", () => {
   it("aprovar avança uma etapa; quebrar uma trava volta para ela", () => {
     expect(advance("briefing", "briefing")).toBe("identidade");
     expect(advance("plano", "briefing")).toBe("plano");
-    const ok = checkStages({ briefing, identity: identity(), voice: voice(30), references: null, plan: null, history: [], firstProject: true });
+    const ok = checkStages({ briefing, identity: identity(), voice: voice(30), references: null, plan: null, openings: null, history: [], firstProject: true });
     expect(settle("referencias", ok)).toBe("referencias");
-    expect(settle("referencias", checkStages({ briefing, identity: identity(), voice: voice(3), references: null, plan: null, history: [], firstProject: true }))).toBe("identidade");
-    expect(settle("referencias", checkStages({ briefing: null, identity: identity(), voice: voice(3), references: null, plan: null, history: [], firstProject: true }))).toBe("briefing");
+    expect(settle("referencias", checkStages({ briefing, identity: identity(), voice: voice(3), references: null, plan: null, openings: null, history: [], firstProject: true }))).toBe("identidade");
+    expect(settle("referencias", checkStages({ briefing: null, identity: identity(), voice: voice(3), references: null, plan: null, openings: null, history: [], firstProject: true }))).toBe("briefing");
   });
 });
 

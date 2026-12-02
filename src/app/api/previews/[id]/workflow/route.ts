@@ -5,7 +5,7 @@ import { canAccessPreview, requireUser } from "@/lib/auth/guard";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { inventedPhrases } from "@/lib/proposal/identity";
 import { PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
-import { BriefingSchema, PROMISE_TYPES, VoiceSchema, type Identity } from "@/lib/proposal/schemas";
+import { BriefingSchema, OPENING_IDS, PROMISE_TYPES, VoiceSchema, type Identity } from "@/lib/proposal/schemas";
 import { advance, checkStages, isReached, READY_STAGES, STAGE_LABELS } from "@/lib/proposal/stages";
 import { loadWorkflow, saveWorkflow, workflowView, type Workflow } from "@/lib/proposal/workflow";
 
@@ -32,6 +32,8 @@ const Body = z.object({
     .optional(),
   /** Plano editado na tela, só com ids: o servidor resolve de novo. */
   plano: PlanDraftSchema.optional(),
+  /** Abertura escolhida entre as três geradas. */
+  abertura: z.enum(OPENING_IDS).optional(),
   approve: z.enum(READY_STAGES).optional(),
 });
 
@@ -115,6 +117,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       return NextResponse.json({ error: `O plano aponta para algo que não existe ou não é permitido: ${recusados.slice(0, 3).join("; ")}.` }, { status: 400 });
     }
     patch.plan = { ...plan, geradoEm: current.plan?.geradoEm ?? new Date().toISOString(), abertura_escolhida: current.plan?.abertura_escolhida };
+  }
+
+  if (body.abertura) {
+    if (!isReached(current.stage, "aberturas") || !current.openings?.opcoes.some((o) => o.id === body.abertura)) {
+      return NextResponse.json({ error: "Gere as aberturas antes de escolher." }, { status: 409 });
+    }
+    patch.openings = { ...current.openings, escolhida: body.abertura };
+    const plan = patch.plan ?? current.plan;
+    if (plan) patch.plan = { ...plan, abertura_escolhida: body.abertura };
   }
 
   let saved = await saveWorkflow(p.id, current, patch);
