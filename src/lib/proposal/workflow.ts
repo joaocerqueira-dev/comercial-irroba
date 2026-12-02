@@ -1,5 +1,6 @@
 /** Leitura e gravação do ProposalWorkflow (servidor). */
 import type { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { storeFacts, type StoreFact } from "@/lib/ai/identity-analyst";
 import { parseStoredBlueprint } from "@/lib/previews/repository";
@@ -61,7 +62,13 @@ export async function loadWorkflow(previewId: string): Promise<Workflow> {
 }
 
 /** Grava só as colunas informadas e reposiciona a etapa se uma trava já aprovada quebrou. */
-export async function saveWorkflow(previewId: string, current: Workflow, patch: Partial<Workflow>): Promise<Workflow> {
+export async function saveWorkflow(
+  previewId: string,
+  current: Workflow,
+  patch: Partial<Workflow>,
+  /** Cliente de uma `prisma.$transaction`, para gravar junto com outra mudança. */
+  db: Pick<Prisma.TransactionClient, "proposalWorkflow"> = prisma,
+): Promise<Workflow> {
   const next: Workflow = { ...current, ...patch };
   next.stage = settle(next.stage, checkStages(next));
   const data = {
@@ -75,7 +82,7 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
     ...(patch.review ? { review: patch.review as object } : {}),
     ...(patch.summary ? { summary: patch.summary as object } : {}),
   };
-  await prisma.proposalWorkflow.upsert({ where: { previewId }, create: { previewId, ...data }, update: data });
+  await db.proposalWorkflow.upsert({ where: { previewId }, create: { previewId, ...data }, update: data });
   return next;
 }
 

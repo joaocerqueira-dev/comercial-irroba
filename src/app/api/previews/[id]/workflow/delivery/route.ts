@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import type { Summary } from "@/lib/proposal/schemas";
 import { checkStages, isReached } from "@/lib/proposal/stages";
-import { buildSummary, imageSlots, summaryPalette } from "@/lib/proposal/summary";
+import { buildSummary, imageSlots, promptPalette } from "@/lib/proposal/summary";
 import { loadWorkflow, saveWorkflow, workflowView } from "@/lib/proposal/workflow";
 import { eventStreamResponse } from "@/lib/sse/eventStreamResponse";
 
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
             plan: wf.plan!,
             slots,
             identity: wf.identity,
-            paleta: summaryPalette(wf).map((c) => c.hex),
+            paleta: promptPalette(wf),
           };
           try {
             const raw = await writeImagePrompts(ai, promptCtx, AbortSignal.any([signal, AbortSignal.timeout(remaining())]));

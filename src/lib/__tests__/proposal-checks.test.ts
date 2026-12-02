@@ -305,11 +305,54 @@ describe("taste", () => {
           rows = data.map((d) => ({ ...d, createdAt: new Date() }));
           return { count: data.length };
         },
+        count: async () => rows.length,
       },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(db),
     };
     const first = await loadTaste(db as never);
     expect(first).toHaveLength(DEFAULT_TASTE.length);
     rows.push({ kind: "estranho", principle: "x", reason: "y", createdAt: new Date() });
     expect(await loadTaste(db as never)).toHaveLength(DEFAULT_TASTE.length);
+  });
+
+  it("duas leituras simultâneas da tabela vazia semeiam uma vez só", async () => {
+    let rows: Array<{ kind: string; principle: string; reason: string; createdAt: Date }> = [];
+    let createMany = 0;
+    let queue: Promise<unknown> = Promise.resolve();
+    const tick = () => new Promise((r) => setTimeout(r, 1));
+    const tasteVerdict = {
+      findMany: async () => (await tick(), [...rows]),
+      count: async () => (await tick(), rows.length),
+      createMany: async ({ data }: { data: typeof DEFAULT_TASTE }) => {
+        createMany++;
+        await tick();
+        rows = [...rows, ...data.map((d) => ({ ...d, createdAt: new Date() }))];
+        return { count: data.length };
+      },
+    };
+    // Transação serializada, como o banco faz com quem escreve
+    const db = {
+      tasteVerdict,
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) => {
+        const run = queue.then(() => fn({ tasteVerdict }));
+        queue = run.catch(() => undefined);
+        return run;
+      },
+    };
+    const [a, b] = await Promise.all([loadTaste(db as never), loadTaste(db as never)]);
+    expect(createMany).toBe(1);
+    expect(a).toHaveLength(DEFAULT_TASTE.length);
+    expect(b).toHaveLength(DEFAULT_TASTE.length);
+  });
+
+  it("repetidos (mesmo tipo e princípio) saem da leitura e do prompt", async () => {
+    const dup = [...DEFAULT_TASTE, ...DEFAULT_TASTE.map((t) => ({ ...t, principle: t.principle.toUpperCase() }))];
+    const db = {
+      tasteVerdict: { findMany: async () => dup.map((d) => ({ ...d, createdAt: new Date() })) },
+      $transaction: async () => undefined,
+    };
+    expect(await loadTaste(db as never)).toHaveLength(DEFAULT_TASTE.length);
+    const p = formatTasteForPrompt(dup);
+    expect(p.match(/fita métrica/gi)).toHaveLength(1);
   });
 });

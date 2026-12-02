@@ -9,7 +9,7 @@ import { extractJsonObject } from "./architect";
 import { jsonPart } from "./reference-scout";
 import type { UserTextAi } from "./providers";
 import { historyUsage } from "@/lib/proposal/plan-check";
-import type { ReviewSection } from "@/lib/proposal/review";
+import type { PreviousSection, ReviewSection } from "@/lib/proposal/review";
 import type { HistoryEntry, Plan } from "@/lib/proposal/schemas";
 import { formatTasteForPrompt, type TasteEntry } from "@/lib/proposal/taste";
 
@@ -19,8 +19,11 @@ export interface ReviewPromptContext {
   loja: string;
   plan: Plan;
   secoes: ReviewSection[];
-  /** Propostas anteriores com captura (rótulo anônimo e data). */
-  anteriores: Array<{ id: string; data: string }>;
+  /**
+   * Propostas anteriores que a IA recebe de fato (rótulo anônimo e data): com `imagem` (número
+   * da imagem anexada) ou, sem ela, com a `estrutura` (recurso, mecanismo e forma; sem textos).
+   */
+  anteriores: Array<{ id: string; data: string; imagem?: number; estrutura?: PreviousSection[] }>;
   /** Referências com captura: id, nome do site e a abertura lida nela. */
   referencias: Array<{ id: string; nome?: string; abertura?: string }>;
   history: ReadonlyArray<HistoryEntry>;
@@ -72,6 +75,13 @@ export function buildReviewPrompt(ctx: ReviewPromptContext, previous?: PreviousR
   const vision = ctx.imagens.length > 0;
   const ids = ctx.secoes.map((s) => s.id);
   const anteriores = ctx.anteriores.map((a) => `${a.id} (${day(a.data)})`).join(", ") || "nenhuma";
+  const previousLines = ctx.anteriores.map((a) => {
+    if (a.imagem) return `- ${a.id} (${day(a.data)}): imagem ${a.imagem}`;
+    const parts = (a.estrutura ?? []).map(
+      (s, i) => `${i + 1}. ${safe(s.recurso, 60)}${s.mecanismo ? `, mecanismo ${safe(s.mecanismo, 60)}` : ""}${s.forma ? `, forma "${safe(s.forma, 160)}"` : ""}`,
+    );
+    return `- ${a.id} (${day(a.data)}), sem imagem; seções na ordem: ${parts.join("; ")}`;
+  });
   const refs = ctx.referencias.map((r) => `${r.id} ${safe(r.nome, 80)}${r.abertura ? `: abertura "${safe(r.abertura, 160)}"` : ""}`);
   const retry = previous
     ? `
@@ -87,7 +97,8 @@ ${storeBlock(ctx)}
 
 ${planBlock(ctx.plan)}
 
-PROPOSTAS ANTERIORES PARA COMPARAR: ${anteriores}
+PROPOSTAS ANTERIORES PARA COMPARAR (só o layout; sem imagem, só a estrutura)
+${none(previousLines)}
 REFERÊNCIAS APONTADAS
 ${none(refs)}
 
@@ -98,7 +109,7 @@ ${formatTasteForPrompt(ctx.taste)}
 ${vision ? `IMAGENS ANEXADAS, NA ORDEM (página inteira, cortada no topo):\n${ctx.imagens.map((d, i) => `${i + 1}. ${d}`).join("\n")}` : "Não há imagem: leia só a estrutura e os textos e não descreva o que não dá para saber."}
 
 O QUE CONFERIR
-1. "pareceCom": com quais propostas anteriores (${anteriores}) esta home se parece e em quê (esqueleto, ordem, abertura, ritmo, tipo de bloco). Se parecer com uma anterior, diga. Explicar não resolve: a semelhança fica registrada.
+1. "pareceCom": com quais propostas anteriores (${anteriores}) esta home se parece e em quê (esqueleto, ordem, abertura, ritmo, tipo de bloco), só pelo que está acima. Se parecer com uma anterior, diga. Explicar não resolve: a semelhança fica registrada. Não aponte proposta que não está na lista.
 2. "referencias": o que se reconhece de cada referência apontada (só os ids listados).
 3. "logoTrocado": teste do logo trocado, bloco a bloco, para TODAS as seções (${ids.join(", ") || "nenhuma"}). Troque mentalmente o logo pelo de outra loja do mesmo segmento: se o bloco continua fazendo sentido, "passa": false. "Painéis por categoria", "foto de um lado e cor chapada com título do outro", "faixa com quatro condições" não passam sozinhos.
 4. "textosSemLogo": lendo só os textos de cada seção, dá para dizer de que loja é? Se não, "passa": false.

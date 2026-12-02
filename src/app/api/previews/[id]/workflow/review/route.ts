@@ -65,6 +65,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(BUDGET_MS)]);
     const remaining = () => BUDGET_MS - (Date.now() - started) - 5_000;
     const avisos: string[] = [];
+    let homeShots: string[] = [];
+    const previousShots = new Map<string, string>();
+    let reviewSaved = false;
+    // Capturas de uma conferência que não foi gravada ficariam órfãs no disco
+    const dropFresh = () =>
+      deleteReviewCaptures(id, [...homeShots, ...previousShots.values()]).catch((err: unknown) => {
+        console.error("[conferência] limpeza das capturas falhou:", err instanceof Error ? err.message.split("\n")[0] : err);
+        return 0;
+      });
     try {
       const [taste, anteriores] = await Promise.all([loadTaste(prisma).catch(() => DEFAULT_TASTE), recentHomes(prisma, id, 3)]);
 
@@ -72,8 +81,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       send("progress", { message: "Fotografando a home e as propostas anteriores...", progress: 10 });
       const stamp = started.toString(36);
       const base = `${reviewCapturePrefix(id)}${stamp}`;
-      let homeShots: string[] = [];
-      const previousShots = new Map<string, string>();
       const shots: Shot[] = [{ kind: "home" }, ...anteriores.map((home): Shot => ({ kind: "anterior", home }))];
       const captured = await captureSequence(shots, {
         userSignal: req.signal,
@@ -103,26 +110,36 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         anteriores: anteriores.flatMap((a) => (previousShots.has(a.id) ? [{ id: a.id, data: a.data, captura: previousShots.get(a.id)! }] : [])),
         referencias: refCaptures.map(({ id: rid, captura }) => ({ id: rid, captura })),
       };
-      const ids = reviewIds(bp, capturas);
 
       // Imagens reduzidas e cortadas no topo, só para quem lê imagem
       const images: Buffer[] = [];
       const labels: string[] = [];
+      /** H* cuja imagem foi anexada, com o número dela. */
+      const previousImage = new Map<string, number>();
       if (ai.supportsImageInput) {
-        const wanted: Array<[string, string]> = [
+        const wanted: Array<[string, string, string?]> = [
           ...(homeShots[0] ? [[homeShots[0], "esta proposta, no computador"] as [string, string]] : []),
           ...(homeShots[1] ? [[homeShots[1], "esta proposta, no celular"] as [string, string]] : []),
-          ...capturas.anteriores.map((a): [string, string] => [a.captura, `proposta anterior ${a.id}, no computador`]),
+          ...capturas.anteriores.map((a): [string, string, string] => [a.captura, `proposta anterior ${a.id}, no computador`, a.id]),
           ...capturas.referencias.map((r): [string, string] => [r.captura, `referência ${r.id}, no computador`]),
         ].slice(0, MAX_IMAGES);
-        for (const [file, label] of wanted) {
+        for (const [file, label, previousId] of wanted) {
           const img = await shrinkCapture(file, { width: IMAGE_WIDTH, maxHeight: IMAGE_CROP, crop: true });
           if (img) {
             images.push(img);
             labels.push(label);
+            if (previousId) previousImage.set(previousId, labels.length);
           }
         }
       }
+      // A IA só recebe a anterior que ela tem como olhar: a imagem ou, sem ela, a estrutura (sem textos nem nome)
+      const anterioresCtx: ReviewPromptContext["anteriores"] = capturas.anteriores.flatMap(({ id: hid, data }): ReviewPromptContext["anteriores"] => {
+        const imagem = previousImage.get(hid);
+        if (imagem) return [{ id: hid, data, imagem }];
+        const estrutura = anteriores.find((a) => a.id === hid)?.estrutura ?? [];
+        return estrutura.length ? [{ id: hid, data, estrutura }] : [];
+      });
+      const ids = reviewIds(bp, capturas, anterioresCtx.map((a) => a.id));
       const visual = labels.some((l) => l.startsWith("esta proposta"));
       if (!ai.supportsImageInput) avisos.push("Sua IA não lê imagens: a conferência foi feita só pela estrutura e pelos textos.");
       else if (!visual) avisos.push("Sem a captura da home: a IA conferiu só pela estrutura e pelos textos.");
@@ -132,13 +149,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         loja: wf.storeName,
         plan,
         secoes: reviewSections(bp, plan),
-        anteriores: capturas.anteriores.map(({ id: hid, data }) => ({ id: hid, data })),
+        anteriores: anterioresCtx,
         referencias: refCaptures.map(({ id: rid, nome, abertura }) => ({ id: rid, nome, abertura })),
         history: wf.history,
         taste,
         imagens: labels,
       };
       const required = planSectionsInHome(plan, bp);
+      const covered = (p: ParsedReview) => {
+        const tested = new Set(p.review.logoTrocado.map((t) => t.secao));
+        return required.filter((s) => tested.has(s)).length;
+      };
       let best: ParsedReview | null = null;
       let previous: PreviousReview | undefined;
       let aiError = "";
@@ -162,13 +183,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
           continue;
         }
         const parsed = parseReview(raw, ids);
-        best = parsed;
+        // Fica a tentativa que cobre mais seções no teste do logo (no empate, a mais nova)
+        if (!best || covered(parsed) >= covered(best)) best = parsed;
         const tested = new Set(parsed.review.logoTrocado.map((t) => t.secao));
         const missing = required.filter((s) => !tested.has(s));
         if (!missing.length) break;
         previous = { erros: [`faltou o teste do logo trocado nas seções: ${missing.join(", ")}`] };
       }
       if (!best) {
+        await dropFresh();
         send("error", { message: aiError || "A IA não devolveu a conferência. Tente de novo." });
         return;
       }
@@ -177,6 +200,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const latest = await loadWorkflow(id);
       // A conferência vale para a home do início: se ela foi montada de novo, nada é gravado
       if (latest.blueprint?.proposalPlanHash !== bp.proposalPlanHash) {
+        await dropFresh();
         send("error", { message: "A home foi montada de novo durante a conferência; confira de novo." });
         return;
       }
@@ -190,6 +214,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         avisos,
       };
       const saved = await saveWorkflow(id, latest, { review });
+      reviewSaved = true;
       // As capturas da conferência anterior ficariam órfãs no disco
       const fresh = new Set([...capturas.home, ...capturas.anteriores.map((a) => a.captura)]);
       const old = latest.review ? [...latest.review.capturas.home, ...latest.review.capturas.anteriores.map((a) => a.captura)] : [];
@@ -201,6 +226,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       send("done", { ...workflowView(saved), progress: 100 });
     } catch (err) {
       console.error("[conferência] falhou:", err instanceof Error ? err.message.split("\n")[0] : err);
+      // As da conferência gravada ficam: são as que a tela mostra
+      if (!reviewSaved) await dropFresh();
       send("error", {
         message: req.signal.aborted
           ? "Conferência cancelada."

@@ -11,8 +11,11 @@ let otherPreviews: Array<{ id: string; blueprint: unknown }> = [];
 const db = vi.hoisted(() => ({
   storePreview: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   proposalWorkflow: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
-  tasteVerdict: { findMany: vi.fn(), createMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+  tasteVerdict: { findMany: vi.fn(), createMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+  $transaction: vi.fn(),
 }));
+/** O que passou pelo cliente da transação (e não pelo prisma direto). */
+const txCalls: string[] = [];
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const sess = vi.hoisted(() => ({ getUserFromToken: vi.fn() }));
 vi.mock("@/lib/auth/session", async (orig) => ({ ...(await orig<object>()), ...sess }));
@@ -24,7 +27,7 @@ const htmlCap = vi.hoisted(() => ({ captureHtml: vi.fn() }));
 vi.mock("@/lib/scraper/html-capture", () => htmlCap);
 const capFiles = vi.hoisted(() => ({ deleteOpeningCaptures: vi.fn(async () => 0), deleteReviewCaptures: vi.fn(async () => 0) }));
 vi.mock("@/lib/files/captures", async (orig) => ({ ...(await orig<object>()), ...capFiles }));
-const shrink = vi.hoisted(() => ({ shrinkCapture: vi.fn(async () => Buffer.from("jpg")) }));
+const shrink = vi.hoisted(() => ({ shrinkCapture: vi.fn<(file: string) => Promise<Buffer | null>>(async () => Buffer.from("jpg")) }));
 vi.mock("@/lib/files/shrink", () => shrink);
 const providers = vi.hoisted(() => ({ getUserTextAi: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => providers);
@@ -99,6 +102,20 @@ beforeEach(() => {
   db.tasteVerdict.findMany.mockResolvedValue([]);
   db.tasteVerdict.createMany.mockResolvedValue({ count: 0 });
   db.tasteVerdict.deleteMany.mockResolvedValue({ count: 1 });
+  db.tasteVerdict.count.mockResolvedValue(0);
+  txCalls.length = 0;
+  // Transação de mentira: o cliente registra o que passou por ele e, se a função falhar, nada do que ela gravou fica
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+    const before = JSON.parse(JSON.stringify(stored));
+    const via = <T extends Record<string, (...a: never[]) => unknown>>(name: string, model: T) =>
+      new Proxy(model, { get: (t, k: string) => (...args: never[]) => (txCalls.push(`${name}.${k}`), t[k](...args)) });
+    try {
+      return await fn({ tasteVerdict: via("tasteVerdict", db.tasteVerdict), proposalWorkflow: via("proposalWorkflow", db.proposalWorkflow) });
+    } catch (err) {
+      stored = before;
+      throw err;
+    }
+  });
   let verdictN = 0;
   db.tasteVerdict.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: `tv${++verdictN}`, ...data, createdAt: new Date() }));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -750,13 +767,83 @@ describe("workflow: plano", () => {
           expect(ok.json.review).toMatchObject({ contestacao: "A ordem é outra: a régua abre a página.", nota: "olhei as duas folhas", confirmadaEm: expect.any(String) });
           expect(ok.json.concluida).toBe(false);
           expect(db.storePreview.update).not.toHaveBeenCalled();
-          // montar de novo com o mesmo plano e a mesma abertura mantém o carimbo; trocar a abertura volta a etapa
+          // montar de novo, mesmo com o mesmo plano e a mesma abertura, invalida a conferência (a IA reescreveu os blocos)
           homeAi([GOOD]);
           await capture(HOME);
-          expect((await patch({})).json.stage).toBe("entrega");
+          const remounted = await patch({});
+          expect(remounted.json.stage).toBe("conferencia");
+          expect(remounted.json.checks.home.erros).toEqual([]);
+          expect(remounted.json.checks.conferencia.erros).toContain("a home foi montada de novo depois da conferência; confira de novo");
+          // trocar a abertura volta a etapa da home
           const after = await patch({ abertura: "A" });
           expect(after.json.stage).toBe("home");
-          expect(after.json.checks.conferencia.erros).toEqual([]);
+          expect(after.json.checks.home.erros).toContain("a abertura mudou; monte a home de novo");
+        });
+
+        it("sem visão, a anterior vai como estrutura (sem textos); com visão, a anterior sem imagem reduzida também", async () => {
+          const previousLine = (text: string) => text.split("\n").find((l) => l.startsWith("- H1")) ?? "";
+          providers.getUserTextAi.mockResolvedValue({ ...visionAi, supportsImageInput: false });
+          sdk.generateText.mockResolvedValue(reviewAnswer({ pareceCom: [{ id: "H1", em: "mesma ordem" }] }));
+          await capture(REVIEW);
+          const blind = previousLine(promptOf(0).text);
+          expect(blind).toMatch(/sem imagem; seções na ordem: 1\. Conteúdo HTML/);
+          expect(blind).not.toMatch(/Mede antes|As botas|Loja Vizinha/);
+          expect(reviewOf()?.pareceCom).toEqual([{ id: "H1", em: "mesma ordem" }]);
+
+          vi.clearAllMocks();
+          providers.getUserTextAi.mockResolvedValue(visionAi);
+          shrink.shrinkCapture.mockImplementation(async (file: string) => (/-H1-/.test(file) ? null : Buffer.from("jpg")));
+          sdk.generateText.mockResolvedValue(reviewAnswer());
+          await capture(REVIEW);
+          const { text } = promptOf(0);
+          expect(previousLine(text)).toMatch(/sem imagem; seções na ordem/);
+          expect(text).not.toMatch(/proposta anterior H1, no computador/);
+        });
+
+        it("anterior sem material nenhum não é oferecida e a semelhança inventada cai", async () => {
+          // a anterior não tem seção ligada: nem imagem (sem visão) nem estrutura
+          const bp = otherPreviews[0].blueprint as { sections: { layout: Array<{ enabled: boolean }> } };
+          otherPreviews[0].blueprint = { ...bp, sections: { ...bp.sections, layout: bp.sections.layout.map((l) => ({ ...l, enabled: false })) } };
+          providers.getUserTextAi.mockResolvedValue({ ...visionAi, supportsImageInput: false });
+          sdk.generateText.mockResolvedValue(reviewAnswer({ pareceCom: [{ id: "H1", em: "inventado" }] }));
+          const { events } = await capture(REVIEW);
+          expect(promptOf(0).text).not.toMatch(/^- H1/m);
+          expect(reviewOf()?.pareceCom).toEqual([]);
+          expect(events.some((e) => e.event === "warning" && /H1/.test(String(e.data.message)))).toBe(true);
+        });
+
+        it("na segunda tentativa, fica a resposta que cobre mais seções no teste do logo", async () => {
+          sdk.generateText
+            .mockResolvedValueOnce(reviewAnswer({ logoTrocado: SECTIONS.slice(0, 2).map((secao) => ({ secao, passa: true, porque: "primeira" })) }))
+            .mockResolvedValueOnce(reviewAnswer({ logoTrocado: [{ secao: SECTIONS[0], passa: false, porque: "segunda" }] }));
+          await capture(REVIEW);
+          expect(sdk.generateText).toHaveBeenCalledTimes(2);
+          expect((reviewOf()!.logoTrocado as Array<{ porque: string }>).map((t) => t.porque)).toEqual(["primeira", "primeira"]);
+        });
+
+        it("conferência que falha apaga as capturas que fez; as da conferência gravada ficam", async () => {
+          const fresh = () => (capFiles.deleteReviewCaptures.mock.calls.at(-1) as unknown as [string, string[]] | undefined)?.[1] ?? [];
+          // IA sem resposta útil
+          sdk.generateText.mockResolvedValue({ text: "não sei" });
+          expect((await capture(REVIEW)).events.at(-1)?.event).toBe("error");
+          expect(fresh()).toHaveLength(3);
+          expect(fresh().every((f) => /up-abc-cf-[a-z0-9]+-(home|H1)-/.test(f))).toBe(true);
+          // home montada de novo no meio
+          capFiles.deleteReviewCaptures.mockClear();
+          sdk.generateText.mockImplementation(async () => {
+            const { blueprint: bp } = (await db.storePreview.findUnique()) as { blueprint: Record<string, unknown> };
+            await db.storePreview.update({ data: { blueprint: { ...bp, proposalPlanHash: `${String(bp.proposalPlanHash)}x` } } });
+            return reviewAnswer();
+          });
+          expect((await capture(REVIEW)).events.at(-1)).toMatchObject({ event: "error", data: { message: expect.stringMatching(/montada de novo/) } });
+          expect(fresh()).toHaveLength(3);
+          // exceção ao gravar
+          capFiles.deleteReviewCaptures.mockClear();
+          sdk.generateText.mockReset();
+          sdk.generateText.mockResolvedValue(reviewAnswer());
+          db.proposalWorkflow.upsert.mockRejectedValueOnce(new Error("disco cheio"));
+          expect((await capture(REVIEW)).events.at(-1)?.event).toBe("error");
+          expect(fresh()).toHaveLength(3);
         });
 
         it("confirmar sem conferência dá 409", async () => {
@@ -838,6 +925,23 @@ describe("workflow: plano", () => {
             expect(db.tasteVerdict.create).toHaveBeenCalledTimes(1);
             expect(db.tasteVerdict.create.mock.calls[0][0]).toEqual({ data: verdict });
             expect(summaryOf()!.vereditos).toEqual([{ id: "tv1", ...verdict, em: expect.any(String) }]);
+          });
+
+          it("veredito: valida tudo antes de mexer no gosto, e gosto e workflow gravam na mesma transação", async () => {
+            await capture(DELIVERY);
+            await patch({ veredito: verdict });
+            expect(txCalls).toEqual(expect.arrayContaining(["tasteVerdict.create", "proposalWorkflow.upsert"]));
+            vi.clearAllMocks();
+            // remover junto com um veredito que vaza: 400 e nada some do gosto
+            const leak = await patch({ removerVeredito: "tv1", veredito: { ...verdict, principle: "Fazer como a estilo VEGGIE faz" } });
+            expect(leak.status).toBe(400);
+            expect(db.tasteVerdict.deleteMany).not.toHaveBeenCalled();
+            expect(summaryOf()!.vereditos).toHaveLength(1);
+            // gravação do workflow que falha desfaz a transação inteira
+            db.proposalWorkflow.upsert.mockRejectedValueOnce(new Error("disco cheio"));
+            await expect(PATCH(req({ removerVeredito: "tv1" }), ctx)).rejects.toThrow("disco cheio");
+            expect(db.$transaction).toHaveBeenCalledTimes(1);
+            expect(summaryOf()!.vereditos).toHaveLength(1);
           });
 
           it("remover: id de fora dá 404; o desta proposta sai do gosto e do resumo", async () => {

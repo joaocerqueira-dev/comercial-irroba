@@ -4,7 +4,7 @@ import { contrastRatio } from "@/lib/ai/color-utils";
 import { buildHomeContentPrompt, buildHomeHtmlPrompt, parseHomeContent, parseHomeHtml } from "@/lib/ai/home-writer";
 import { compileStorefrontDocument } from "@/lib/irroba-blocks/compiler";
 import { buildIdentity } from "@/lib/proposal/identity";
-import { buildHomeBlueprint, checkHomeStage, enabledSectionIds, homeSectionsFromPlan, homeStamp, prepareHomeHtml } from "@/lib/proposal/home";
+import { buildHomeBlueprint, checkHomeStage, enabledSectionIds, homeSectionsFromPlan, homeStamp, homeStampBase, prepareHomeHtml } from "@/lib/proposal/home";
 import { planHash, PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
 import type { Identity, Opening, Openings, References, Voice } from "@/lib/proposal/schemas";
 import { DEFAULT_TASTE } from "@/lib/proposal/taste";
@@ -99,8 +99,20 @@ describe("buildHomeBlueprint", () => {
     const off = blueprint.sections.layout!.filter((l) => !l.enabled).map((l) => l.id);
     expect(off).toEqual(expect.arrayContaining(["hero", "tarja", "testimonials", "showcase1", "editorialGallery", "slimBanner"]));
     expect(off).not.toContain("newsletter");
-    expect(blueprint.proposalPlanHash).toBe(homeStamp(plan, openingsFor(plan)));
+    expect(homeStampBase(blueprint.proposalPlanHash!)).toBe(homeStamp(plan, openingsFor(plan)));
     expect(blueprint.proposalPlanHash!.startsWith(`${planHash(plan)}:`)).toBe(true);
+  });
+
+  it("montar de novo com o mesmo plano e abertura gera carimbo novo, e a trava da home continua passando", () => {
+    const { plan, prefix } = makePlan("html");
+    const openings = openingsFor(plan, opening());
+    const input = { plan, openings, identity, prefix, contents: { botas: { productIds: ["p2"] }, medida: { html: BLOCK_HTML } } };
+    const first = buildHomeBlueprint(base(), { ...input, montadaEm: "2026-12-02T10:00:00.000Z" }).blueprint;
+    const again = buildHomeBlueprint(base(), { ...input, montadaEm: "2026-12-02T11:00:00.000Z" }).blueprint;
+    expect(again.proposalPlanHash).not.toBe(first.proposalPlanHash);
+    expect(again.proposalPlanHash!.length).toBeLessThanOrEqual(128);
+    expect(homeStampBase(again.proposalPlanHash!)).toBe(homeStampBase(first.proposalPlanHash!));
+    for (const bp of [first, again]) expect(checkHomeStage({ plan, openings, blueprint: bp, identity }).erros).toEqual([]);
   });
 
   it("abertura HTML vira Conteúdo HTML 100% com mecanismo e prefixo; marca, produtos, categorias e rodapé ficam", () => {

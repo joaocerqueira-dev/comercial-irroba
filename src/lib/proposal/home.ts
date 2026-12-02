@@ -168,6 +168,8 @@ export interface HomeBuildInput {
   contents: HomeContents;
   /** Prefixo das classes da loja (blocos HTML). */
   prefix: string;
+  /** Momento da montagem (ISO): entra no carimbo, então montar de novo invalida conferência e resumo. */
+  montadaEm?: string;
 }
 
 export interface HomeBuild {
@@ -281,13 +283,24 @@ export function buildHomeBlueprint(base: StoreBlueprint, input: HomeBuildInput):
   sections.layout = layout;
   sections.customSections = customSections;
 
-  const blueprint = StoreBlueprintSchema.parse({ ...themed, sections, proposalPlanHash: homeStamp(plan, openings) });
+  // Carimbo = plano + abertura + esta montagem: a IA reescreve os blocos a cada montagem
+  const build = createHash("sha256")
+    .update(JSON.stringify({ montadaEm: input.montadaEm ?? null, heroSlides: sections.heroSlides ?? [], customSections }))
+    .digest("hex")
+    .slice(0, 12);
+  const blueprint = StoreBlueprintSchema.parse({ ...themed, sections, proposalPlanHash: `${homeStamp(plan, openings)}:${build}` });
   return { blueprint, avisos };
+}
+
+/** Parte do carimbo que vem do plano e da abertura (sem a montagem). */
+export function homeStampBase(stamp: string): string {
+  return stamp.split(":").slice(0, 2).join(":");
 }
 
 /**
  * Carimbo da home: o hash do plano e o da abertura escolhida de onde ela saiu. Trocar a
  * abertura (ou gerar as aberturas de novo) deixa a home obsoleta, como mudar o plano.
+ * O `proposalPlanHash` do blueprint acrescenta a identidade da montagem (`homeStampBase` tira).
  */
 export function homeStamp(plan: Plan, openings: Openings | null): string {
   const chosen = openings?.opcoes.find((o) => o.id === openings.escolhida);
@@ -320,7 +333,7 @@ export function checkHomeStage(data: Pick<WorkflowData, "plan" | "openings" | "b
   }
   const [planPart] = blueprint.proposalPlanHash.split(":");
   if (planPart !== planHash(plan)) out.erros.push("o plano mudou depois da home; monte de novo");
-  else if (blueprint.proposalPlanHash !== homeStamp(plan, openings)) out.erros.push("a abertura mudou; monte a home de novo");
+  else if (homeStampBase(blueprint.proposalPlanHash) !== homeStamp(plan, openings)) out.erros.push("a abertura mudou; monte a home de novo");
 
   // Ajuste manual no editor (ordem, ligar ou desligar seção) é permitido: só avisa
   const expected = homeSectionsFromPlan(plan).map((s) => s.id);

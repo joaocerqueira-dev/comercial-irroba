@@ -8,7 +8,7 @@ import { PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/pla
 import { BriefingSchema, OPENING_IDS, PROMISE_TYPES, VoiceSchema, type Identity } from "@/lib/proposal/schemas";
 import { advance, checkStages, isReached, READY_STAGES, STAGE_LABELS } from "@/lib/proposal/stages";
 import { tasteContext } from "@/lib/proposal/summary";
-import { loadTaste, TASTE_KINDS, tasteLeaks } from "@/lib/proposal/taste";
+import { loadTaste, TASTE_KINDS, tasteLeaks, type TasteEntry } from "@/lib/proposal/taste";
 import { loadWorkflow, saveWorkflow, workflowView, type Workflow } from "@/lib/proposal/workflow";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -152,17 +152,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     patch.review = review;
   }
 
+  // Veredito: tudo é validado antes; a mudança no gosto e a gravação do workflow vão juntas
+  let removeId: string | undefined;
+  let newVerdict: TasteEntry | undefined;
   if (body.veredito || body.removerVeredito) {
     if (!isReached(current.stage, "entrega") || !current.summary) {
       return NextResponse.json({ error: "Gere o resumo da entrega antes de registrar o gosto." }, { status: 409 });
     }
-    let vereditos = current.summary.vereditos;
     if (body.removerVeredito) {
-      const id = body.removerVeredito;
+      removeId = body.removerVeredito;
       // Só o que esta proposta registrou: as sementes do gosto e os vereditos de outras propostas ficam
-      if (!vereditos.some((v) => v.id === id)) return NextResponse.json({ error: "Veredito não encontrado nesta proposta." }, { status: 404 });
-      await prisma.tasteVerdict.deleteMany({ where: { id } });
-      vereditos = vereditos.filter((v) => v.id !== id);
+      if (!current.summary.vereditos.some((v) => v.id === removeId)) return NextResponse.json({ error: "Veredito não encontrado nesta proposta." }, { status: 404 });
     }
     if (body.veredito) {
       const { kind, principle, reason } = body.veredito;
@@ -173,15 +173,28 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
           { status: 400 },
         );
       }
-      // A tabela vazia é semeada com o gosto da skill antes do primeiro veredito novo
-      await loadTaste(prisma).catch(() => undefined);
-      const row = await prisma.tasteVerdict.create({ data: { kind, principle, reason } });
-      vereditos = [...vereditos, { id: row.id, kind, principle, reason, em: new Date().toISOString() }];
+      newVerdict = { kind, principle, reason };
     }
-    patch.summary = { ...current.summary, vereditos };
   }
 
-  let saved = await saveWorkflow(p.id, current, patch);
+  let saved: Workflow;
+  if (removeId || newVerdict) {
+    // A tabela vazia é semeada com o gosto da skill antes do primeiro veredito novo (idempotente, global)
+    if (newVerdict) await loadTaste(prisma).catch(() => undefined);
+    const summary = current.summary!;
+    saved = await prisma.$transaction(async (tx) => {
+      let vereditos = summary.vereditos;
+      if (removeId) {
+        await tx.tasteVerdict.deleteMany({ where: { id: removeId } });
+        vereditos = vereditos.filter((v) => v.id !== removeId);
+      }
+      if (newVerdict) {
+        const row = await tx.tasteVerdict.create({ data: newVerdict });
+        vereditos = [...vereditos, { id: row.id, ...newVerdict, em: new Date().toISOString() }];
+      }
+      return saveWorkflow(p.id, current, { ...patch, summary: { ...summary, vereditos } }, tx);
+    });
+  } else saved = await saveWorkflow(p.id, current, patch);
   if (body.approve) {
     if (!isReached(saved.stage, body.approve)) {
       return NextResponse.json({ error: `Aprove antes a etapa ${STAGE_LABELS[saved.stage]}.` }, { status: 409 });

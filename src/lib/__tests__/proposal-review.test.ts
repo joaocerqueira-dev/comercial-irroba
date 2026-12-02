@@ -6,7 +6,7 @@ import { buildHomeBlueprint, homeSectionsFromPlan } from "@/lib/proposal/home";
 import { buildIdentity } from "@/lib/proposal/identity";
 import { captureSequence } from "@/lib/proposal/opening-captures";
 import { planHash, PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
-import { checkReviewStage, homeDocumentHash, parseReview, recentHomes, reviewIds, reviewSections } from "@/lib/proposal/review";
+import { anonymousBlueprint, checkReviewStage, homeDocumentHash, parseReview, previousStructure, recentHomes, reviewIds, reviewSections } from "@/lib/proposal/review";
 import type { Identity, Opening, Openings, References, Review, Voice } from "@/lib/proposal/schemas";
 import { DEFAULT_TASTE } from "@/lib/proposal/taste";
 import { makeSampleExtracted } from "./fixtures";
@@ -94,6 +94,15 @@ describe("parseReview", () => {
     expect(review.textosSemLogo).toEqual([]);
     expect(review.maisFraco).toBeUndefined();
     expect(recusados).toEqual(expect.arrayContaining(["H9", "R9", "inventada", "fantasma"]));
+  });
+
+  it("H* sem material no prompt (sem imagem nem estrutura) não é oferecido e cai", () => {
+    const ids = reviewIds(blueprint, capturas, []);
+    expect(ids.anteriores).toEqual([]);
+    const { review, recusados } = parseReview({ pareceCom: [{ id: "H1", em: "inventado" }] }, ids);
+    expect(review.pareceCom).toEqual([]);
+    expect(recusados).toContain("H1");
+    expect(reviewIds(blueprint, capturas, ["H1"]).anteriores).toEqual(["H1"]);
   });
 
   it("lixo vira conferência vazia", () => {
@@ -199,6 +208,15 @@ describe("recentHomes", () => {
     },
   } as unknown as Parameters<typeof recentHomes>[0];
 
+  it("lê só as mais mexidas, com folga, e não a tabela inteira", async () => {
+    const calls: unknown[] = [];
+    const spy = { ...db, proposalWorkflow: { findMany: async (args: unknown) => (calls.push(args), rows.map((r) => r.row)) } } as unknown as Parameters<typeof recentHomes>[0];
+    await recentHomes(spy, "abc", 3);
+    expect(calls[0]).toMatchObject({ orderBy: { updatedAt: "desc" }, take: 12 });
+    await recentHomes(spy, "abc", 1);
+    expect(calls[1]).toMatchObject({ take: 12 });
+  });
+
   it("as mais recentes com home montada, com rótulo anônimo e sem o nome da loja", async () => {
     const homes = await recentHomes(db, "abc", 3);
     expect(homes.map((h) => [h.id, h.data])).toEqual([
@@ -213,10 +231,54 @@ describe("recentHomes", () => {
   });
 });
 
+describe("anonymousBlueprint", () => {
+  const PHONE = "(11) 98765-4321";
+  const EMAIL = "contato@gatofeliz.com.br";
+  const html = `<style>.gf-c{padding:12px}.gf-c h3::before{content:"Ligue ${PHONE}"}</style><div class="gf-c"><h3 title="Gato Feliz">Atendimento Gato Feliz</h3><p>Ligue ${PHONE} ou escreva para ${EMAIL}</p><a href="https://wa.me/5511987654321" aria-label="WhatsApp Gato Feliz">Chamar</a><img src="https://cdn/a.jpg" alt="Bota Gato Feliz"><!-- R$ 199 --></div>`;
+  const store: typeof blueprint = {
+    ...blueprint,
+    brand: { ...blueprint.brand, name: "Gato Feliz", niche: "Calçados Gato Feliz" },
+    sections: {
+      ...blueprint.sections,
+      announcementText: "Frete grátis na Gato Feliz acima de R$ 199",
+      categories: [{ label: "Botas Gato Feliz", href: "/botas-gato-feliz" }],
+      hero: { ...blueprint.sections.hero, headline: "A bota da Gato Feliz", ctaText: "Comprar na Gato Feliz" },
+      customSections: [...(blueprint.sections.customSections ?? []), { id: "proposta-contato", kind: "html", title: "Fale com a Gato Feliz", width: "container", html, prefix: "gf" }],
+      layout: [...(blueprint.sections.layout ?? []), { id: "proposta-contato", label: "Fale com a Gato Feliz", irrobaModule: "Conteúdo HTML", enabled: true, isCustom: true, customKind: "html" }],
+    },
+    visualOverrides: { ...blueprint.visualOverrides, announcement: { ...blueprint.visualOverrides.announcement, messages: ["Gato Feliz: parcele em 6x", `WhatsApp ${PHONE}`] } },
+    products: blueprint.products.map((p, i) => ({ ...p, title: `Bota Gato Feliz ${i}`, price: 349.9 })),
+    footer: { ...blueprint.footer, phone: PHONE, email: EMAIL, address: "Rua das Botas, 10" },
+  };
+
+  it("a captura da anterior compara só o layout: nada de nome, contato, tarja, textos dos blocos HTML ou preço", () => {
+    const anon = anonymousBlueprint(store, "H1");
+    const doc = compileHomeCapture(anon, { footer: false });
+    for (const leak of ["Gato Feliz", "gato-feliz", PHONE, "98765", EMAIL, "wa.me", "Frete grátis", "parcele em 6x", "Atendimento", "escreva para", "Chamar", "R$ 199", "349,90"]) {
+      expect(doc, leak).not.toContain(leak);
+    }
+    // o layout continua: estilo com prefixo, classes, fotos e os blocos
+    expect(doc).toContain(".gf-c{padding:12px}");
+    expect(doc).toContain('class="gf-c"');
+    expect(doc).toContain('src="https://cdn/a.jpg"');
+    expect(doc).toMatch(/Texto/);
+    expect(anon.sections.customSections!.find((c) => c.id === "proposta-contato")).toMatchObject({ kind: "html", prefix: "gf" });
+    expect(anon.brand).toMatchObject({ name: "Proposta H1", logoUrl: "" });
+  });
+
+  it("a estrutura para a IA sem visão leva só recurso, mecanismo e forma", () => {
+    const estrutura = previousStructure(store, plan);
+    expect(estrutura[0]).toMatchObject({ recurso: "Conteúdo HTML 100%", mecanismo: "abertura-html" });
+    expect(JSON.stringify(estrutura)).not.toContain("Gato Feliz");
+    expect(JSON.stringify(estrutura)).not.toContain("As botas de sempre");
+  });
+});
+
 describe("prompt da conferência", () => {
   it("trata a loja como dado, pede o teste em todas as seções e não leva o nome de outra loja", () => {
     const prompt = buildReviewPrompt({
-      loja: "Gato Feliz", plan, secoes: reviewSections(blueprint, plan), anteriores: [{ id: "H1", data: "2026-12-01T00:00:00Z" }],
+      loja: "Gato Feliz", plan, secoes: reviewSections(blueprint, plan),
+      anteriores: [{ id: "H1", data: "2026-12-01T00:00:00Z", estrutura: [{ recurso: "Conteúdo HTML 100%", mecanismo: "guia-medida", forma: "régua deitada" }] }, { id: "H2", data: "2026-11-01T00:00:00Z", imagem: 3 }],
       referencias: [{ id: "R1", nome: "Ref 1" }],
       history: [{ projeto: "Loja Secreta", data: "2026-11-01T00:00:00Z", blocos: [{ mecanismo: "guia-medida", forma: "régua na base" }] }],
       taste: DEFAULT_TASTE, imagens: [],
@@ -227,5 +289,7 @@ describe("prompt da conferência", () => {
     expect(prompt).toContain("régua na base");
     expect(prompt).not.toContain("Loja Secreta");
     expect(prompt).toContain("H1 (01/12/2026)");
+    expect(prompt).toMatch(/- H1 \(01\/12\/2026\), sem imagem; seções na ordem: 1\. Conteúdo HTML 100%, mecanismo guia-medida, forma "régua deitada"/);
+    expect(prompt).toContain("- H2 (01/11/2026): imagem 3");
   });
 });

@@ -8,7 +8,7 @@ import { planHash, PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/pr
 import { homeDocumentHash } from "@/lib/proposal/review";
 import type { Identity, Openings, References, Review, Voice } from "@/lib/proposal/schemas";
 import { advance } from "@/lib/proposal/stage-list";
-import { ALWAYS_UNVERIFIED, buildSummary, checkDeliveryStage, formatSummaryMarkdown, imageSlots, summaryPalette, tasteContext } from "@/lib/proposal/summary";
+import { ALWAYS_UNVERIFIED, buildSummary, checkDeliveryStage, formatSummaryMarkdown, imageSlots, promptPalette, summaryPalette, tasteContext } from "@/lib/proposal/summary";
 import { DEFAULT_TASTE, tasteLeaks } from "@/lib/proposal/taste";
 import { makeSampleExtracted } from "./fixtures";
 
@@ -120,6 +120,21 @@ describe("buildSummary", () => {
     expect(plain.naoVerificado.join("\n")).not.toMatch(/artes novas|sem imagem|contestada/);
   });
 
+  it("sem a extração da loja, nenhuma categoria é dada como faltando e o resumo diz que não conferiu", () => {
+    const blind = buildSummary(wf, null);
+    expect(blind.menu.criar).toEqual([]);
+    expect(blind.naoVerificado.join("\n")).toMatch(/Categorias não conferidas \(extração da loja indisponível\)/);
+    expect(summary.naoVerificado.join("\n")).not.toMatch(/Categorias não conferidas/);
+  });
+
+  it("a paleta do prompt de imagem não repete o hex usado em dois papéis", () => {
+    const tema = { ...plan.tema!, fundo: "#FFFFFF", botao: "#ffffff", texto: "#111111" };
+    const same = { ...wf, plan: { ...plan, tema } };
+    expect(summaryPalette(same).filter((c) => c.hex === "#FFFFFF")).toHaveLength(2);
+    expect(promptPalette(same)).toEqual([...new Set(promptPalette(same))]);
+    expect(promptPalette(same).filter((h) => h === "#FFFFFF")).toHaveLength(1);
+  });
+
   it("markdown do resumo tem as partes da entrega", () => {
     const md = formatSummaryMarkdown(summary, "Gato Feliz");
     expect(md).toMatch(/^# Resumo da proposta · Gato Feliz/);
@@ -218,6 +233,35 @@ describe("tasteLeaks", () => {
   it("deixa passar princípio genérico, inclusive os do gosto da skill", () => {
     expect(tasteLeaks("Objeto real do ofício transformado em interface; a loja inteira em uma régua", ctx)).toEqual([]);
     for (const t of DEFAULT_TASTE) expect(tasteLeaks(`${t.principle} ${t.reason}`, ctx), t.principle).toEqual([]);
+  });
+
+  describe("com endereço, contatos e frases candidatas da loja", () => {
+    const withContacts = makeSampleExtracted({
+      ...extracted,
+      contacts: {
+        ...extracted.contacts,
+        address: "Rua Bento Gonçalves, 450 - Moinhos de Vento, Porto Alegre - RS",
+        whatsapp: "https://wa.me/5551998765432",
+        phone: "(51) 3333-4444",
+        email: "vendas@ateliersul.net",
+      },
+    });
+    const cand = { ...identity, frasesCandidatas: [{ frase: "Feito à mão no ateliê da serra gaúcha desde 1987", fonte: "https://gatofeliz.com.br/" }] };
+    const full = tasteContext({ identity: cand, voice, storeName: "Gato Feliz Calçados", slug: "gato-feliz-ab12cd", sourceUrl: "https://gatofeliz.com.br" }, withContacts);
+
+    it("pega palavra do endereço, WhatsApp e telefone em qualquer formato, e-mail e frase candidata do site", () => {
+      expect(tasteLeaks("vitrine como a da loja de Moinhos", full).join()).toMatch(/endereço da loja "moinhos"/);
+      expect(tasteLeaks("igual à da Gonçalves", full).join()).toMatch(/goncalves/);
+      expect(tasteLeaks("chama no 51 9 9876 5432", full).join()).toMatch(/contato/);
+      expect(tasteLeaks("ligar 5133334444 antes", full).join()).toMatch(/contato|telefone/);
+      expect(tasteLeaks("escrever para VENDAS@ATELIERSUL.NET", full).length).toBeGreaterThan(0);
+      expect(tasteLeaks("feito à mão no ateliê da serra é ótimo", full).join()).toMatch(/frase da loja/);
+    });
+
+    it("o gosto da skill e princípios genéricos continuam passando", () => {
+      expect(tasteLeaks("Foto no centro da abertura, rua de lojas como cenário", full)).toEqual([]);
+      for (const t of DEFAULT_TASTE) expect(tasteLeaks(`${t.principle} ${t.reason}`, full), t.principle).toEqual([]);
+    });
   });
 });
 

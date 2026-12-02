@@ -3,7 +3,7 @@
  * todas as propostas. "so-uma-loja" fica registrado, mas não vira regra para outra loja.
  * Nunca guarde nome ou dado de lojista aqui.
  */
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 export const TASTE_KINDS = ["aprovado", "reprovado", "so-uma-loja"] as const;
 export type TasteKind = (typeof TASTE_KINDS)[number];
@@ -40,9 +40,21 @@ export const DEFAULT_TASTE: TasteEntry[] = [
   { kind: "so-uma-loja", principle: "Benefícios também carregam a identidade (textura, cor, movimento discreto)", reason: "uma personalidade melhor, buscando até as cores da loja" },
 ];
 
+/** Sem repetidos (mesmo tipo e princípio, sem acento nem maiúscula): vale o primeiro. */
+export function uniqueTaste<T extends TasteEntry>(entries: ReadonlyArray<T>): T[] {
+  const seen = new Set<string>();
+  return entries.filter((e) => {
+    const key = `${e.kind}|${foldText(e.principle)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** Bloco de prompt com os vereditos gerais. Pedidos de uma loja só não entram. */
 export function formatTasteForPrompt(entries: ReadonlyArray<TasteEntry>): string {
-  const pick = (k: TasteKind) => entries.filter((e) => e.kind === k);
+  const unique = uniqueTaste(entries);
+  const pick = (k: TasteKind) => unique.filter((e) => e.kind === k);
   const fmt = (e: TasteEntry) => `- ${e.principle} ("${e.reason}")`;
   return [
     "GOSTO DO USUÁRIO (vereditos reais; nunca repita o reprovado, repita o princípio aprovado, nunca a forma):",
@@ -53,18 +65,32 @@ export function formatTasteForPrompt(entries: ReadonlyArray<TasteEntry>): string
   ].join("\n");
 }
 
-type TasteDb = Pick<PrismaClient, "tasteVerdict">;
+type TasteDb = Pick<PrismaClient, "tasteVerdict" | "$transaction">;
 
-/** Lê os vereditos, semeando a tabela com o gosto.md da skill na primeira vez. */
+/**
+ * Semeia a tabela vazia com o gosto.md da skill. Idempotente dentro de uma transação: conta
+ * de novo antes de criar. No SQLite a transação interativa do Prisma começa com BEGIN
+ * DEFERRED, então duas sementeiras simultâneas podem ler zero antes de uma gravar; a escrita
+ * da segunda costuma esbarrar no bloqueio (SQLITE_BUSY), mas isso não é garantido. Por isso a
+ * leitura (`loadTaste`, `formatTasteForPrompt`) também tira os repetidos.
+ */
+export async function seedTaste(tx: Pick<Prisma.TransactionClient, "tasteVerdict">): Promise<void> {
+  if ((await tx.tasteVerdict.count()) > 0) return;
+  await tx.tasteVerdict.createMany({ data: DEFAULT_TASTE });
+}
+
+/** Lê os vereditos, semeando a tabela com o gosto.md da skill na primeira vez. Sem repetidos. */
 export async function loadTaste(db: TasteDb): Promise<TasteEntry[]> {
   let rows = await db.tasteVerdict.findMany({ orderBy: { createdAt: "asc" } });
   if (!rows.length) {
-    await db.tasteVerdict.createMany({ data: DEFAULT_TASTE });
+    await db.$transaction((tx) => seedTaste(tx));
     rows = await db.tasteVerdict.findMany({ orderBy: { createdAt: "asc" } });
   }
-  return rows
-    .filter((r): r is typeof r & { kind: TasteKind } => (TASTE_KINDS as readonly string[]).includes(r.kind))
-    .map(({ kind, principle, reason }) => ({ kind, principle, reason }));
+  return uniqueTaste(
+    rows
+      .filter((r): r is typeof r & { kind: TasteKind } => (TASTE_KINDS as readonly string[]).includes(r.kind))
+      .map(({ kind, principle, reason }) => ({ kind, principle, reason })),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -80,13 +106,24 @@ export interface TasteLeakContext {
   produtos?: ReadonlyArray<string>;
   /** Redes da identidade e contatos (URL ou @perfil). */
   redes?: ReadonlyArray<string>;
-  /** Frases da voz da loja. */
+  /** Frases da voz da loja e as candidatas lidas no site. */
   voz?: ReadonlyArray<string>;
+  /** Telefone, WhatsApp e e-mail da loja. */
+  contatos?: ReadonlyArray<string>;
+  /** Endereço da loja: valem as palavras próprias (nome de rua, bairro, cidade). */
+  endereco?: string;
 }
 
 /** Palavras do nome que qualquer loja tem: bloqueá-las barraria quase todo princípio. */
 const GENERIC_NAME_WORDS = new Set(["loja", "lojas", "store", "shop", "oficial", "online", "brasil", "moda", "modas", "casa", "comercio", "virtual", "boutique"]);
 const VOICE_RUN = 5;
+/** Palavras de endereço que qualquer texto pode ter. */
+const GENERIC_ADDRESS_WORDS = new Set([
+  "rua", "avenida", "alameda", "travessa", "rodovia", "estrada", "praca", "largo", "via", "centro", "bairro", "jardim", "vila", "parque",
+  "sala", "loja", "andar", "bloco", "conjunto", "numero", "galeria", "shopping", "cidade", "estado", "brasil", "norte", "sul", "leste",
+  "oeste", "santa", "santo", "sao", "nossa", "senhora", "doutor", "professor", "general", "coronel", "presidente", "dom", "das", "dos",
+  "esquina", "proximo", "frente", "fundos", "casa", "terreo", "industrial", "comercial", "distrito", "zona", "rural", "nova", "novo",
+]);
 
 /** Sem acento, minúsculo, só letras, números e espaço. */
 export function foldText(s: string): string {
@@ -169,6 +206,18 @@ export function tasteLeaks(text: string, ctx: TasteLeakContext): string[] {
   for (const r of ctx.redes ?? []) {
     const h = handleOf(r).replace(/[^a-z0-9]/g, "");
     if (h.length >= 4 && !GENERIC_NAME_WORDS.has(h) && (containsPhrase(folded, h) || (h.length >= 6 && compact.includes(h)))) out.add(`@${h}`);
+  }
+
+  const digits = text.replace(/\D/g, "");
+  for (const c of ctx.contatos ?? []) {
+    const d = c.replace(/\D/g, "");
+    const f = foldText(c);
+    if (d.length >= 8 && digits.includes(d.slice(-8))) out.add(`contato ${c.trim()}`);
+    else if (c.includes("@") && f.length >= 6 && folded.includes(f)) out.add(`contato ${c.trim()}`);
+  }
+
+  for (const w of words(ctx.endereco ?? "")) {
+    if (w.length >= 5 && !/^\d+$/.test(w) && !GENERIC_ADDRESS_WORDS.has(w) && containsPhrase(folded, w)) out.add(`endereço da loja "${w}"`);
   }
 
   const textRuns = new Set<string>();

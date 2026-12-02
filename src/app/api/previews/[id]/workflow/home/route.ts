@@ -147,7 +147,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         send("error", { message: "O plano mudou enquanto a home era montada; monte de novo." });
         return;
       }
-      const built = buildHomeBlueprint(base, { plan: latest.plan, openings: latest.openings, identity: latest.identity, contents, prefix });
+      const built = buildHomeBlueprint(base, { plan: latest.plan, openings: latest.openings, identity: latest.identity, contents, prefix, montadaEm: new Date().toISOString() });
       avisos.push(...built.avisos);
       await saveBlueprint(id, built.blueprint);
       const saved = await saveWorkflow(id, { ...latest, blueprint: built.blueprint }, {});

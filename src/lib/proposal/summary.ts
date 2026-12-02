@@ -69,10 +69,16 @@ export function summaryPalette(input: SummaryInput): Summary["paleta"] {
   return out;
 }
 
-/** Categorias do menu da proposta e links internos dos blocos HTML que a extração não tem. */
+/** Hex da paleta para o prompt de imagem: a mesma cor em dois papéis (fundo e botão) vai uma vez só. */
+export function promptPalette(input: SummaryInput): string[] {
+  return [...new Set(summaryPalette(input).map((c) => c.hex))];
+}
+
+/** Categorias do menu da proposta e links internos dos blocos HTML que a extração não tem. Sem extração, nada é afirmado. */
 function missingCategories(bp: StoreBlueprint, extracted: ExtractedStoreData | null): string[] {
+  if (!extracted) return [];
   const known = new Set<string>();
-  for (const c of extracted?.categories ?? []) {
+  for (const c of extracted.categories ?? []) {
     known.add(fold(c.label));
     known.add(fold(c.href.replace(/^https?:\/\/[^/]+/i, "")));
   }
@@ -116,6 +122,7 @@ export function buildSummary(wf: SummaryInput, extracted: ExtractedStoreData | n
   );
 
   const naoVerificado: string[] = [...ALWAYS_UNVERIFIED];
+  if (!extracted) naoVerificado.push("Categorias não conferidas (extração da loja indisponível): confira no cadastro se as do menu e dos blocos existem.");
   const htmlBlocks = (bp.sections.customSections ?? []).flatMap((c) => (c.kind === "html" ? [htmlText(c.html)] : []));
   if (htmlBlocks.some((t) => PRICE.test(t))) naoVerificado.push("Preços escritos nos blocos de Conteúdo HTML são ilustrativos: confira com a loja.");
   if (wf.briefing?.imagens === "novas") naoVerificado.push("As artes novas ainda não existem: a home usa fotos provisórias até as imagens dos prompts serem geradas.");
@@ -184,14 +191,16 @@ export function tasteContext(
   wf: Pick<WorkflowData, "identity" | "voice"> & { storeName: string; slug: string; sourceUrl?: string },
   extracted: ExtractedStoreData | null,
 ): TasteLeakContext {
-  const contacts = extracted?.contacts ?? {};
+  const contacts: Partial<ExtractedStoreData["contacts"]> = extracted?.contacts ?? {};
   return {
     storeName: wf.storeName || extracted?.storeName,
     slug: wf.slug,
     sourceUrl: wf.sourceUrl || extracted?.sourceUrl,
     produtos: (extracted?.products ?? []).map((p) => p.title),
     redes: [...(wf.identity?.redes ?? []), contacts.instagram, contacts.facebook].filter((r): r is string => Boolean(r)),
-    voz: (wf.voice?.frases ?? []).flatMap((f) => (f.frase ? [f.frase] : [])),
+    voz: [...(wf.voice?.frases ?? []), ...(wf.identity?.frasesCandidatas ?? [])].flatMap((f) => (f.frase ? [f.frase] : [])),
+    contatos: [contacts.whatsapp, contacts.phone, contacts.email].filter((c): c is string => Boolean(c)),
+    endereco: contacts.address,
   };
 }
 
