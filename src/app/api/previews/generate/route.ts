@@ -169,11 +169,14 @@ export async function POST(req: NextRequest) {
         );
         budget.throwIfAborted();
 
+        // Avisos do próprio extrator (ex.: loja bloqueou a leitura) vêm antes do genérico
+        const extractorWarnings = extracted.extractionWarnings ?? [];
         const extractionWarning = buildExtractionWarning(extracted);
-        if (extractionWarning) {
-          extracted.extractionWarnings = [extractionWarning];
-          console.warn(`[generate] Extração incompleta em ${normalizedUrl}: ${extractionWarning}`);
-          safeSend("warning", { message: extractionWarning });
+        const allWarnings = [...extractorWarnings, ...(extractionWarning ? [extractionWarning] : [])];
+        if (allWarnings.length > 0) {
+          extracted.extractionWarnings = allWarnings;
+          console.warn(`[generate] Extração incompleta em ${normalizedUrl}: ${allWarnings.join(" ")}`);
+          safeSend("warning", { message: allWarnings.join(" ") });
         }
 
         // Quem executa paga: a IA é a do usuário da requisição
