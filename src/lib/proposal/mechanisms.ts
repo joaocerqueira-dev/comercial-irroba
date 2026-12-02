@@ -42,3 +42,16 @@ export const NEEDS_USER_REQUEST: Partial<Record<MechanismId, string>> = {
 /** Tipos de bloco aceitos no plano. Só `html` passa pelas travas de mecanismo. */
 export const PLAN_BLOCK_TYPES = ["html", "lista", "banner", "beneficios", "newsletter"] as const;
 export type PlanBlockType = (typeof PLAN_BLOCK_TYPES)[number];
+
+/** Campos que só um bloco `html` usa (a tela só os mostra para ele). */
+export const HTML_ONLY_BLOCK_FIELDS = ["mecanismo", "parecido_com", "forma", "duvida", "referencia", "so_desta_loja"] as const;
+
+/**
+ * Troca o tipo de um bloco do rascunho. Saindo de `html`, os campos exclusivos dele ficam
+ * vazios: escondidos na tela, não podem ir no save nem no hash do plano.
+ */
+export function withBlockType<B extends Record<(typeof HTML_ONLY_BLOCK_FIELDS)[number], string> & { tipo: string }>(block: B, tipo: string): B {
+  if (tipo === "html" || block.tipo !== "html") return { ...block, tipo };
+  const cleared = Object.fromEntries(HTML_ONLY_BLOCK_FIELDS.map((f) => [f, ""]));
+  return { ...block, ...cleared, tipo };
+}

@@ -198,7 +198,7 @@ function evidenceText(ids: PlanIds, raw: string): string | undefined {
 const LEADING_ID = /^(voz:[^\s"]+|F\d+|P\d+)/;
 
 function blockId(raw: string, i: number, used: Set<string>): string {
-  let id =
+  const want =
     raw
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
@@ -206,7 +206,9 @@ function blockId(raw: string, i: number, used: Set<string>): string {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 30) || `b${i + 1}`;
-  if (used.has(id)) id = `${id}-${i + 1}`;
+  // Laço até achar um id livre: ['a', 'a-3', 'a'] não pode dar 'a-3' duas vezes
+  let id = want;
+  for (let n = i + 1; used.has(id); n++) id = `${want}-${n}`;
   used.add(id);
   return id;
 }

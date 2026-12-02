@@ -7,13 +7,13 @@ import { canAccessPreview, requireUser } from "@/lib/auth/guard";
 import { prisma } from "@/lib/db";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { getPreviewWithBlueprint, saveBlueprint } from "@/lib/previews/repository";
-import { buildHomeBlueprint, prepareHomeHtml, type HomeContents } from "@/lib/proposal/home";
+import { buildHomeBlueprint, homeStamp, prepareHomeHtml, type HomeContents } from "@/lib/proposal/home";
 import { openingImages } from "@/lib/proposal/openings";
 import { resolveContext } from "@/lib/proposal/plan-draft";
 import type { PlanBlock } from "@/lib/proposal/schemas";
 import { isReached } from "@/lib/proposal/stages";
 import { DEFAULT_TASTE, loadTaste } from "@/lib/proposal/taste";
-import { loadWorkflow, saveWorkflow, workflowView } from "@/lib/proposal/workflow";
+import { loadWorkflow, saveWorkflow, workflowView, type Workflow } from "@/lib/proposal/workflow";
 import { eventStreamResponse } from "@/lib/sse/eventStreamResponse";
 import { ExtractedStoreDataSchema } from "@/lib/types/blueprint";
 
@@ -24,6 +24,16 @@ const ATTEMPT_MS = 90_000;
 const MIN_ATTEMPT_MS = 20_000;
 /** Blocos HTML escritos ao mesmo tempo. */
 const HTML_PARALLEL = 2;
+
+/** Plano, abertura escolhida ou aberturas (planHash, geração) diferentes do início da montagem. */
+function changedDuringBuild(start: Workflow, latest: Workflow): boolean {
+  if (!start.plan || !latest.plan) return true;
+  return (
+    homeStamp(start.plan, start.openings) !== homeStamp(latest.plan, latest.openings) ||
+    start.openings?.planHash !== latest.openings?.planHash ||
+    start.openings?.geradasEm !== latest.openings?.geradasEm
+  );
+}
 
 /**
  * Monta a home a partir do plano e da abertura escolhida: uma chamada de conteúdo (produtos,
@@ -132,8 +142,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
       send("progress", { message: "Montando a home no preview...", progress: 80 });
       const latest = await loadWorkflow(id);
-      if (!latest.plan || !latest.openings?.escolhida) {
-        send("error", { message: "O plano ou a abertura mudaram durante a montagem. Tente de novo." });
+      // O conteúdo foi escrito a partir do plano e da abertura do início: se mudaram, nada é gravado
+      if (!latest.plan || !latest.openings?.escolhida || changedDuringBuild(wf, latest)) {
+        send("error", { message: "O plano mudou enquanto a home era montada; monte de novo." });
         return;
       }
       const built = buildHomeBlueprint(base, { plan: latest.plan, openings: latest.openings, identity: latest.identity, contents, prefix });

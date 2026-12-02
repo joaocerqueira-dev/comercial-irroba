@@ -4,8 +4,7 @@
  * da base; a ordem das seções, o tema e os blocos vêm do plano e da abertura escolhida.
  * Só funções puras: a IA (home-writer) e a gravação ficam na rota.
  */
-import { ensureReadableForeground } from "@/lib/ai/architect";
-import { parseColorToRgb } from "@/lib/ai/color-utils";
+import { createHash } from "node:crypto";
 import { compileStorefrontDocument } from "@/lib/irroba-blocks/compiler";
 import { sanitizeCustomHtmlBlock, validateCustomHtmlBlock } from "@/lib/irroba-blocks/sanitize";
 import {
@@ -113,20 +112,6 @@ export function limeThemeTokens(theme: StoreBlueprint["theme"]): Record<string, 
   };
 }
 
-/** Tema do plano e todo par texto/fundo do tema com contraste de leitura. */
-function themedFromPlan(base: StoreBlueprint, plan: Plan): StoreBlueprint {
-  const bp = withPlanTheme(base, plan.tema);
-  const t = { ...bp.theme };
-  const fix = (bg: string, fg: string) => (parseColorToRgb(bg) ? ensureReadableForeground(bg, fg) : fg);
-  t.bodyForeground = fix(t.bodyBackground, t.bodyForeground);
-  t.primaryForeground = fix(t.primaryBackground, t.primaryForeground);
-  t.secondaryForeground = fix(t.secondaryBackground, t.secondaryForeground);
-  t.neutralForeground = fix(t.neutralBackground, t.neutralForeground);
-  t.btnPrimaryColor = fix(t.btnPrimaryBackground, t.btnPrimaryColor);
-  t.btnSecondaryColor = fix(t.btnSecondaryBackground, t.btnSecondaryColor);
-  return { ...bp, theme: t };
-}
-
 const PROMISE_LABELS: Record<StorePromise["tipo"], { titulo: string; icon: string }> = {
   frete: { titulo: "Frete", icon: "truck" },
   parcelas: { titulo: "Parcelamento", icon: "credit-card" },
@@ -149,6 +134,19 @@ export function photoById(identity: Identity | null, id: string | undefined): st
   const m = /^P(\d+)$/i.exec((id ?? "").replace(/\s+/g, ""));
   const url = m ? identity?.fotos[Number(m[1]) - 1]?.url : undefined;
   return url && /^https?:\/\//i.test(url) && isValidBlueprintImageUrl(url) ? url : undefined;
+}
+
+/** Primeira foto A da identidade com endereço aceito no blueprint (o P* e o endereço). */
+export function firstGoodPhoto(identity: Identity | null): { id: string; url: string } | undefined {
+  const fotos = identity?.fotos ?? [];
+  for (const classe of ["A", undefined] as const) {
+    for (let i = 0; i < fotos.length; i++) {
+      if (classe && fotos[i].classe !== classe) continue;
+      const url = photoById(identity, `P${i + 1}`);
+      if (url) return { id: `P${i + 1}`, url };
+    }
+  }
+  return undefined;
 }
 
 /** Bloco HTML escrito pela IA: só imagens da loja, `<style>` preso ao prefixo, nada de script. */
@@ -181,7 +179,7 @@ export interface HomeBuild {
 export function buildHomeBlueprint(base: StoreBlueprint, input: HomeBuildInput): HomeBuild {
   const { plan, openings, identity, contents, prefix } = input;
   const avisos: string[] = [];
-  const themed = themedFromPlan(base, plan);
+  const themed = withPlanTheme(base, plan.tema);
   const sections = { ...themed.sections };
   const visible = new Set(themed.products.filter((p) => p.visible !== false).map((p) => p.id));
   const chosen = openings?.opcoes.find((o) => o.id === openings.escolhida);
@@ -201,7 +199,18 @@ export function buildHomeBlueprint(base: StoreBlueprint, input: HomeBuildInput):
         avisos.push("A abertura escolhida não tem o banner (foto, título e botão); gere as aberturas de novo");
         continue;
       }
-      const { url, titulo: headline, cta } = chosen.banner;
+      const { titulo: headline, cta } = chosen.banner;
+      let url = chosen.banner.url.trim();
+      // Endereço que o blueprint não aceita (data:, longo) vira aviso, nunca exceção
+      if (!/^https?:\/\//i.test(url) || !isValidBlueprintImageUrl(url)) {
+        const good = firstGoodPhoto(identity);
+        if (!good) {
+          avisos.push(`A foto ${chosen.banner.foto} da abertura não tem endereço aceito e a loja não tem outra foto boa; gere as aberturas de novo`);
+          continue;
+        }
+        avisos.push(`A foto ${chosen.banner.foto} da abertura não tem endereço aceito; a abertura usa a ${good.id}`);
+        url = good.url;
+      }
       sections.heroSlides = [
         { id: `abertura-${chosen.id}`, imageUrl: url, headline, subheadline: "", ctaText: cta, ctaHref: "#vitrines", mode: "editorial", enabled: true },
       ];
@@ -235,8 +244,7 @@ export function buildHomeBlueprint(base: StoreBlueprint, input: HomeBuildInput):
       let imageUrl = photoById(identity, content.foto);
       if (content.foto && !imageUrl) avisos.push(`Foto ${content.foto} do banner ${s.blockId} não existe`);
       if (!imageUrl) {
-        const fallback = identity?.fotos.findIndex((f) => f.classe === "A") ?? -1;
-        imageUrl = photoById(identity, fallback >= 0 ? `P${fallback + 1}` : "P1");
+        imageUrl = firstGoodPhoto(identity)?.url;
         if (imageUrl) avisos.push(`O banner ${s.blockId} usa a primeira foto boa da loja`);
         else avisos.push(`O banner ${s.blockId} ficou sem foto da loja`);
       }
@@ -273,8 +281,18 @@ export function buildHomeBlueprint(base: StoreBlueprint, input: HomeBuildInput):
   sections.layout = layout;
   sections.customSections = customSections;
 
-  const blueprint = StoreBlueprintSchema.parse({ ...themed, sections, proposalPlanHash: planHash(plan) });
+  const blueprint = StoreBlueprintSchema.parse({ ...themed, sections, proposalPlanHash: homeStamp(plan, openings) });
   return { blueprint, avisos };
+}
+
+/**
+ * Carimbo da home: o hash do plano e o da abertura escolhida de onde ela saiu. Trocar a
+ * abertura (ou gerar as aberturas de novo) deixa a home obsoleta, como mudar o plano.
+ */
+export function homeStamp(plan: Plan, openings: Openings | null): string {
+  const chosen = openings?.opcoes.find((o) => o.id === openings.escolhida);
+  const body = chosen ? { id: chosen.id, geradasEm: openings!.geradasEm, html: chosen.html ?? "", banner: chosen.banner ?? null, prefix: chosen.prefix } : null;
+  return `${planHash(plan)}:${createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16)}`;
 }
 
 /** Ids das seções ligadas, na ordem em que a home mostra. */
@@ -284,7 +302,7 @@ export function enabledSectionIds(bp: StoreBlueprint): string[] {
     .map((s) => s.id);
 }
 
-/** Trava da home: montada do plano atual, na ordem do plano, e sem erro no validador de entrega. */
+/** Trava da home: montada do plano e da abertura atuais e sem erro no validador de entrega; ordem e seções ajustadas no editor só avisam. */
 export function checkHomeStage(data: Pick<WorkflowData, "plan" | "openings" | "blueprint" | "identity">): CheckResult {
   const out: CheckResult = { erros: [], avisos: [] };
   const { plan, openings, blueprint } = data;
@@ -300,18 +318,21 @@ export function checkHomeStage(data: Pick<WorkflowData, "plan" | "openings" | "b
     out.erros.push("Monte a home a partir do plano");
     return out;
   }
-  if (blueprint.proposalPlanHash !== planHash(plan)) out.erros.push("o plano mudou depois da home; monte de novo");
+  const [planPart] = blueprint.proposalPlanHash.split(":");
+  if (planPart !== planHash(plan)) out.erros.push("o plano mudou depois da home; monte de novo");
+  else if (blueprint.proposalPlanHash !== homeStamp(plan, openings)) out.erros.push("a abertura mudou; monte a home de novo");
 
+  // Ajuste manual no editor (ordem, ligar ou desligar seção) é permitido: só avisa
   const expected = homeSectionsFromPlan(plan).map((s) => s.id);
   const actual = enabledSectionIds(blueprint);
   const missing = expected.filter((id) => !actual.includes(id));
   const extra = actual.filter((id) => !expected.includes(id));
-  if (missing.length) out.erros.push(`seção do plano fora da home: ${missing.join(", ")}`);
-  if (extra.length) out.erros.push(`seção fora do plano ligada na home: ${extra.join(", ")}`);
+  if (missing.length) out.avisos.push(`seção do plano fora da home: ${missing.join(", ")}`);
+  if (extra.length) out.avisos.push(`seção fora do plano ligada na home: ${extra.join(", ")}`);
   const kept = actual.filter((id) => expected.includes(id));
   const want = expected.filter((id) => actual.includes(id));
   if (kept.join("|") !== want.join("|")) {
-    out.erros.push(`a ordem das seções difere do plano (plano: ${want.join(", ")}; home: ${kept.join(", ")}); volte a ordem no editor ou monte de novo`);
+    out.avisos.push(`a ordem das seções difere do plano (plano: ${want.join(", ")}; home: ${kept.join(", ")})`);
   }
 
   const delivery = checkDelivery(

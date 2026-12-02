@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildPlanPrompt, parsePlanDraft } from "@/lib/ai/plan-writer";
 import { buildIdentity } from "@/lib/proposal/identity";
 import { historyFromRows } from "@/lib/proposal/history";
+import { withBlockType } from "@/lib/proposal/mechanisms";
 import { historyUsage } from "@/lib/proposal/plan-check";
 import { draftFromPlan, emptyPlanDraft, planHash, PlanDraftSchema, resolveContext, resolvePlan, type PlanDraft } from "@/lib/proposal/plan-draft";
 import { htmlBlockRulesPrompt } from "@/lib/proposal/rules/html-block";
@@ -69,6 +70,26 @@ describe("resolvePlan", () => {
     expect(plan.tema).toMatchObject({ fundo: "#FFFFFF", texto: "#222222", primaria: "#C0392B", fonteTitulo: "Archivo" });
     expect(plan.loja).toBe("Gato Feliz");
     expect(check(plan)).toEqual([]);
+  });
+
+  it("ids repetidos ficam únicos mesmo quando o sufixo já existe", () => {
+    const blocos = ["a", "a-3", "a", "a"].map((id) => block({ id, tipo: "lista", mecanismo: "", referencia: "" }));
+    const ids = resolvePlan(draft({}, blocos), ctx).plan.blocos.map((b) => b.id);
+    expect(ids).toEqual(["a", "a-3", "a-4", "a-5"]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("trocar o tipo de html para outro limpa os campos só de html (save e hash)", () => {
+    const html = block();
+    const lista = withBlockType(html, "lista");
+    expect(lista).toMatchObject({ tipo: "lista", mecanismo: "", parecido_com: "", forma: "", duvida: "", referencia: "", so_desta_loja: "" });
+    expect(lista).toMatchObject({ id: "trena", titulo: "", origem_titulo: "voz:3", evidencia: "F1" });
+    const clean = block({ tipo: "lista", mecanismo: "", forma: "", duvida: "", referencia: "", so_desta_loja: "" });
+    expect(planHash(resolvePlan(draft({}, [lista]), ctx).plan)).toBe(planHash(resolvePlan(draft({}, [clean]), ctx).plan));
+    expect(resolvePlan(draft({}, [lista]), ctx).plan.blocos[0].mecanismo).toBeUndefined();
+    // voltar para html ou trocar entre os outros tipos não apaga nada
+    expect(withBlockType(html, "html")).toEqual(html);
+    expect(withBlockType({ ...lista, forma: "x" }, "banner").forma).toBe("x");
   });
 
   it("voz:999 some e a trava acusa título sem origem", () => {

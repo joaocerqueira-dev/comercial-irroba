@@ -19,6 +19,8 @@ const refCap = vi.hoisted(() => ({ captureReference: vi.fn() }));
 vi.mock("@/lib/scraper/reference-capture", () => refCap);
 const htmlCap = vi.hoisted(() => ({ captureHtml: vi.fn() }));
 vi.mock("@/lib/scraper/html-capture", () => htmlCap);
+const capFiles = vi.hoisted(() => ({ deleteOpeningCaptures: vi.fn(async () => 0) }));
+vi.mock("@/lib/files/captures", async (orig) => ({ ...(await orig<object>()), ...capFiles }));
 const providers = vi.hoisted(() => ({ getUserTextAi: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => providers);
 const sdk = vi.hoisted(() => ({ generateText: vi.fn() }));
@@ -496,6 +498,21 @@ describe("workflow: plano", () => {
       expect((stored?.plan as { abertura_escolhida?: string }).abertura_escolhida).toBe("B");
     });
 
+    it("gerar de novo apaga as capturas das aberturas anteriores deste preview", async () => {
+      sdk.generateText.mockResolvedValue(openingsAnswer());
+      await capture(OPENINGS);
+      expect(capFiles.deleteOpeningCaptures).toHaveBeenCalledWith("abc", [], expect.anything());
+      const old = openingsOf()!.opcoes.flatMap((o) => o.capturas as string[]);
+      expect(old).toHaveLength(6);
+      await new Promise((r) => setTimeout(r, 2)); // outro carimbo de tempo
+      await capture(OPENINGS);
+      const fresh = openingsOf()!.opcoes.flatMap((o) => o.capturas as string[]);
+      const [previewId, urls, opts] = capFiles.deleteOpeningCaptures.mock.calls.at(-1) as unknown as [string, string[], { keep: Set<string> }];
+      expect(previewId).toBe("abc");
+      expect(urls).toEqual(old);
+      expect([...opts.keep]).toEqual(fresh);
+    });
+
     it("referência repetida: a IA refaz uma vez", async () => {
       sdk.generateText.mockResolvedValueOnce(openingsAnswer({ referencia: "R1.v1" })).mockResolvedValueOnce(openingsAnswer());
       const { events } = await capture(OPENINGS);
@@ -566,15 +583,52 @@ describe("workflow: plano", () => {
         expect((await patch({ approve: "home" })).json.stage).toBe("conferencia");
       });
 
-      it("erro da IA não vaza a chave; o bloco que falta barra a aprovação", async () => {
+      it("erro da IA não vaza a chave; o bloco que falta só avisa na aprovação", async () => {
         sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
         const { events } = await capture(HOME);
         expect(events.at(-1)?.event).toBe("done");
         expect(JSON.stringify(events)).not.toContain("sk-xxx");
         expect(events.some((e) => e.event === "warning" && /medida não ficou pronto/.test(String(e.data.message)))).toBe(true);
-        const bad = await patch({ approve: "home" });
-        expect(bad.status).toBe(409);
-        expect(bad.json.checks.home.erros.join()).toMatch(/seção do plano fora da home: proposta-medida/);
+        const ok = await patch({ approve: "home" });
+        expect(ok.status).toBe(200);
+        expect(ok.json.checks.home.avisos.join()).toMatch(/seção do plano fora da home: proposta-medida/);
+      });
+
+      it("plano ou abertura que mudam durante a montagem: erro claro e nada é gravado", async () => {
+        for (const mutate of [
+          () => ((stored!.plan as { ideia_central: string }).ideia_central = "outra ideia"),
+          () => ((stored!.openings as { escolhida: string }).escolhida = "A"),
+        ]) {
+          vi.clearAllMocks();
+          const snapshot = JSON.parse(JSON.stringify(stored));
+          sdk.generateText.mockImplementation(async (o: { prompt: string }) => {
+            mutate();
+            return o.prompt.includes("BLOCOS A COMPLETAR") ? { text: JSON.stringify({ blocos: [] }) } : { text: GOOD };
+          });
+          const { events } = await capture(HOME);
+          expect(events.at(-1)).toMatchObject({ event: "error", data: { message: "O plano mudou enquanto a home era montada; monte de novo." } });
+          expect(db.storePreview.update).not.toHaveBeenCalled();
+          expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+          stored = snapshot;
+        }
+      });
+
+      it("trocar a abertura depois de montar volta a etapa; ajuste manual no editor não volta", async () => {
+        homeAi([GOOD]);
+        await capture(HOME);
+        expect((await patch({ approve: "home" })).json.stage).toBe("conferencia");
+        // ajuste no editor: ordem trocada e uma seção desligada
+        const bp = savedBlueprint() as unknown as { sections: { layout: Array<{ id: string; enabled: boolean }> } };
+        const layout = [...bp.sections.layout];
+        [layout[1], layout[2]] = [layout[2], layout[1]];
+        await db.storePreview.update({ data: { blueprint: { ...bp, sections: { ...bp.sections, layout: layout.map((l) => (l.id === "proposta-botas" ? { ...l, enabled: false } : l)) } } } });
+        const same = await patch({ abertura: "B" });
+        expect(same.json.stage).toBe("conferencia");
+        expect(same.json.checks.home.erros).toEqual([]);
+        expect(same.json.checks.home.avisos.join()).toMatch(/seção do plano fora da home: proposta-botas/);
+        const other = await patch({ abertura: "A" });
+        expect(other.json.stage).toBe("home");
+        expect(other.json.checks.home.erros).toContain("a abertura mudou; monte a home de novo");
       });
     });
 

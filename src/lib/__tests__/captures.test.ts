@@ -10,6 +10,7 @@ import {
   aiImageFilePrefix,
   legacyIdPrefixes,
   uploadFilePrefix,
+  deleteOpeningCaptures,
 } from "@/lib/files/captures";
 
 let dir: string;
@@ -127,5 +128,37 @@ describe("deletePreviewCaptures", () => {
     await touch(legacy);
     await deletePreviewCaptures(slugA, "cmwnj9k410aaaaaaaaaaaaaaa", { capturesDir: dir });
     expect(await exists(legacy)).toBe(true);
+  });
+});
+
+describe("deleteOpeningCaptures", () => {
+  it("apaga só as capturas de aberturas deste preview, com nome validado e as miniaturas", async () => {
+    const caps = path.join(dir, "caps");
+    await fs.mkdir(path.join(caps, ".thumbs"), { recursive: true });
+    const put = (name: string) => fs.writeFile(path.join(caps, name), "x");
+    const has = (name: string) => fs.access(path.join(caps, name)).then(() => true, () => false);
+    const old = ["up-prevA-ab-mk1-A-1440.jpg", "up-prevA-ab-mk1-A-390.jpg", "up-prevA-ab-mk1-B-1440.jpg"];
+    for (const n of old) await put(n);
+    await put("up-prevA-ab-mk2-A-1440.jpg"); // nova: fica
+    await put("up-prevB-ab-mk1-A-1440.jpg"); // outro preview
+    await put("up-prevA-999.png"); // upload do Studio, não é abertura
+    await put(".thumbs/480-up-prevA-ab-mk1-A-1440.jpg.webp");
+    await touch("up-prevA-ab-mk1-C-1440.jpg"); // fora de capturesDir
+
+    const urls = [
+      ...old.map((n) => `/api/captures/${n}`),
+      "/api/captures/up-prevA-ab-mk2-A-1440.jpg",
+      "/api/captures/up-prevB-ab-mk1-A-1440.jpg",
+      "/api/captures/up-prevA-999.png",
+      "/api/captures/../up-prevA-ab-mk1-C-1440.jpg",
+    ];
+    const removed = await deleteOpeningCaptures("prevA", urls, { capturesDir: caps, keep: new Set(["/api/captures/up-prevA-ab-mk2-A-1440.jpg"]) });
+    expect(removed).toBe(3);
+    for (const n of old) expect(await has(n)).toBe(false);
+    expect(await has(".thumbs/480-up-prevA-ab-mk1-A-1440.jpg.webp")).toBe(false);
+    expect(await has("up-prevA-ab-mk2-A-1440.jpg")).toBe(true);
+    expect(await has("up-prevB-ab-mk1-A-1440.jpg")).toBe(true);
+    expect(await has("up-prevA-999.png")).toBe(true);
+    expect(await exists("up-prevA-ab-mk1-C-1440.jpg")).toBe(true);
   });
 });

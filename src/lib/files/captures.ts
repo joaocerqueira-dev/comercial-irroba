@@ -108,6 +108,46 @@ export async function deletePreviewCaptures(
   return removed;
 }
 
+/** Prefixo das capturas das aberturas da Proposta Lime (`<prefixo><carimbo>-<A|B|C>`). */
+export function openingCapturePrefix(previewId: string): string {
+  return `${uploadFilePrefix(previewId)}ab-`;
+}
+
+/**
+ * Apaga as capturas de aberturas antigas deste preview (e as miniaturas delas). Só nomes no
+ * formato das aberturas deste preview, resolvidos dentro de `capturesDir`; o resto é ignorado.
+ */
+export async function deleteOpeningCaptures(
+  previewId: string,
+  urls: ReadonlyArray<string>,
+  options: { capturesDir?: string; keep?: ReadonlySet<string> } = {},
+): Promise<number> {
+  const capturesDir = path.resolve(options.capturesDir ?? CAPTURES_DIR);
+  const thumbsDir = path.join(capturesDir, ".thumbs");
+  const prefix = openingCapturePrefix(previewId);
+  const names = new Set<string>();
+  for (const url of urls) {
+    if (options.keep?.has(url)) continue;
+    const m = /^\/api\/captures\/([A-Za-z0-9._-]+)$/.exec(url);
+    const name = m?.[1];
+    if (!name || !name.startsWith(prefix) || !/^[a-z0-9]+-[ABC]-\d+\.jpg$/.test(name.slice(prefix.length))) continue;
+    const full = path.resolve(capturesDir, name);
+    if (path.dirname(full) !== capturesDir) continue;
+    names.add(name);
+  }
+  if (!names.size) return 0;
+  let removed = 0;
+  for (const name of names) {
+    await fs.unlink(path.join(capturesDir, name)).then(() => removed++, () => undefined);
+  }
+  const thumbs = await fs.readdir(thumbsDir).catch(() => [] as string[]);
+  for (const t of thumbs) {
+    const original = t.replace(/^\d+-/, "").replace(/\.webp$/, "");
+    if (names.has(original)) await fs.unlink(path.join(thumbsDir, t)).catch(() => undefined);
+  }
+  return removed;
+}
+
 /** Miniatura WebP em cache em disco (gerada sob demanda com sharp). */
 export async function getThumbnail(safeName: string, width: number): Promise<Buffer | null> {
   const thumbPath = path.join(THUMBS_DIR, `${width}-${safeName}.webp`);

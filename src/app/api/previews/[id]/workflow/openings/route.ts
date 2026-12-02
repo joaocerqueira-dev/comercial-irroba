@@ -4,10 +4,11 @@ import { describeAiError } from "@/lib/ai/errors";
 import { writeOpenings, type OpeningsPromptContext, type PreviousOpenings } from "@/lib/ai/opening-writer";
 import { getUserTextAi } from "@/lib/ai/providers";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
-import { uploadFilePrefix } from "@/lib/files/captures";
+import { deleteOpeningCaptures, openingCapturePrefix } from "@/lib/files/captures";
 import { compileOpeningPreview } from "@/lib/irroba-blocks/compiler";
-import { BrowserBusyError, limitAuthenticated, withBrowserSlot } from "@/lib/net/rate-limit";
+import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { getPreviewWithBlueprint } from "@/lib/previews/repository";
+import { captureOpenings } from "@/lib/proposal/opening-captures";
 import { checkOpeningOptions, openingsContext, parseOpenings, withPlanTheme, type ParsedOpenings } from "@/lib/proposal/openings";
 import { planHash } from "@/lib/proposal/plan-draft";
 import type { Openings } from "@/lib/proposal/schemas";
@@ -27,6 +28,8 @@ const MAX_ATTEMPTS = 2;
 /** Tempo guardado para as 6 capturas depois da IA. */
 const CAPTURE_RESERVE_MS = 60_000;
 const MIN_ATTEMPT_MS = 20_000;
+/** Mesmo com a IA lenta, as capturas têm ao menos isto antes de desistir delas. */
+const MIN_CAPTURE_MS = 15_000;
 
 /**
  * Três aberturas pela IA do usuário (uma chamada, mais uma se a trava barrar), depois as
@@ -119,32 +122,25 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       send("progress", { message: "Fotografando as aberturas no computador e no celular...", progress: 70 });
       const themed = withPlanTheme(bp, plan.tema);
       const stamp = started.toString(36);
-      try {
-        await withBrowserSlot(
-          async () => {
-            for (const o of opcoes) {
-              signal.throwIfAborted();
-              try {
-                o.capturas = await captureHtml(compileOpeningPreview(themed, o), `${uploadFilePrefix(id)}ab-${stamp}-${o.id}`, { signal });
-              } catch (err) {
-                signal.throwIfAborted();
-                console.error(`[aberturas] captura ${o.id} falhou:`, err instanceof Error ? err.message.split("\n")[0] : err);
-                o.avisos.push("A captura desta abertura falhou");
-              }
-            }
-          },
-          { signal, timeoutMs: 60_000 },
-        );
-      } catch (err) {
-        // Navegador ocupado: as aberturas valem sem as capturas, e dá para gerar de novo depois
-        if (!(err instanceof BrowserBusyError)) throw err;
-        send("warning", { message: err.message });
-      }
+      // Prazo próprio: o que sobrou do orçamento, deixando a gravação de fora. Quando acaba, as
+      // aberturas já escritas pela IA são salvas sem as capturas que faltam; só o cancelamento descarta.
+      const captureWarnings = await captureOpenings(opcoes, {
+        userSignal: req.signal,
+        deadlineMs: Math.max(MIN_CAPTURE_MS, BUDGET_MS - (Date.now() - started)),
+        slotWaitMs: 60_000,
+        capture: (o, captureSignal) => captureHtml(compileOpeningPreview(themed, o), `${openingCapturePrefix(id)}${stamp}-${o.id}`, { signal: captureSignal }),
+      });
+      for (const message of captureWarnings) send("warning", { message });
 
       const openings: Openings = { planHash: planHash(plan), geradasEm: generatedAt, opcoes };
       const latest = await loadWorkflow(id);
       // Aberturas novas: a escolha anterior deixa de valer
       const saved = await saveWorkflow(id, latest, { openings, ...(latest.plan ? { plan: { ...latest.plan, abertura_escolhida: undefined } } : {}) });
+      // As capturas das aberturas anteriores ficariam órfãs no disco
+      const fresh = new Set(opcoes.flatMap((o) => o.capturas));
+      await deleteOpeningCaptures(id, latest.openings?.opcoes.flatMap((o) => o.capturas) ?? [], { keep: fresh }).catch((err: unknown) => {
+        console.error("[aberturas] limpeza das capturas antigas falhou:", err instanceof Error ? err.message.split("\n")[0] : err);
+      });
       if (bestErrors.length) send("warning", { message: `As aberturas foram salvas, mas a trava ainda barra: ${bestErrors.join("; ")}` });
       if (aiError) send("warning", { message: aiError });
       send("done", { ...workflowView(saved), progress: 100 });

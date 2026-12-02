@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildHeuristicBlueprint } from "@/lib/ai/architect";
 import { buildOpeningsPrompt, parseOpeningsJson } from "@/lib/ai/opening-writer";
 import { compileOpeningPreview } from "@/lib/irroba-blocks/compiler";
+import { contrastRatio } from "@/lib/ai/color-utils";
 import { buildIdentity } from "@/lib/proposal/identity";
+import { captureOpenings } from "@/lib/proposal/opening-captures";
 import { checkOpeningOptions, checkOpeningsStage, keepStoreImages, openingsContext, parseOpenings, withPlanTheme } from "@/lib/proposal/openings";
 import { planHash, PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
 import type { Openings, References, Voice } from "@/lib/proposal/schemas";
@@ -108,6 +110,29 @@ describe("parseOpenings (html)", () => {
     expect(out.html).not.toContain("evil.example");
   });
 
+  it("bloqueia endereço de fora em url() com ')' entre aspas, image-set, @import sem url() e background=", () => {
+    const store = "https://cdn/a.jpg";
+    const out = keepStoreImages(
+      `<style>@import "https://evil.example/x.css";@import "https://fonts.googleapis.com/css2?family=Archivo";` +
+        `.gf-a{background:url("https://evil.example/a(1).png")}` +
+        `.gf-b{background-image:image-set("https://evil.example/b.png" 1x, "${store}" 2x)}` +
+        `.gf-c{background:url("${store}")}` +
+        `@font-face{font-family:X;src:url(https://fonts.gstatic.com/s/x.woff2)}</style>` +
+        `<table background="https://evil.example/t.png"><tr><td background="${store}">x</td></tr></table>` +
+        `<div style="background:url('https://evil.example/c.png?a=)')"></div>` +
+        `<svg><use href="//evil.example/s.svg#i"></use></svg><a href="https://loja.com.br/botas">botas</a>`,
+      new Set([store]),
+    );
+    expect(out.html).not.toContain("evil.example");
+    expect(out.removidas).toBe(6);
+    expect(out.html).toContain("fonts.googleapis.com/css2?family=Archivo");
+    expect(out.html).toContain("fonts.gstatic.com/s/x.woff2");
+    expect(out.html).toContain(`url("${store}")`);
+    expect(out.html).toContain(`"${store}" 2x`);
+    expect(out.html).toContain(`background="${store}"`);
+    expect(out.html).toContain('href="https://loja.com.br/botas"');
+  });
+
   it("o prompt trata a loja como dado e lista só as imagens aceitas", () => {
     const prompt = buildOpeningsPrompt({
       loja: "Gato Feliz", tipo: "html", prefix: "gf", plan: wf.plan, ids: ctx.ids, identity, references, productImages: ["https://cdn/p1.jpg", "javascript:alert(1)"], taste: DEFAULT_TASTE,
@@ -133,6 +158,68 @@ describe("parseOpenings (banner)", () => {
     expect(opcoes[2].banner).toBeUndefined();
     expect(recusados.join()).toMatch(/P9 \(foto da abertura C\)/);
     expect(checkOpeningOptions(opcoes).erros.join()).toMatch(/abertura C sem foto da loja/);
+  });
+});
+
+describe("parseOpenings (banner) com endereço ruim", () => {
+  it("foto com data: ou URL longa não vira banner: aviso e a trava pede outra foto", () => {
+    const fotos = identity.fotos.map((f, i) => ({ ...f, url: i === 0 ? "data:image/png;base64,AAAA" : `https://cdn/${"x".repeat(5000)}.jpg` }));
+    const wf = { ...makeWf("banner"), identity: { ...identity, fotos } };
+    const ctx = openingsContext(wf, [])!;
+    const raw = answer().opcoes.map((o, i) => ({ ...o, banner: { foto: ["P1", "P2", "P1"][i], titulo: "", cta: "Ver" } }));
+    const { opcoes } = parseOpenings({ opcoes: raw }, ctx);
+    expect(opcoes.every((o) => o.banner === undefined)).toBe(true);
+    expect(opcoes[0].avisos.join()).toMatch(/P1 não tem endereço de imagem aceito/);
+    expect(checkOpeningOptions(opcoes).erros.join()).toMatch(/abertura A sem foto da loja/);
+  });
+});
+
+describe("tema único da prévia e da home", () => {
+  it("withPlanTheme corrige o contraste de todo par, mesmo os que o plano não mexe", () => {
+    const base = buildHeuristicBlueprint(makeSampleExtracted());
+    const bad = { ...base, theme: { ...base.theme, neutralBackground: "#FFFFFF", neutralForeground: "#FEFEFE", btnSecondaryBackground: "#000000", btnSecondaryColor: "#010101" } };
+    const t = withPlanTheme(bad, { fundo: "#FFFFFF" }).theme;
+    expect(contrastRatio(t.neutralForeground, t.neutralBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(t.btnSecondaryColor, t.btnSecondaryBackground)).toBeGreaterThanOrEqual(4.5);
+    // sem tema no plano, os pares também são corrigidos
+    const t2 = withPlanTheme(bad, undefined).theme;
+    expect(contrastRatio(t2.neutralForeground, t2.neutralBackground)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("captureOpenings", () => {
+  const wf = makeWf("html");
+  const ctx = openingsContext(wf, [])!;
+  const fresh = () => parseOpenings(answer(), ctx).opcoes;
+  const hang = (signal: AbortSignal) => new Promise<string[]>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+
+  it("prazo das capturas acaba: as que faltam ficam sem captura, com aviso, e nada é perdido", async () => {
+    const opcoes = fresh();
+    const avisos = await captureOpenings(opcoes, {
+      userSignal: new AbortController().signal,
+      deadlineMs: 50,
+      slotWaitMs: 1_000,
+      capture: async (o, signal) => (o.id === "A" ? ["/a-1440.jpg", "/a-390.jpg"] : hang(signal)),
+    });
+    expect(opcoes).toHaveLength(3);
+    expect(opcoes[0].capturas).toEqual(["/a-1440.jpg", "/a-390.jpg"]);
+    expect(opcoes[1].capturas).toEqual([]);
+    expect(opcoes[1].avisos.join()).toMatch(/Sem captura/);
+    expect(avisos.join()).toMatch(/abertura B, C sem captura/);
+  });
+
+  it("cancelamento do usuário descarta (propaga o erro)", async () => {
+    const user = new AbortController();
+    const run = captureOpenings(fresh(), {
+      userSignal: user.signal,
+      deadlineMs: 10_000,
+      slotWaitMs: 1_000,
+      capture: async (_o, signal) => {
+        setTimeout(() => user.abort(new Error("cancelado")), 5);
+        return hang(signal);
+      },
+    });
+    await expect(run).rejects.toThrow("cancelado");
   });
 });
 

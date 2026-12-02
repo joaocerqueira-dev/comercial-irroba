@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Field } from "@/components/ui/Field";
-import { MECHANISMS, PLAN_BLOCK_TYPES } from "@/lib/proposal/mechanisms";
+import { MECHANISMS, PLAN_BLOCK_TYPES, withBlockType } from "@/lib/proposal/mechanisms";
 import type { PlanBlockDraft, PlanDraft, PlanOption } from "@/lib/proposal/plan-draft";
 import { CheckList } from "./CheckList";
 import { Notices, ProgressBar } from "./ProgressBar";
@@ -260,7 +260,7 @@ export function PlanStep({ previewId, view, busy, hasTextAi, save, onUpdated, on
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Tipo" labelClassName={labelClass}>
-                    <select className={inputClass} value={b.tipo} onChange={(e) => setBlock(i, { tipo: e.target.value })}>
+                    <select className={inputClass} value={b.tipo} onChange={(e) => change({ ...draft, blocos: draft.blocos.map((x, j) => (j === i ? withBlockType(x, e.target.value) : x)) })}>
                       {!(PLAN_BLOCK_TYPES as readonly string[]).includes(b.tipo) && <option value={b.tipo}>{b.tipo || "Escolha"}</option>}
                       {PLAN_BLOCK_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
                     </select>

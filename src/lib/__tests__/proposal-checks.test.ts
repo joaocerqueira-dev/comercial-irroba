@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkDelivery, isCream } from "@/lib/proposal/delivery-check";
-import { historyFromRows } from "@/lib/proposal/history";
+import { historyFromRows, loadHistory } from "@/lib/proposal/history";
 import { checkPlan, checkVoiceAndReferences, homeOrder } from "@/lib/proposal/plan-check";
 import type { HistoryEntry, Plan, References, Voice } from "@/lib/proposal/schemas";
 import { PlanSchema } from "@/lib/proposal/schemas";
@@ -208,6 +208,39 @@ describe("historyFromRows", () => {
         blocos: [{ mecanismo: "guia-medida", forma: "fita de trena correndo na base" }, { mecanismo: "lista" }],
       },
     ]);
+  });
+
+  it("data é a do plano (geradoEm): gravar outra etapa da outra proposta não a tira do histórico", () => {
+    const before = new Date("2026-11-20T00:00:00Z");
+    const rows = [
+      // plano gerado antes, mas a linha foi gravada depois (aberturas, home...)
+      { previewId: "p1", plan: plan([htmlBlock()], { geradoEm: "2026-11-10T00:00:00.000Z" }), updatedAt: new Date("2026-11-25"), storeName: "Loja A" },
+      // plano gerado depois do atual: fica fora mesmo com a linha antiga
+      { previewId: "p2", plan: plan([htmlBlock()], { geradoEm: "2026-11-21T00:00:00.000Z" }), updatedAt: new Date("2026-11-01"), storeName: "Loja B" },
+      // sem geradoEm: vale a gravação da linha
+      { previewId: "p3", plan: plan([htmlBlock()]), updatedAt: new Date("2026-11-12"), storeName: "Loja C" },
+    ];
+    const h = historyFromRows(rows, "atual", before);
+    expect(h.map((e) => [e.projeto, e.data])).toEqual([
+      ["Loja A", "2026-11-10T00:00:00.000Z"],
+      ["Loja C", "2026-11-12T00:00:00.000Z"],
+    ]);
+  });
+
+  it("firstProject sai do mesmo conjunto do histórico: plano inválido ou sem blocos não trava a etapa", async () => {
+    const rows = [
+      { previewId: "p1", plan: { blocos: "lixo" }, updatedAt: new Date("2026-11-10"), preview: { storeName: "Loja A" } },
+      { previewId: "p2", plan: plan([]), updatedAt: new Date("2026-11-11"), preview: { storeName: "Loja B" } },
+    ];
+    const db = { proposalWorkflow: { findMany: async () => rows } } as unknown as Parameters<typeof loadHistory>[0];
+    const loaded = await loadHistory(db, "atual");
+    expect(loaded).toEqual({ history: [], firstProject: true });
+    const p = plan([htmlBlock()]);
+    expect(checkPlan({ voice, references, plan: p, ...loaded }).erros.join()).not.toMatch(/histórico de blocos vazio/);
+    // com um plano válido de outra proposta, não é a primeira
+    const withValid = [...rows, { previewId: "p3", plan: plan([htmlBlock()]), updatedAt: new Date("2026-11-12"), preview: { storeName: "Loja C" } }];
+    const db2 = { proposalWorkflow: { findMany: async () => withValid } } as unknown as Parameters<typeof loadHistory>[0];
+    expect((await loadHistory(db2, "atual")).firstProject).toBe(false);
   });
 });
 

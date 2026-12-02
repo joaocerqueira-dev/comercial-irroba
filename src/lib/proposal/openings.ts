@@ -6,9 +6,10 @@
 import * as cheerio from "cheerio";
 import { z } from "zod";
 import { ensureReadableForeground } from "@/lib/ai/architect";
+import { parseColorToRgb } from "@/lib/ai/color-utils";
 import type { StoreFact } from "@/lib/ai/identity-analyst";
 import { sanitizeCustomHtmlBlock, validateCustomHtmlBlock } from "@/lib/irroba-blocks/sanitize";
-import type { StoreBlueprint } from "@/lib/types/blueprint";
+import { isValidBlueprintImageUrl, type StoreBlueprint } from "@/lib/types/blueprint";
 import { has, type CheckResult } from "./plan-check";
 import { planHash, resolveContext, type PlanIds, type PlanSource } from "./plan-draft";
 import { OPENING_AXES, OPENING_IDS, type Identity, type Opening, type Plan, type PlanTheme } from "./schemas";
@@ -80,21 +81,52 @@ export function openingsContext(
 }
 
 const FONT_HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//i;
-const CSS_URL = /url\(\s*(['"]?)([^'")]*)\1\s*\)/gi;
+/**
+ * Um token de CSS por vez, da esquerda para a direita: `url(...)` (com aspas, que podem ter
+ * ")" dentro), string entre aspas (image-set("…"), @import "…") ou endereço solto.
+ */
+const CSS_TOKEN = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)|"([^"]*)"|'([^']*)'|(\bhttps?:\/\/[^\s"'()<>,;\\]+)/gi;
+/** Endereço absoluto: http(s) ou sem protocolo (//host). */
+const ABSOLUTE = /^(?:https?:)?\/\//i;
+const HAS_ABSOLUTE = /^\s*\/\/[a-z0-9]|https?:\/\//i;
+/** Atributos que carregam recurso; `href` de `<a>`/`<area>` é navegação e fica. */
+const RESOURCE_ATTRS = ["src", "srcset", "imagesrcset", "href", "xlink:href", "poster", "background", "data", "action", "lowsrc", "dynsrc", "longdesc", "ping", "manifest", "codebase"];
+const LINK_TAGS = new Set(["a", "area"]);
 
-/** Imagens de fora da loja saem: `<img>` com endereço desconhecido some e `url()` do CSS vira `none`. */
+/**
+ * Imagens e endereços de fora da loja saem: `<img>` com endereço desconhecido some, `url()`
+ * do CSS vira `none`, string com endereço absoluto fica vazia e atributo de recurso com
+ * endereço de fora (background=, poster=…) é removido. Só passam as imagens da loja e as
+ * fontes do Google (fonts.googleapis.com e fonts.gstatic.com).
+ */
 export function keepStoreImages(html: string, allowed: ReadonlySet<string>): { html: string; removidas: number } {
   let removidas = 0;
   const ok = (u: string | undefined) => Boolean(u && allowed.has(u.trim()));
+  const okOrFont = (u: string) => ok(u) || FONT_HOSTS.test(u.trim());
   const fixCss = (css: string) =>
-    css.replace(CSS_URL, (all, _q: string, url: string) => {
-      if (ok(url) || FONT_HOSTS.test(url.trim())) return all;
-      removidas++;
-      return "none";
+    css.replace(CSS_TOKEN, (all, u1?: string, u2?: string, u3?: string, s1?: string, s2?: string, bare?: string) => {
+      const url = u1 ?? u2 ?? u3;
+      if (url !== undefined) {
+        if (okOrFont(url)) return all;
+        removidas++;
+        return "none";
+      }
+      const str = s1 ?? s2;
+      if (str !== undefined) {
+        if (!HAS_ABSOLUTE.test(str) || okOrFont(str)) return all;
+        removidas++;
+        return s1 !== undefined ? '""' : "''";
+      }
+      if (bare && !okOrFont(bare)) {
+        removidas++;
+        return "";
+      }
+      return all;
     });
   const withCss = html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi, (_, open: string, css: string, close: string) => `${open}${fixCss(css)}${close}`);
   const $ = cheerio.load(`<div id="__irb_img_root__">${withCss}</div>`);
   const root = $("#__irb_img_root__");
+  const candidates = (v: string) => v.split(",").map((c) => c.trim().split(/\s+/)[0]).filter(Boolean);
   root.find("img, image, video, source").each((_, el) => {
     const node = $(el);
     const urls = [
@@ -102,16 +134,31 @@ export function keepStoreImages(html: string, allowed: ReadonlySet<string>): { h
       node.attr("href"),
       node.attr("xlink:href"),
       node.attr("poster"),
-      ...(node.attr("srcset") ?? "").split(",").map((c) => c.trim().split(/\s+/)[0]),
+      ...candidates(node.attr("srcset") ?? ""),
     ].filter((u): u is string => Boolean(u && u.trim()));
     if (!urls.length || urls.some((u) => !ok(u))) {
       node.remove();
       removidas++;
     }
   });
-  root.find("[style]").each((_, el) => {
+  root.find("*").each((_, el) => {
     const node = $(el);
-    node.attr("style", fixCss(node.attr("style") ?? ""));
+    const attribs = (el as unknown as { attribs?: Record<string, string>; tagName?: string }).attribs ?? {};
+    const tag = ((el as unknown as { tagName?: string }).tagName ?? "").toLowerCase();
+    for (const name of Object.keys(attribs)) {
+      const lower = name.toLowerCase();
+      if (lower === "style") {
+        node.attr(name, fixCss(attribs[name] ?? ""));
+        continue;
+      }
+      if (!RESOURCE_ATTRS.includes(lower) || (lower === "href" && LINK_TAGS.has(tag))) continue;
+      const value = attribs[name] ?? "";
+      const urls = lower.endsWith("srcset") ? candidates(value) : [value.trim()];
+      if (urls.some((u) => ABSOLUTE.test(u) && !ok(u))) {
+        node.removeAttr(name);
+        removidas++;
+      }
+    }
   });
   return { html: root.html() ?? "", removidas };
 }
@@ -178,8 +225,14 @@ export function parseOpenings(raw: unknown, ctx: OpeningsContext): ParsedOpening
         if (d.banner.foto) recusados.push(`${d.banner.foto} (foto da ${where})`);
         return base;
       }
+      const url = foto.url.trim();
+      // data:, endereço longo ou relativo quebrariam o blueprint da home: a trava pede outra foto
+      if (!/^https?:\/\//i.test(url) || !isValidBlueprintImageUrl(url)) {
+        avisos.push(`A foto ${fotoId} não tem endereço de imagem aceito (http/https); escolha outra P*`);
+        return base;
+      }
       if (foto.classe !== "A") avisos.push(`A foto ${fotoId} não é classe A (campanha ou estúdio)`);
-      return { ...base, banner: { foto: fotoId, url: foto.url, titulo: titulo ?? "", cta: d.banner.cta } };
+      return { ...base, banner: { foto: fotoId, url, titulo: titulo ?? "", cta: d.banner.cta } };
     }
 
     if (!d.html.trim()) return base;
@@ -252,27 +305,27 @@ export function checkOpeningsStage(data: Pick<WorkflowData, "plan" | "openings">
   return out;
 }
 
-/** O tema do plano por cima do blueprint, com o texto de cada cor recalculado para ter contraste. */
+/**
+ * O tema do plano por cima do blueprint e todo par texto/fundo do tema com contraste de leitura.
+ * Uma só função para a prévia das aberturas e para a home: as duas mostram as mesmas cores.
+ */
 export function withPlanTheme(bp: StoreBlueprint, tema: PlanTheme | undefined): StoreBlueprint {
-  if (!tema) return bp;
   const theme = { ...bp.theme };
-  if (tema.fundo) {
+  if (tema?.fundo) {
     theme.bodyBackground = tema.fundo;
     theme.bodyForeground = ensureReadableForeground(tema.fundo, tema.texto ?? theme.bodyForeground);
   }
-  if (tema.primaria) {
-    theme.primaryBackground = tema.primaria;
-    theme.primaryForeground = ensureReadableForeground(tema.primaria, theme.primaryForeground);
-  }
-  if (tema.secundaria) {
-    theme.secondaryBackground = tema.secundaria;
-    theme.secondaryForeground = ensureReadableForeground(tema.secundaria, theme.secondaryForeground);
-  }
-  if (tema.botao) {
-    theme.btnPrimaryBackground = tema.botao;
-    theme.btnPrimaryColor = ensureReadableForeground(tema.botao, theme.btnPrimaryColor);
-  }
-  if (tema.fonteTitulo) theme.headingFont = tema.fonteTitulo;
-  if (tema.fonteTexto) theme.bodyFont = tema.fonteTexto;
+  if (tema?.primaria) theme.primaryBackground = tema.primaria;
+  if (tema?.secundaria) theme.secondaryBackground = tema.secundaria;
+  if (tema?.botao) theme.btnPrimaryBackground = tema.botao;
+  if (tema?.fonteTitulo) theme.headingFont = tema.fonteTitulo;
+  if (tema?.fonteTexto) theme.bodyFont = tema.fonteTexto;
+  const fix = (bg: string, fg: string) => (parseColorToRgb(bg) ? ensureReadableForeground(bg, fg) : fg);
+  theme.bodyForeground = fix(theme.bodyBackground, theme.bodyForeground);
+  theme.primaryForeground = fix(theme.primaryBackground, theme.primaryForeground);
+  theme.secondaryForeground = fix(theme.secondaryBackground, theme.secondaryForeground);
+  theme.neutralForeground = fix(theme.neutralBackground, theme.neutralForeground);
+  theme.btnPrimaryColor = fix(theme.btnPrimaryBackground, theme.btnPrimaryColor);
+  theme.btnSecondaryColor = fix(theme.btnSecondaryBackground, theme.btnSecondaryColor);
   return { ...bp, theme };
 }

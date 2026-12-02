@@ -4,7 +4,7 @@ import { contrastRatio } from "@/lib/ai/color-utils";
 import { buildHomeContentPrompt, buildHomeHtmlPrompt, parseHomeContent, parseHomeHtml } from "@/lib/ai/home-writer";
 import { compileStorefrontDocument } from "@/lib/irroba-blocks/compiler";
 import { buildIdentity } from "@/lib/proposal/identity";
-import { buildHomeBlueprint, checkHomeStage, enabledSectionIds, homeSectionsFromPlan, prepareHomeHtml } from "@/lib/proposal/home";
+import { buildHomeBlueprint, checkHomeStage, enabledSectionIds, homeSectionsFromPlan, homeStamp, prepareHomeHtml } from "@/lib/proposal/home";
 import { planHash, PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
 import type { Identity, Opening, Openings, References, Voice } from "@/lib/proposal/schemas";
 import { DEFAULT_TASTE } from "@/lib/proposal/taste";
@@ -99,7 +99,8 @@ describe("buildHomeBlueprint", () => {
     const off = blueprint.sections.layout!.filter((l) => !l.enabled).map((l) => l.id);
     expect(off).toEqual(expect.arrayContaining(["hero", "tarja", "testimonials", "showcase1", "editorialGallery", "slimBanner"]));
     expect(off).not.toContain("newsletter");
-    expect(blueprint.proposalPlanHash).toBe(planHash(plan));
+    expect(blueprint.proposalPlanHash).toBe(homeStamp(plan, openingsFor(plan)));
+    expect(blueprint.proposalPlanHash!.startsWith(`${planHash(plan)}:`)).toBe(true);
   });
 
   it("abertura HTML vira Conteúdo HTML 100% com mecanismo e prefixo; marca, produtos, categorias e rodapé ficam", () => {
@@ -140,6 +141,17 @@ describe("buildHomeBlueprint", () => {
     expect(enabledSectionIds(blueprint)).not.toContain("proposta-medida");
   });
 
+  it("abertura banner com foto data: ou longa vira aviso e usa a primeira foto A válida, sem exceção", () => {
+    const { plan, prefix } = makePlan("banner");
+    for (const bad of ["data:image/png;base64,AAAA", `https://cdn/${"x".repeat(5000)}.jpg`]) {
+      const o = opening({ tipo: "banner", html: undefined, banner: { foto: "P2", url: bad, titulo: "frase real 1", cta: "Ver" } });
+      let out: ReturnType<typeof buildHomeBlueprint> | undefined;
+      expect(() => (out = buildHomeBlueprint(base(), { plan, openings: openingsFor(plan, o), identity, prefix, contents: {} }))).not.toThrow();
+      expect(out!.blueprint.sections.heroSlides?.[0]).toMatchObject({ imageUrl: "https://cdn/a.jpg", headline: "frase real 1" });
+      expect(out!.avisos.join()).toMatch(/P2 da abertura não tem endereço aceito; a abertura usa a P1/);
+    }
+  });
+
   it("contraste de 4,5 ou mais em todo par do tema", () => {
     const { theme } = build().blueprint;
     expect(theme.bodyBackground).toBe("#FFFFFF");
@@ -165,21 +177,42 @@ describe("buildHomeBlueprint", () => {
 });
 
 describe("checkHomeStage", () => {
-  it("reordenar no editor, ligar seção fora do plano ou mudar o plano faz a trava acusar", () => {
+  it("reordenar, ligar ou desligar seção no editor só avisa; mudar o plano barra", () => {
     const { blueprint, plan, openings } = build();
     const layout = [...blueprint.sections.layout!];
     [layout[1], layout[2]] = [layout[2], layout[1]];
     const reordered = { ...blueprint, sections: { ...blueprint.sections, layout } };
-    expect(checkHomeStage({ plan, openings, blueprint: reordered, identity }).erros.join()).toMatch(/a ordem das seções difere do plano/);
+    const r1 = checkHomeStage({ plan, openings, blueprint: reordered, identity });
+    expect(r1.erros).toEqual([]);
+    expect(r1.avisos.join()).toMatch(/a ordem das seções difere do plano/);
 
-    const withTestimonials = {
+    const toggled = {
       ...blueprint,
-      sections: { ...blueprint.sections, layout: blueprint.sections.layout!.map((l) => (l.id === "testimonials" ? { ...l, enabled: true } : l)) },
+      sections: {
+        ...blueprint.sections,
+        layout: blueprint.sections.layout!.map((l) => (l.id === "testimonials" ? { ...l, enabled: true } : l.id === "proposta-botas" ? { ...l, enabled: false } : l)),
+      },
     };
-    expect(checkHomeStage({ plan, openings, blueprint: withTestimonials, identity }).erros.join()).toMatch(/fora do plano ligada na home: testimonials/);
+    const r2 = checkHomeStage({ plan, openings, blueprint: toggled, identity });
+    expect(r2.erros).toEqual([]);
+    expect(r2.avisos.join()).toMatch(/fora do plano ligada na home: testimonials/);
+    expect(r2.avisos.join()).toMatch(/seção do plano fora da home: proposta-botas/);
 
     const edited = { ...plan, ideia_central: "outra" };
     expect(checkHomeStage({ plan: edited, openings, blueprint, identity }).erros.join()).toMatch(/o plano mudou depois da home/);
+  });
+
+  it("trocar a abertura escolhida depois de montar deixa a home obsoleta", () => {
+    const { blueprint, plan, openings } = build();
+    const b = opening({ id: "B", html: '<section class="gf-b"><h2>outra</h2></section>' });
+    const switched: Openings = { ...openings, opcoes: [...openings.opcoes, b], escolhida: "B" };
+    // escolher a abertura não muda o hash do plano, mas muda o carimbo da home
+    expect(planHash({ ...plan, abertura_escolhida: "B" })).toBe(planHash(plan));
+    const erros = checkHomeStage({ plan: { ...plan, abertura_escolhida: "B" }, openings: switched, blueprint, identity }).erros;
+    expect(erros).toContain("a abertura mudou; monte a home de novo");
+    expect(erros.join()).not.toMatch(/o plano mudou/);
+    // aberturas geradas de novo, mesmo com a mesma letra escolhida
+    expect(checkHomeStage({ plan, openings: { ...openings, geradasEm: "2026-12-03T00:00:00Z" }, blueprint, identity }).erros).toContain("a abertura mudou; monte a home de novo");
   });
 
   it("sem abertura escolhida ou sem home montada, barra", () => {
