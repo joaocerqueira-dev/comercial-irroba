@@ -7,7 +7,7 @@ import { ExtractedStoreDataSchema, type StoreBlueprint } from "@/lib/types/bluep
 import { homeView } from "./home";
 import { loadHistory } from "./history";
 import { draftFromPlan, planIds } from "./plan-draft";
-import { BriefingSchema, IdentitySchema, OpeningsSchema, PlanSchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
+import { BriefingSchema, IdentitySchema, OpeningsSchema, PlanSchema, ReferencesSchema, ReviewSchema, SummarySchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
 import { checkStages, settle, type WorkflowData } from "./stages";
 
 export interface Workflow extends WorkflowData {
@@ -44,6 +44,8 @@ export async function loadWorkflow(previewId: string): Promise<Workflow> {
     references: read(ReferencesSchema, row?.references),
     plan,
     openings: read(OpeningsSchema, row?.openings),
+    review: read(ReviewSchema, row?.review),
+    summary: read(SummarySchema, row?.summary),
     history,
     firstProject,
     storeName: preview?.storeName ?? "",
@@ -65,6 +67,8 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
     ...(patch.references ? { references: patch.references as object } : {}),
     ...(patch.plan ? { plan: patch.plan as object } : {}),
     ...(patch.openings ? { openings: patch.openings as object } : {}),
+    ...(patch.review ? { review: patch.review as object } : {}),
+    ...(patch.summary ? { summary: patch.summary as object } : {}),
   };
   await prisma.proposalWorkflow.upsert({ where: { previewId }, create: { previewId, ...data }, update: data });
   return next;
@@ -76,6 +80,13 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
  */
 export function workflowView(w: Workflow) {
   const { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName } = w;
+  const review = w.review ?? null;
+  const summary = w.summary ?? null;
   const ids = planIds(w, w.facts);
-  return { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName, home: homeView(plan, w.blueprint, w.slug), planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w) };
+  // A trava da entrega chega na fatia E; até lá, concluída é a entrega com a data gravada
+  const concluida = stage === "entrega" && Boolean(summary?.concluidaEm);
+  return {
+    stage, briefing, identity, voice, references, plan, openings, review, summary, concluida, firstProject, storeName,
+    home: homeView(plan, w.blueprint, w.slug), planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w),
+  };
 }

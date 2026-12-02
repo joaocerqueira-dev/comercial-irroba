@@ -14,7 +14,7 @@ export interface WorkflowPlanRow {
 }
 
 /** Quando o plano foi gerado (`geradoEm`); sem ele, a última gravação da linha. */
-function planDate(geradoEm: string | undefined, updatedAt: Date): Date {
+export function planDate(geradoEm: string | undefined, updatedAt: Date): Date {
   const d = geradoEm ? new Date(geradoEm) : null;
   return d && !isNaN(d.getTime()) ? d : updatedAt;
 }

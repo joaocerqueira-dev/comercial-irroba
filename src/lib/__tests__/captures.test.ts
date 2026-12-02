@@ -11,6 +11,7 @@ import {
   legacyIdPrefixes,
   uploadFilePrefix,
   deleteOpeningCaptures,
+  deleteReviewCaptures,
 } from "@/lib/files/captures";
 
 let dir: string;
@@ -160,5 +161,33 @@ describe("deleteOpeningCaptures", () => {
     expect(await has("up-prevB-ab-mk1-A-1440.jpg")).toBe(true);
     expect(await has("up-prevA-999.png")).toBe(true);
     expect(await exists("up-prevA-ab-mk1-C-1440.jpg")).toBe(true);
+  });
+});
+
+describe("deleteReviewCaptures", () => {
+  it("apaga só as capturas da conferência deste preview (home e H*), nunca as das aberturas ou de outro", async () => {
+    const caps = path.join(dir, "caps");
+    await fs.mkdir(path.join(caps, ".thumbs"), { recursive: true });
+    const put = (name: string) => fs.writeFile(path.join(caps, name), "x");
+    const has = (name: string) => fs.access(path.join(caps, name)).then(() => true, () => false);
+    const names = [
+      "up-prevA-cf-mk1-home-1440.jpg", "up-prevA-cf-mk1-home-390.jpg", "up-prevA-cf-mk1-H1-1440.jpg", "up-prevA-cf-mk2-home-1440.jpg",
+      "up-prevA-ab-mk1-A-1440.jpg", "up-prevB-cf-mk1-home-1440.jpg", "up-prevA-cf-mk1-H9-1440.jpg",
+    ];
+    for (const n of names) await put(n);
+    await fs.writeFile(path.join(caps, ".thumbs", "480-up-prevA-cf-mk1-H1-1440.jpg.webp"), "x");
+    const url = (n: string) => `/api/captures/${n}`;
+    const removed = await deleteReviewCaptures("prevA", [...names.map(url), "/api/captures/../segredo.jpg"], {
+      capturesDir: caps,
+      keep: new Set([url("up-prevA-cf-mk2-home-1440.jpg")]),
+    });
+    expect(removed).toBe(3);
+    expect(await has("up-prevA-cf-mk1-home-1440.jpg")).toBe(false);
+    expect(await has("up-prevA-cf-mk1-H1-1440.jpg")).toBe(false);
+    expect(await has("up-prevA-cf-mk2-home-1440.jpg")).toBe(true);
+    expect(await has("up-prevA-ab-mk1-A-1440.jpg")).toBe(true);
+    expect(await has("up-prevB-cf-mk1-home-1440.jpg")).toBe(true);
+    expect(await has("up-prevA-cf-mk1-H9-1440.jpg")).toBe(true);
+    expect(await has(".thumbs/480-up-prevA-cf-mk1-H1-1440.jpg.webp")).toBe(false);
   });
 });

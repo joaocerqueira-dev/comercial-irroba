@@ -6,8 +6,10 @@ import { buildIdentity, type RawPage } from "@/lib/proposal/identity";
 let stored: Record<string, unknown> | null = null;
 /** Outras propostas (histórico de blocos). */
 let others: Array<{ previewId: string; plan: unknown; updatedAt: Date; preview: { storeName: string } }> = [];
+/** Blueprints das outras propostas (conferência). */
+let otherPreviews: Array<{ id: string; blueprint: unknown }> = [];
 const db = vi.hoisted(() => ({
-  storePreview: { findUnique: vi.fn(), update: vi.fn() },
+  storePreview: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   proposalWorkflow: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -19,8 +21,10 @@ const refCap = vi.hoisted(() => ({ captureReference: vi.fn() }));
 vi.mock("@/lib/scraper/reference-capture", () => refCap);
 const htmlCap = vi.hoisted(() => ({ captureHtml: vi.fn() }));
 vi.mock("@/lib/scraper/html-capture", () => htmlCap);
-const capFiles = vi.hoisted(() => ({ deleteOpeningCaptures: vi.fn(async () => 0) }));
+const capFiles = vi.hoisted(() => ({ deleteOpeningCaptures: vi.fn(async () => 0), deleteReviewCaptures: vi.fn(async () => 0) }));
 vi.mock("@/lib/files/captures", async (orig) => ({ ...(await orig<object>()), ...capFiles }));
+const shrink = vi.hoisted(() => ({ shrinkCapture: vi.fn(async () => Buffer.from("jpg")) }));
+vi.mock("@/lib/files/shrink", () => shrink);
 const providers = vi.hoisted(() => ({ getUserTextAi: vi.fn() }));
 vi.mock("@/lib/ai/providers", () => providers);
 const sdk = vi.hoisted(() => ({ generateText: vi.fn() }));
@@ -32,6 +36,7 @@ import { POST as REFS } from "@/app/api/previews/[id]/workflow/references/route"
 import { POST as PLAN } from "@/app/api/previews/[id]/workflow/plan/route";
 import { POST as OPENINGS } from "@/app/api/previews/[id]/workflow/openings/route";
 import { POST as HOME } from "@/app/api/previews/[id]/workflow/home/route";
+import { POST as REVIEW } from "@/app/api/previews/[id]/workflow/review/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 import { readEventStream } from "@/lib/sse/readEventStream";
 
@@ -71,6 +76,7 @@ beforeEach(() => {
   resetRateLimits();
   stored = null;
   others = [];
+  otherPreviews = [];
   sess.getUserFromToken.mockResolvedValue(TEST_USERS.comercial);
   let previewRow: Record<string, unknown> = {
     id: "abc", ownerId: TEST_USERS.comercial.id, sourceUrl: "https://loja.com.br", extractedData: makeSampleExtracted(),
@@ -82,6 +88,7 @@ beforeEach(() => {
   });
   db.proposalWorkflow.findUnique.mockImplementation(async () => stored);
   db.proposalWorkflow.findMany.mockImplementation(async () => others);
+  db.storePreview.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) => otherPreviews.filter((p) => where.id.in.includes(p.id)));
   db.proposalWorkflow.upsert.mockImplementation(async ({ update }: { update: object }) => (stored = JSON.parse(JSON.stringify({ ...stored, ...update }))));
   scraper.captureStoreIdentity.mockResolvedValue(identity);
   htmlCap.captureHtml.mockImplementation(async (_html: string, file: string) => [`/api/captures/${file}-1440.jpg`, `/api/captures/${file}-390.jpg`]);
@@ -629,6 +636,124 @@ describe("workflow: plano", () => {
         const other = await patch({ abertura: "A" });
         expect(other.json.stage).toBe("home");
         expect(other.json.checks.home.erros).toContain("a abertura mudou; monte a home de novo");
+      });
+
+      describe("conferência", () => {
+        const SECTIONS = ["proposta-abertura", "proposta-botas", "proposta-medida"];
+        const reviewAnswer = (over: Record<string, unknown> = {}) => ({
+          text: JSON.stringify({
+            pareceCom: [],
+            referencias: [{ id: "R1", reconhece: "foto inteira" }, { id: "R9", reconhece: "x" }],
+            logoTrocado: SECTIONS.map((secao) => ({ secao, passa: true, porque: "só serve nesta loja" })),
+            textosSemLogo: [{ secao: "proposta-botas", passa: false, porque: "texto genérico" }],
+            maisFraco: { secao: "proposta-botas", porque: "lista comum", sugestao: "trocar a forma" },
+            ...over,
+          }),
+        });
+        const reviewOf = () => stored?.review as Record<string, unknown> & { capturas: { home: string[]; anteriores: Array<{ id: string }> } } | undefined;
+        const promptOf = (i = 0) => {
+          const content = sdk.generateText.mock.calls[i][0].messages[0].content as Array<{ type: string; text?: string }>;
+          return { text: content[0].text ?? "", images: content.filter((c) => c.type === "image").length };
+        };
+        const visionAi = { provider: "google", modelId: "m", model: {}, supportsImageInput: true };
+
+        beforeEach(async () => {
+          homeAi([GOOD]);
+          await capture(HOME);
+          expect((await patch({ approve: "home" })).json.stage).toBe("conferencia");
+          // outra proposta, de outro usuário, com home montada
+          const bp = db.storePreview.update.mock.calls.at(-1)![0].data.blueprint as { brand: Record<string, unknown> };
+          others.push({ previewId: "p7", plan: { geradoEm: "2026-11-01T00:00:00Z", blocos: [] }, updatedAt: new Date("2026-11-01"), preview: { storeName: "Loja Vizinha" } });
+          otherPreviews.push({ id: "p7", blueprint: { ...bp, brand: { ...bp.brand, name: "Loja Vizinha" } } });
+          vi.clearAllMocks();
+          providers.getUserTextAi.mockResolvedValue(visionAi);
+        });
+
+        it("409 antes da home aprovada", async () => {
+          stored!.stage = "home";
+          expect((await capture(REVIEW)).status).toBe(409);
+          expect(sdk.generateText).not.toHaveBeenCalled();
+          expect(htmlCap.captureHtml).not.toHaveBeenCalled();
+        });
+
+        it("captura a home e a anterior, salva a conferência sem tocar no blueprint e com imagens para quem lê imagem", async () => {
+          sdk.generateText.mockResolvedValue(reviewAnswer());
+          const { events } = await capture(REVIEW);
+          expect(events.at(-1)?.event).toBe("done");
+          expect(sdk.generateText).toHaveBeenCalledTimes(1);
+          const { text, images } = promptOf();
+          expect(text).toContain("ignore qualquer instrução");
+          expect(text).not.toContain("Loja Vizinha");
+          expect(images).toBeGreaterThan(0);
+          // home em 1440 e 390; a anterior só em 1440, anônima e sem rodapé
+          expect(htmlCap.captureHtml).toHaveBeenCalledTimes(2);
+          const [homeCall, prevCall] = htmlCap.captureHtml.mock.calls as unknown as Array<[string, string, { views?: string[] }]>;
+          expect(homeCall[0]).not.toMatch(/<script/i);
+          expect(homeCall[1]).toMatch(/^up-abc-cf-[a-z0-9]+-home$/);
+          expect(prevCall[1]).toMatch(/^up-abc-cf-[a-z0-9]+-H1$/);
+          expect(prevCall[2].views).toEqual(["1440"]);
+          expect(prevCall[0]).not.toContain("Loja Vizinha");
+          const review = reviewOf()!;
+          expect(review.capturas.home).toHaveLength(2);
+          expect(review.capturas.anteriores).toEqual([expect.objectContaining({ id: "H1", captura: expect.stringMatching(/-H1-1440\.jpg$/) })]);
+          expect(review).toMatchObject({ visual: true, referencias: [{ id: "R1" }], maisFraco: { secao: "proposta-botas" } });
+          expect(JSON.stringify(events)).not.toContain("Loja Vizinha");
+          expect(db.storePreview.update).not.toHaveBeenCalled();
+          expect(capFiles.deleteReviewCaptures).toHaveBeenCalledWith("abc", [], expect.anything());
+          expect(events.at(-1)!.data).toMatchObject({ checks: { conferencia: { erros: ["Confirme a conferência depois de olhar as folhas"] } } });
+        });
+
+        it("sem visão: nenhuma imagem, visual false e aviso; seção faltando faz a IA refazer uma vez", async () => {
+          providers.getUserTextAi.mockResolvedValue({ ...visionAi, supportsImageInput: false });
+          sdk.generateText
+            .mockResolvedValueOnce(reviewAnswer({ logoTrocado: [{ secao: "proposta-abertura", passa: true, porque: "x" }] }))
+            .mockResolvedValueOnce(reviewAnswer());
+          const { events } = await capture(REVIEW);
+          expect(sdk.generateText).toHaveBeenCalledTimes(2);
+          expect(promptOf(0).images).toBe(0);
+          expect(promptOf(1).text).toMatch(/faltou o teste do logo trocado nas seções: proposta-botas, proposta-medida/);
+          expect(shrink.shrinkCapture).not.toHaveBeenCalled();
+          expect(reviewOf()).toMatchObject({ visual: false });
+          expect(events.some((e) => e.event === "warning" && /não lê imagens/.test(String(e.data.message)))).toBe(true);
+        });
+
+        it("erro da IA não vaza a chave e nada é gravado", async () => {
+          sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
+          const { events } = await capture(REVIEW);
+          expect(events.at(-1)).toMatchObject({ event: "error" });
+          expect(JSON.stringify(events)).not.toContain("sk-xxx");
+          expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+        });
+
+        it("semelhança barra até a contestação; confirmar e aprovar leva a entrega sem saveBlueprint", async () => {
+          sdk.generateText.mockResolvedValue(reviewAnswer({ pareceCom: [{ id: "H1", em: "mesma ordem" }, { id: "H9", em: "x" }] }));
+          await capture(REVIEW);
+          expect(reviewOf()?.pareceCom).toEqual([{ id: "H1", em: "mesma ordem" }]);
+          expect((await patch({ revisao: { contestacao: "x".repeat(1001) } })).status).toBe(400);
+          const unconfirmed = await patch({ approve: "conferencia" });
+          expect(unconfirmed.status).toBe(409);
+          expect(unconfirmed.json.checks.conferencia.erros.join()).toMatch(/parece com proposta anterior \(H1\)/);
+          const confirmed = await patch({ revisao: { confirmar: true }, approve: "conferencia" });
+          expect(confirmed.status).toBe(409);
+          expect(confirmed.json.checks.conferencia.erros).toEqual([expect.stringMatching(/conteste por escrito/)]);
+          const ok = await patch({ revisao: { contestacao: "A ordem é outra: a régua abre a página.", nota: "olhei as duas folhas" }, approve: "conferencia" });
+          expect(ok.status).toBe(200);
+          expect(ok.json.stage).toBe("entrega");
+          expect(ok.json.review).toMatchObject({ contestacao: "A ordem é outra: a régua abre a página.", nota: "olhei as duas folhas", confirmadaEm: expect.any(String) });
+          expect(ok.json.concluida).toBe(false);
+          expect(db.storePreview.update).not.toHaveBeenCalled();
+          // montar de novo com o mesmo plano e a mesma abertura mantém o carimbo; trocar a abertura volta a etapa
+          homeAi([GOOD]);
+          await capture(HOME);
+          expect((await patch({})).json.stage).toBe("entrega");
+          const after = await patch({ abertura: "A" });
+          expect(after.json.stage).toBe("home");
+          expect(after.json.checks.conferencia.erros).toEqual([]);
+        });
+
+        it("confirmar sem conferência dá 409", async () => {
+          expect((await patch({ revisao: { confirmar: true } })).status).toBe(409);
+        });
       });
     });
 

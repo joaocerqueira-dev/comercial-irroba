@@ -1,14 +1,11 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import sharp from "sharp";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { describeAiError } from "@/lib/ai/errors";
 import { getUserTextAi } from "@/lib/ai/providers";
 import { annotateReference, searchOutside, searchReferences, type StoreProfile } from "@/lib/ai/reference-scout";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
-import { CAPTURES_DIR } from "@/lib/files/captures";
+import { shrinkCapture } from "@/lib/files/shrink";
 import { BrowserBusyError, limitAuthenticated, withBrowserSlot } from "@/lib/net/rate-limit";
 import { captureOrder, hostOf, isUsableReference, MAX_INFORMED, mergeReferences, OUTSIDE, parseAdmired, TARGET_CAPTURES } from "@/lib/proposal/references";
 import type { Reference, References } from "@/lib/proposal/schemas";
@@ -32,16 +29,6 @@ const OUTSIDE_CAPTURE_DEADLINE_MS = 210_000;
 
 /** `fora`: quem informou os links diz que são de fora do segmento da loja. */
 const Body = z.object({ links: z.string().max(2000).optional(), fora: z.boolean().optional() });
-
-/** Reduz a captura para a IA: largura pequena e altura limitada. */
-async function shrink(publicPath: string): Promise<Buffer | null> {
-  try {
-    const buf = await fs.readFile(path.join(CAPTURES_DIR, path.basename(publicPath)));
-    return await sharp(buf).resize({ width: 700, height: 4400, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 70 }).toBuffer();
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Referências. Com links (do briefing ou enviados agora), estuda exatamente esses sites.
@@ -203,7 +190,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
           const base: Reference = { ...t, capturas: cap?.capturas ?? [], pagina_inteira: Boolean(cap), blocos: [], mecanismos: [], ideias: [], erro: reason(t) };
           if (!cap || !ai) return base;
           try {
-            const images = ai.supportsImageInput ? (await Promise.all(cap.capturas.map(shrink))).filter((b) => b !== null) : [];
+            const images = ai.supportsImageInput ? (await Promise.all(cap.capturas.map((c) => shrinkCapture(c)))).filter((b) => b !== null) : [];
             return { ...base, ...(await annotateReference(ai, cap, images, wf.briefing, AbortSignal.any([signal, AbortSignal.timeout(notesMs)]))) };
           } catch (err) {
             signal.throwIfAborted();

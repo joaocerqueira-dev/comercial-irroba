@@ -2,8 +2,9 @@
 import { checkPlan, checkReferences, checkVoice, has, type CheckResult } from "./plan-check";
 import { checkHomeStage } from "./home";
 import { checkOpeningsStage } from "./openings";
+import { checkReviewStage } from "./review";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
-import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Openings, type Plan, type References, type Voice, type WorkflowStage } from "./schemas";
+import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Openings, type Plan, type References, type Review, type Summary, type Voice, type WorkflowStage } from "./schemas";
 import { READY_STAGES, type ReadyStage } from "./stage-list";
 
 export { advance, isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "./stage-list";
@@ -34,6 +35,10 @@ export interface WorkflowData {
   firstProject: boolean;
   /** Blueprint atual do preview (lido de StorePreview, não é gravado aqui): a trava da home confere. */
   blueprint?: StoreBlueprint | null;
+  /** Conferência da home (fica fora do blueprint). */
+  review?: Review | null;
+  /** Resumo da entrega (fica fora do blueprint). */
+  summary?: Summary | null;
 }
 
 export function checkBriefing(b: Briefing | null): CheckResult {
@@ -108,6 +113,7 @@ export function checkStages(data: WorkflowData): Record<ReadyStage, CheckResult>
     plano: checkPlanStage(data),
     aberturas: checkOpeningsStage(data),
     home: checkHomeStage(data),
+    conferencia: checkReviewStage(data),
   };
 }
 

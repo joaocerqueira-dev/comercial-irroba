@@ -186,6 +186,39 @@ describe("ProposalWizard", () => {
     expect(sent()).toEqual({ approve: "home" });
   });
 
+  it("conferência: folhas lado a lado, semelhança com contestação e aprovação", async () => {
+    const plan = { blocos: [{ id: "abertura", tipo: "html" }], evidencia_ideia: [] };
+    const home = {
+      secoes: [{ id: "proposta-abertura", blockId: "abertura", kind: "html" as const, abertura: true, recurso: "Conteúdo HTML 100%", titulo: "Bota" }],
+      montada: true,
+      slug: "loja-x",
+    };
+    const review = {
+      homeStamp: "a:b", homeHash: "h", geradaEm: "2026-12-02T00:00:00Z", visual: true,
+      capturas: {
+        home: ["/api/captures/up-p1-cf-x-home-1440.jpg", "/api/captures/up-p1-cf-x-home-390.jpg"],
+        anteriores: [{ id: "H1" as const, data: "2026-12-01T00:00:00Z", captura: "/api/captures/up-p1-cf-x-H1-1440.jpg" }],
+        referencias: [{ id: "R1", captura: "/api/captures/up-p1-ref-1440.jpg" }],
+      },
+      pareceCom: [{ id: "H1" as const, em: "mesma abertura" }], referencias: [],
+      logoTrocado: [{ secao: "proposta-abertura", passa: false, porque: "serve para qualquer loja" }], textosSemLogo: [],
+      maisFraco: { secao: "proposta-abertura", porque: "genérico", sugestao: "usar a régua" }, avisos: [],
+    };
+    const view = { ...make({ stage: "conferencia", identity, plan }), home, review };
+    render(<ProposalWizard previewId="p1" storeName="Loja" sourceUrl="https://loja.com.br" hasTextAi initial={view} />);
+    expect(screen.getByRole("button", { name: "Conferir de novo" })).toBeTruthy();
+    const sheet = screen.getByRole("region", { name: "Parece da mesma família?" });
+    expect(sheet.textContent).toMatch(/Esta proposta.*H1 · 01\/12\/2026/);
+    expect(screen.getByRole("region", { name: "Ao lado das referências" })).toBeTruthy();
+    expect(screen.getByText(/H1: mesma abertura/)).toBeTruthy();
+    expect(screen.getByText("Bloco mais fraco: Bota (Conteúdo HTML 100%)")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/semelhança não vale/), { target: { value: "a abertura é outra" } });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ...view, stage: "entrega" }) });
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar conferência" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual({ revisao: { nota: "", contestacao: "a abertura é outra" }, approve: "conferencia" });
+  });
+
   it("todo campo tem rótulo", () => {
     for (const v of [make(), make({ identity }), make({ stage: "referencias", identity }), make({ stage: "identidade", identity, voice: { frases: [] } })]) {
       const { container, unmount } = mount(v);

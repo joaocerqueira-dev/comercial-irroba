@@ -16,7 +16,7 @@ export const STAGE_LABELS: Record<WorkflowStage, string> = {
 };
 
 /** Etapas que já têm tela. As demais chegam nas próximas entregas. */
-export const READY_STAGES = ["briefing", "identidade", "referencias", "plano", "aberturas", "home"] as const;
+export const READY_STAGES = ["briefing", "identidade", "referencias", "plano", "aberturas", "home", "conferencia"] as const;
 export type ReadyStage = (typeof READY_STAGES)[number];
 
 const index = (s: WorkflowStage) => WORKFLOW_STAGES.indexOf(s);

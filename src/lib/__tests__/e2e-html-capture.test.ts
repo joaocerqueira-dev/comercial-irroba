@@ -68,4 +68,10 @@ describe.skipIf(!canLaunch)("captureHtml num Chromium real", () => {
     expect(hits).not.toContain("/interno.png");
     expect(hits).not.toContain("/rodou-script");
   }, 60_000);
+
+  it("views: as propostas anteriores saem só em 1440", async () => {
+    const out = await captureHtml("<!doctype html><body><h1>Anterior</h1></body>", "up-p1-cf-x-H1", { capturesDir: dir, views: ["1440"] });
+    expect(out).toEqual(["/api/captures/up-p1-cf-x-H1-1440.jpg"]);
+    await expect(fs.access(path.join(dir, "up-p1-cf-x-H1-390.jpg"))).rejects.toThrow();
+  }, 60_000);
 });

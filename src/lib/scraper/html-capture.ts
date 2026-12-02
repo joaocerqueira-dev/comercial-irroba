@@ -15,24 +15,26 @@ const VIEWS = [
   { nome: "1440", width: 1440, height: 900, mobile: false },
   { nome: "390", width: 390, height: 844, mobile: true },
 ] as const;
+export type CaptureView = (typeof VIEWS)[number]["nome"];
 /** Imagens e fontes que não chegam nisto ficam de fora da captura. */
 const LOAD_TIMEOUT_MS = 15_000;
 
 /**
  * `file` é o nome-base, sem extensão (ex.: `up-<id>-ab-<hash>-A`); grava `<file>-1440.jpg`
  * e `<file>-390.jpg` e devolve os caminhos públicos, na ordem computador e celular.
+ * `views` restringe as larguras (ex.: só "1440" para as propostas anteriores da conferência).
  */
 export async function captureHtml(
   html: string,
   file: string,
-  { signal, capturesDir = CAPTURES_DIR }: { signal?: AbortSignal; capturesDir?: string } = {},
+  { signal, capturesDir = CAPTURES_DIR, views }: { signal?: AbortSignal; capturesDir?: string; views?: ReadonlyArray<CaptureView> } = {},
 ): Promise<string[]> {
   signal?.throwIfAborted();
   const base = path.basename(file);
   await fs.mkdir(capturesDir, { recursive: true });
   const browser = await getSharedBrowser();
   const out: string[] = [];
-  for (const v of VIEWS) {
+  for (const v of VIEWS.filter((x) => !views || views.includes(x.nome))) {
     signal?.throwIfAborted();
     const context = await browser.newContext({
       viewport: { width: v.width, height: v.height },

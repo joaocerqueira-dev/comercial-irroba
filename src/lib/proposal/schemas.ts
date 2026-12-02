@@ -248,3 +248,58 @@ export const OpeningsSchema = z.object({
   escolhida: z.enum(OPENING_IDS).optional(),
 });
 export type Openings = z.infer<typeof OpeningsSchema>;
+
+/** Id de proposta anterior na conferência (rótulo anônimo, nunca o nome da loja). */
+export const REVIEW_HOME_IDS = ["H1", "H2", "H3"] as const;
+
+const ReviewTestSchema = z.object({ secao: z.string(), passa: z.boolean(), porque: z.string() });
+
+/**
+ * Conferência da home (passo 5 da skill-lime, notas/revisao.md). Vale para a home de onde
+ * saiu: `homeStamp` é o `proposalPlanHash` do blueprint e `homeHash` o sha do documento compilado.
+ */
+export const ReviewSchema = z.object({
+  homeStamp: z.string(),
+  homeHash: z.string(),
+  geradaEm: z.string(),
+  /** A IA viu as capturas (sem visão ou sem captura, leu só a estrutura). */
+  visual: z.boolean(),
+  capturas: z.object({
+    /** Esta proposta: [computador 1440, celular 390]. */
+    home: z.array(z.string()).default([]),
+    anteriores: z.array(z.object({ id: z.enum(REVIEW_HOME_IDS), data: z.string(), captura: z.string() })).default([]),
+    referencias: z.array(z.object({ id: z.string(), captura: z.string() })).default([]),
+  }),
+  /** Propostas anteriores com que a home se parece, e em quê. Não vazio barra até haver contestação. */
+  pareceCom: z.array(z.object({ id: z.enum(REVIEW_HOME_IDS), em: z.string() })).default([]),
+  referencias: z.array(z.object({ id: z.string(), reconhece: z.string() })).default([]),
+  logoTrocado: z.array(ReviewTestSchema).default([]),
+  textosSemLogo: z.array(ReviewTestSchema).default([]),
+  maisFraco: z.object({ secao: z.string(), porque: z.string(), sugestao: z.string() }).optional(),
+  avisos: z.array(z.string()).default([]),
+  confirmadaEm: text,
+  nota: text,
+  /** Por que a semelhança apontada não vale, nas palavras do usuário. Vai para o resumo como "não verificado". */
+  contestacao: text,
+});
+export type Review = z.infer<typeof ReviewSchema>;
+
+export const TASTE_VERDICT_KINDS = ["aprovado", "reprovado", "so-uma-loja"] as const;
+
+/** Resumo da entrega (passo 7 da skill-lime, notas/resumo.md). Preenchido na etapa de entrega. */
+export const SummarySchema = z.object({
+  homeStamp: z.string(),
+  geradoEm: z.string(),
+  estrutura: z.array(z.object({ secao: z.string(), recurso: z.string(), titulo: text })).default([]),
+  paleta: z.array(z.object({ id: text, hex: z.string(), papel: text })).default([]),
+  fonte: z.object({ titulo: text, texto: text, motivo: text }).default({}),
+  menu: z.object({ ordem: z.array(z.string()).default([]), criar: z.array(z.string()).default([]) }).default({}),
+  promessas: z.array(z.object({ tipo: z.string(), situacao: z.string(), decisao: text })).default([]),
+  naoVerificado: z.array(z.string()).default([]),
+  promptsImagem: text,
+  vereditos: z
+    .array(z.object({ id: z.string(), kind: z.enum(TASTE_VERDICT_KINDS), principle: z.string(), reason: z.string(), em: z.string() }))
+    .default([]),
+  concluidaEm: text,
+});
+export type Summary = z.infer<typeof SummarySchema>;

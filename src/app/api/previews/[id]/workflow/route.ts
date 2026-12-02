@@ -34,6 +34,10 @@ const Body = z.object({
   plano: PlanDraftSchema.optional(),
   /** Abertura escolhida entre as três geradas. */
   abertura: z.enum(OPENING_IDS).optional(),
+  /** Conferência: confirmar que olhou, nota e contestação da semelhança (nas palavras do usuário). */
+  revisao: z
+    .object({ confirmar: z.literal(true).optional(), nota: z.string().max(1000).optional(), contestacao: z.string().max(1000).optional() })
+    .optional(),
   approve: z.enum(READY_STAGES).optional(),
 });
 
@@ -126,6 +130,18 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     patch.openings = { ...current.openings, escolhida: body.abertura };
     const plan = patch.plan ?? current.plan;
     if (plan) patch.plan = { ...plan, abertura_escolhida: body.abertura };
+  }
+
+  if (body.revisao) {
+    if (!isReached(current.stage, "conferencia") || !current.review) {
+      return NextResponse.json({ error: "Faça a conferência antes de confirmar." }, { status: 409 });
+    }
+    const { confirmar, nota, contestacao } = body.revisao;
+    const review = { ...current.review };
+    if (nota !== undefined) review.nota = nota.trim() || undefined;
+    if (contestacao !== undefined) review.contestacao = contestacao.trim() || undefined;
+    if (confirmar) review.confirmadaEm = new Date().toISOString();
+    patch.review = review;
   }
 
   let saved = await saveWorkflow(p.id, current, patch);

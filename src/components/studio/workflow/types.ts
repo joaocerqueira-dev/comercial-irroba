@@ -1,7 +1,7 @@
 import type { HomeView } from "@/lib/proposal/home";
 import type { CheckResult } from "@/lib/proposal/plan-check";
 import type { PlanDraft, PlanIds } from "@/lib/proposal/plan-draft";
-import type { Briefing, Identity, Openings, Plan, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
+import type { Briefing, Identity, Openings, Plan, References, Review, Summary, Voice, WorkflowStage } from "@/lib/proposal/schemas";
 import type { ReadyStage } from "@/lib/proposal/stage-list";
 
 /** Resposta de /api/previews/[id]/workflow. */
@@ -20,6 +20,12 @@ export interface WorkflowView {
   planDraft: PlanDraft | null;
   /** Seções da home pelo plano e se ela já foi montada no preview. */
   home?: HomeView;
+  /** Conferência da home (fora do blueprint). */
+  review?: Review | null;
+  /** Resumo da entrega (fora do blueprint). */
+  summary?: Summary | null;
+  /** Entrega concluída e sem pendência. */
+  concluida?: boolean;
   checks: Record<ReadyStage, CheckResult>;
 }
 
@@ -34,6 +40,7 @@ export interface WorkflowPatch {
   escolha?: { esqueleto: string; itens: string[]; observacao?: string };
   plano?: PlanDraft;
   abertura?: "A" | "B" | "C";
+  revisao?: { confirmar?: true; nota?: string; contestacao?: string };
   approve?: ReadyStage;
 }
 

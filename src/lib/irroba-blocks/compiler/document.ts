@@ -135,3 +135,36 @@ ${renderHeader(bp, ctx)}
 </body>
 </html>`;
 }
+
+export interface HomeCaptureOptions {
+  /** Sem rodapé: as propostas de outras lojas na conferência não mostram contato nem CNPJ. */
+  footer?: boolean;
+}
+
+/**
+ * A home inteira para captura (conferência da proposta): cabeçalho, tarja, as seções da home
+ * na ordem do editor e o rodapé. Sem `<script>` (a captura roda com JavaScript desligado),
+ * com as animações congeladas e as imagens carregando sem esperar a rolagem.
+ */
+export function compileHomeCapture(bp: StoreBlueprint, options: HomeCaptureOptions = {}): string {
+  const ctx = buildStorefrontContext(bp);
+  const sections = renderHomeSections(bp, ctx, compileIrrobaExport(bp));
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+${documentHead(bp, ctx, PRINT_STYLE)}
+<body class="page-common-home common-home theme-_lime">
+  ${renderAnnouncementBar(bp, ctx)}
+
+${renderHeader(bp, ctx)}
+
+  <main>
+    <div id="irb-view-home" class="storeView active">
+      ${sections}
+    </div>
+  </main>
+${options.footer === false ? "" : renderFooter(bp)}
+</body>
+</html>`;
+  // Sem JavaScript, nada roda; e imagem "lazy" fora da tela não carregaria na captura de página inteira
+  return html.replace(/<script\b[\s\S]*?<\/script\s*>/gi, "").replace(/\sloading="lazy"/gi, "");
+}

@@ -113,24 +113,29 @@ export function openingCapturePrefix(previewId: string): string {
   return `${uploadFilePrefix(previewId)}ab-`;
 }
 
+/** Prefixo das capturas da conferência da home (`<prefixo><carimbo>-<home|H1..H3>-<1440|390>.jpg`). */
+export function reviewCapturePrefix(previewId: string): string {
+  return `${uploadFilePrefix(previewId)}cf-`;
+}
+
+interface DeleteOwnCapturesOptions {
+  capturesDir?: string;
+  keep?: ReadonlySet<string>;
+}
+
 /**
- * Apaga as capturas de aberturas antigas deste preview (e as miniaturas delas). Só nomes no
- * formato das aberturas deste preview, resolvidos dentro de `capturesDir`; o resto é ignorado.
+ * Apaga capturas deste preview citadas em `urls` (e as miniaturas delas): só nomes com o
+ * `prefix` e o formato `rest` depois dele, resolvidos dentro de `capturesDir`; o resto é ignorado.
  */
-export async function deleteOpeningCaptures(
-  previewId: string,
-  urls: ReadonlyArray<string>,
-  options: { capturesDir?: string; keep?: ReadonlySet<string> } = {},
-): Promise<number> {
+async function deleteOwnCaptures(prefix: string, rest: RegExp, urls: ReadonlyArray<string>, options: DeleteOwnCapturesOptions): Promise<number> {
   const capturesDir = path.resolve(options.capturesDir ?? CAPTURES_DIR);
   const thumbsDir = path.join(capturesDir, ".thumbs");
-  const prefix = openingCapturePrefix(previewId);
   const names = new Set<string>();
   for (const url of urls) {
     if (options.keep?.has(url)) continue;
     const m = /^\/api\/captures\/([A-Za-z0-9._-]+)$/.exec(url);
     const name = m?.[1];
-    if (!name || !name.startsWith(prefix) || !/^[a-z0-9]+-[ABC]-\d+\.jpg$/.test(name.slice(prefix.length))) continue;
+    if (!name || !name.startsWith(prefix) || !rest.test(name.slice(prefix.length))) continue;
     const full = path.resolve(capturesDir, name);
     if (path.dirname(full) !== capturesDir) continue;
     names.add(name);
@@ -146,6 +151,19 @@ export async function deleteOpeningCaptures(
     if (names.has(original)) await fs.unlink(path.join(thumbsDir, t)).catch(() => undefined);
   }
   return removed;
+}
+
+/**
+ * Apaga as capturas de aberturas antigas deste preview (e as miniaturas delas). Só nomes no
+ * formato das aberturas deste preview, resolvidos dentro de `capturesDir`; o resto é ignorado.
+ */
+export function deleteOpeningCaptures(previewId: string, urls: ReadonlyArray<string>, options: DeleteOwnCapturesOptions = {}): Promise<number> {
+  return deleteOwnCaptures(openingCapturePrefix(previewId), /^[a-z0-9]+-[ABC]-\d+\.jpg$/, urls, options);
+}
+
+/** Apaga as capturas de uma conferência anterior deste preview, no mesmo molde de `deleteOpeningCaptures`. */
+export function deleteReviewCaptures(previewId: string, urls: ReadonlyArray<string>, options: DeleteOwnCapturesOptions = {}): Promise<number> {
+  return deleteOwnCaptures(reviewCapturePrefix(previewId), /^[a-z0-9]+-(?:home|H[1-3])-(?:1440|390)\.jpg$/, urls, options);
 }
 
 /** Miniatura WebP em cache em disco (gerada sob demanda com sharp). */
