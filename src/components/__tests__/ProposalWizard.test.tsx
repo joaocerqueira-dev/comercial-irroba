@@ -157,6 +157,35 @@ describe("ProposalWizard", () => {
     expect(sent()).toEqual({ abertura: "B", approve: "aberturas" });
   });
 
+  it("home: avisa que substitui as edições do editor antes de montar e aprova", async () => {
+    const plan = { blocos: [{ id: "abertura", tipo: "html" }], evidencia_ideia: [] };
+    const home = {
+      secoes: [{ id: "proposta-abertura", blockId: "abertura", kind: "html" as const, abertura: true, recurso: "Conteúdo HTML 100%", titulo: "Bota" }],
+      montada: false,
+      slug: "loja-x",
+    };
+    const view = { ...make({ stage: "home", identity, plan }), home };
+    render(<ProposalWizard previewId="p1" storeName="Loja" sourceUrl="https://loja.com.br" hasTextAi initial={view} />);
+    expect(screen.getByRole("note").textContent).toMatch(/edições feitas no editor .* serão substituídas/);
+    expect(screen.getByText("Conteúdo HTML 100%")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Aprovar home" }) as HTMLButtonElement).disabled).toBe(true);
+    const confirm = vi.fn<(message: string) => boolean>(() => false);
+    vi.stubGlobal("confirm", confirm);
+    fireEvent.click(screen.getByRole("button", { name: "Montar a home" }));
+    expect(confirm.mock.calls[0][0]).toMatch(/serão substituídas/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    const built = { ...view, home: { ...home, montada: true } };
+    fetchMock.mockResolvedValue(sse(built));
+    fireEvent.click(screen.getByRole("button", { name: "Montar a home" }));
+    expect((await screen.findByRole("link", { name: /Ver a prévia/ })).getAttribute("href")).toBe("/render/loja-x");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/previews/p1/workflow/home");
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ...built, stage: "conferencia" }) });
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar home" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(sent()).toEqual({ approve: "home" });
+  });
+
   it("todo campo tem rótulo", () => {
     for (const v of [make(), make({ identity }), make({ stage: "referencias", identity }), make({ stage: "identidade", identity, voice: { frases: [] } })]) {
       const { container, unmount } = mount(v);

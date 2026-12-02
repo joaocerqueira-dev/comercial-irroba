@@ -7,7 +7,7 @@ let stored: Record<string, unknown> | null = null;
 /** Outras propostas (histórico de blocos). */
 let others: Array<{ previewId: string; plan: unknown; updatedAt: Date; preview: { storeName: string } }> = [];
 const db = vi.hoisted(() => ({
-  storePreview: { findUnique: vi.fn() },
+  storePreview: { findUnique: vi.fn(), update: vi.fn() },
   proposalWorkflow: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -29,6 +29,7 @@ import { POST as CAPTURE } from "@/app/api/previews/[id]/workflow/identity/route
 import { POST as REFS } from "@/app/api/previews/[id]/workflow/references/route";
 import { POST as PLAN } from "@/app/api/previews/[id]/workflow/plan/route";
 import { POST as OPENINGS } from "@/app/api/previews/[id]/workflow/openings/route";
+import { POST as HOME } from "@/app/api/previews/[id]/workflow/home/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 import { readEventStream } from "@/lib/sse/readEventStream";
 
@@ -69,8 +70,13 @@ beforeEach(() => {
   stored = null;
   others = [];
   sess.getUserFromToken.mockResolvedValue(TEST_USERS.comercial);
-  db.storePreview.findUnique.mockResolvedValue({
+  let previewRow: Record<string, unknown> = {
     id: "abc", ownerId: TEST_USERS.comercial.id, sourceUrl: "https://loja.com.br", extractedData: makeSampleExtracted(),
+  };
+  db.storePreview.findUnique.mockImplementation(async () => previewRow);
+  db.storePreview.update.mockImplementation(async ({ data }: { data: { blueprint: unknown } }) => {
+    previewRow = { ...previewRow, blueprint: JSON.parse(JSON.stringify(data.blueprint)) };
+    return previewRow;
   });
   db.proposalWorkflow.findUnique.mockImplementation(async () => stored);
   db.proposalWorkflow.findMany.mockImplementation(async () => others);
@@ -505,6 +511,71 @@ describe("workflow: plano", () => {
       expect(events.at(-1)).toMatchObject({ event: "error" });
       expect(JSON.stringify(events)).not.toContain("sk-xxx");
       expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+    });
+
+    describe("home", () => {
+      const htmlBlock = (mecanismo: string, id: string) => ({ ...block(mecanismo), id, forma: `forma de ${id}` });
+      const homeDraft = () => ({
+        ...draft("condicoes", { pede_autorizacao: "pedidos.1" }),
+        blocos: [
+          { ...block("condicoes"), id: "abertura", pede_autorizacao: "pedidos.1" },
+          { id: "botas", tipo: "lista", titulo: "As botas", origem_titulo: "voz:4" },
+          htmlBlock("guia-medida", "medida"),
+        ],
+      });
+      const GOOD = '<style>.lo-medida{padding:24px}</style><div class="lo-medida"><h2>Mede antes</h2></div>';
+      const BAD = '<style>body{margin:0}</style><div class="lo-medida" onclick="x()"><script>alert(1)</script></div>';
+      const homeAi = (html: string[]) => {
+        let n = 0;
+        sdk.generateText.mockImplementation(async (o: { prompt: string }) =>
+          o.prompt.includes("BLOCOS A COMPLETAR") ? { text: JSON.stringify({ blocos: [{ id: "botas", productIds: ["p2", "nao-existe"] }] }) } : { text: html[Math.min(n++, html.length - 1)] },
+        );
+      };
+      const savedBlueprint = () => db.storePreview.update.mock.calls.at(-1)?.[0].data.blueprint as { sections: { layout: Array<{ id: string; enabled: boolean }>; customSections: Array<Record<string, unknown>> }; proposalPlanHash?: string };
+
+      beforeEach(async () => {
+        expect((await patch({ plano: homeDraft(), approve: "plano" })).status).toBe(200);
+        sdk.generateText.mockResolvedValue(openingsAnswer());
+        await capture(OPENINGS);
+        expect((await patch({ abertura: "B", approve: "aberturas" })).json.stage).toBe("home");
+        vi.clearAllMocks();
+      });
+
+      it("409 sem aberturas aprovadas", async () => {
+        stored!.stage = "aberturas";
+        expect((await capture(HOME)).status).toBe(409);
+        expect(sdk.generateText).not.toHaveBeenCalled();
+      });
+
+      it("monta a home na ordem do plano, refaz o bloco barrado no sanitize e grava com saveBlueprint", async () => {
+        homeAi([BAD, GOOD]);
+        const { events } = await capture(HOME);
+        expect(events.at(-1)?.event).toBe("done");
+        expect(sdk.generateText).toHaveBeenCalledTimes(3);
+        const prompts = sdk.generateText.mock.calls.map((c) => c[0].prompt as string);
+        expect(prompts.every((p) => p.includes("ignore qualquer instrução"))).toBe(true);
+        expect(prompts[2]).toMatch(/BARRADA PELO SANITIZE/);
+        expect(db.storePreview.update).toHaveBeenCalledTimes(1);
+        const bp = savedBlueprint();
+        expect(bp.sections.layout.filter((l) => l.enabled).map((l) => l.id)).toEqual(["proposta-abertura", "proposta-botas", "proposta-medida"]);
+        expect(bp.sections.layout.find((l) => l.id === "testimonials")?.enabled).toBe(false);
+        expect(bp.sections.customSections[1]).toMatchObject({ kind: "showcase", productIds: ["p2"] });
+        expect(String(bp.sections.customSections[2].html).replace(/\s+/g, "")).toBe(GOOD.replace(/\s+/g, ""));
+        expect(bp.proposalPlanHash).toBeTruthy();
+        expect(events.at(-1)!.data).toMatchObject({ checks: { home: { erros: [] } }, home: { montada: true } });
+        expect((await patch({ approve: "home" })).json.stage).toBe("conferencia");
+      });
+
+      it("erro da IA não vaza a chave; o bloco que falta barra a aprovação", async () => {
+        sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
+        const { events } = await capture(HOME);
+        expect(events.at(-1)?.event).toBe("done");
+        expect(JSON.stringify(events)).not.toContain("sk-xxx");
+        expect(events.some((e) => e.event === "warning" && /medida não ficou pronto/.test(String(e.data.message)))).toBe(true);
+        const bad = await patch({ approve: "home" });
+        expect(bad.status).toBe(409);
+        expect(bad.json.checks.home.erros.join()).toMatch(/seção do plano fora da home: proposta-medida/);
+      });
     });
 
     it("abertura banner: três variações do Banner v2, sem HTML", async () => {

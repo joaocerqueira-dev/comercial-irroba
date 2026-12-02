@@ -2,7 +2,9 @@
 import type { z } from "zod";
 import { prisma } from "@/lib/db";
 import { storeFacts, type StoreFact } from "@/lib/ai/identity-analyst";
-import { ExtractedStoreDataSchema } from "@/lib/types/blueprint";
+import { parseStoredBlueprint } from "@/lib/previews/repository";
+import { ExtractedStoreDataSchema, type StoreBlueprint } from "@/lib/types/blueprint";
+import { homeView } from "./home";
 import { loadHistory } from "./history";
 import { draftFromPlan, planIds } from "./plan-draft";
 import { BriefingSchema, IdentitySchema, OpeningsSchema, PlanSchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
@@ -12,6 +14,8 @@ export interface Workflow extends WorkflowData {
   stage: WorkflowStage;
   /** Da proposta (StorePreview), não gravados aqui. */
   storeName: string;
+  slug: string;
+  blueprint: StoreBlueprint | null;
   /** Fatos citáveis da loja (F1, F2…), os mesmos que a IA da identidade viu. */
   facts: StoreFact[];
 }
@@ -24,7 +28,7 @@ function read<S extends z.ZodTypeAny>(schema: S, raw: unknown): z.output<S> | nu
 export async function loadWorkflow(previewId: string): Promise<Workflow> {
   const [row, preview] = await Promise.all([
     prisma.proposalWorkflow.findUnique({ where: { previewId } }),
-    prisma.storePreview.findUnique({ where: { id: previewId }, select: { storeName: true, sourceUrl: true, extractedData: true } }),
+    prisma.storePreview.findUnique({ where: { id: previewId }, select: { storeName: true, slug: true, sourceUrl: true, extractedData: true, blueprint: true } }),
   ]);
   const plan = read(PlanSchema, row?.plan);
   const identity = read(IdentitySchema, row?.identity);
@@ -43,6 +47,8 @@ export async function loadWorkflow(previewId: string): Promise<Workflow> {
     history,
     firstProject,
     storeName: preview?.storeName ?? "",
+    slug: preview?.slug ?? "",
+    blueprint: preview?.blueprint ? parseStoredBlueprint(preview.blueprint) : null,
     facts: identity ? storeFacts(identity, extracted.success ? extracted.data.products : [], preview?.sourceUrl ?? "") : [],
   };
 }
@@ -71,5 +77,5 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
 export function workflowView(w: Workflow) {
   const { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName } = w;
   const ids = planIds(w, w.facts);
-  return { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName, planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w) };
+  return { stage, briefing, identity, voice, references, plan, openings, firstProject, storeName, home: homeView(plan, w.blueprint, w.slug), planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w) };
 }

@@ -1,6 +1,8 @@
 /** Travas de cada etapa do modo Proposta Lime: uma etapa só libera a próxima sem erros. */
 import { checkPlan, checkReferences, checkVoice, has, type CheckResult } from "./plan-check";
+import { checkHomeStage } from "./home";
 import { checkOpeningsStage } from "./openings";
+import type { StoreBlueprint } from "@/lib/types/blueprint";
 import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Openings, type Plan, type References, type Voice, type WorkflowStage } from "./schemas";
 import { READY_STAGES, type ReadyStage } from "./stage-list";
 
@@ -30,6 +32,8 @@ export interface WorkflowData {
   history: HistoryEntry[];
   /** Nenhuma outra proposta tem plano: histórico vazio não barra (não é gravado). */
   firstProject: boolean;
+  /** Blueprint atual do preview (lido de StorePreview, não é gravado aqui): a trava da home confere. */
+  blueprint?: StoreBlueprint | null;
 }
 
 export function checkBriefing(b: Briefing | null): CheckResult {
@@ -103,6 +107,7 @@ export function checkStages(data: WorkflowData): Record<ReadyStage, CheckResult>
     referencias: checkReferencesStage(data.references),
     plano: checkPlanStage(data),
     aberturas: checkOpeningsStage(data),
+    home: checkHomeStage(data),
   };
 }
 

@@ -10,6 +10,7 @@ import { IdentityStep } from "./IdentityStep";
 import { Preparation } from "./Preparation";
 import { PlanStep } from "./PlanStep";
 import { OpeningsStep } from "./OpeningsStep";
+import { HomeStep } from "./HomeStep";
 import { Notices } from "./ProgressBar";
 import { ReferencesStep } from "./ReferencesStep";
 import type { WorkflowPatch, WorkflowView } from "./types";
@@ -207,9 +208,22 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
               }}
             />
           )}
+          {!preparing && open === "home" && (
+            <HomeStep
+              previewId={previewId}
+              view={view}
+              busy={busy}
+              hasTextAi={hasTextAi}
+              save={save}
+              onUpdated={(next) => {
+                setView(next);
+                setDirty(false);
+              }}
+            />
+          )}
           {!isReady(open) && (
             <p className="text-sm text-zinc-700">
-              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade, as referências, o plano e as aberturas desta proposta estão salvos.
+              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade, as referências, o plano, as aberturas e a home desta proposta estão salvos.
             </p>
           )}
         </main>

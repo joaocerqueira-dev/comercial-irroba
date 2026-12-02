@@ -1,3 +1,4 @@
+import type { HomeView } from "@/lib/proposal/home";
 import type { CheckResult } from "@/lib/proposal/plan-check";
 import type { PlanDraft, PlanIds } from "@/lib/proposal/plan-draft";
 import type { Briefing, Identity, Openings, Plan, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
@@ -17,6 +18,8 @@ export interface WorkflowView {
   planIds: PlanIds;
   /** O plano gravado, de volta em ids, para a tela editar. */
   planDraft: PlanDraft | null;
+  /** Seções da home pelo plano e se ela já foi montada no preview. */
+  home?: HomeView;
   checks: Record<ReadyStage, CheckResult>;
 }
 

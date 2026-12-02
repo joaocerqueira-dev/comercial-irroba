@@ -685,6 +685,8 @@ export const StoreBlueprintSchema = z.object({
     legalText: z.string().max(5000).optional(),
   }),
   designInsights: z.array(DesignInsightSchema).default([]),
+  /** Modo Proposta Lime: hash do plano de onde a home foi montada (plano editado depois a deixa obsoleta). */
+  proposalPlanHash: z.string().max(128).optional(),
 });
 
 export type StoreBlueprint = z.infer<typeof StoreBlueprintSchema>;
