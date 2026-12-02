@@ -286,20 +286,60 @@ export type Review = z.infer<typeof ReviewSchema>;
 
 export const TASTE_VERDICT_KINDS = ["aprovado", "reprovado", "so-uma-loja"] as const;
 
+/** Uma imagem nova (passo 6 da skill-lime): numeração, arquivo e tamanho são do servidor; cena e canto livre, da IA. */
+export const ImagePromptSchema = z.object({
+  /** 1, 2, 3… na ordem da página. */
+  n: z.number().int().positive(),
+  secao: z.string(),
+  bloco: z.string(),
+  arquivo: z.string(),
+  orientacao: z.enum(["horizontal", "quadrada"]),
+  proporcao: z.enum(["3:2", "2:1", "1:1"]),
+  largura: z.number().int().positive(),
+  altura: z.number().int().positive(),
+  /** P* da identidade para anexar no ChatGPT (produto fiel). */
+  foto: text,
+  fotoUrl: text,
+  cena: z.string(),
+  cantoLivre: z.string(),
+});
+export type ImagePrompt = z.infer<typeof ImagePromptSchema>;
+
+export const ImagePromptsSchema = z.object({
+  /** Estilo comum, já com a paleta medida e o fecho fixo. */
+  estilo: z.string(),
+  imagens: z.array(ImagePromptSchema),
+});
+export type ImagePrompts = z.infer<typeof ImagePromptsSchema>;
+
+export const SummaryVerdictSchema = z.object({
+  /** Id do TasteVerdict gravado (só estes podem ser removidos por esta proposta). */
+  id: z.string(),
+  kind: z.enum(TASTE_VERDICT_KINDS),
+  principle: z.string(),
+  reason: z.string(),
+  em: z.string(),
+});
+export type SummaryVerdict = z.infer<typeof SummaryVerdictSchema>;
+
 /** Resumo da entrega (passo 7 da skill-lime, notas/resumo.md). Preenchido na etapa de entrega. */
 export const SummarySchema = z.object({
+  /** `proposalPlanHash` da home de onde saiu: outro carimbo deixa o resumo obsoleto. */
   homeStamp: z.string(),
+  /** Sha do documento compilado: ajuste no editor depois do resumo só avisa. */
+  homeHash: text,
   geradoEm: z.string(),
-  estrutura: z.array(z.object({ secao: z.string(), recurso: z.string(), titulo: text })).default([]),
-  paleta: z.array(z.object({ id: text, hex: z.string(), papel: text })).default([]),
-  fonte: z.object({ titulo: text, texto: text, motivo: text }).default({}),
-  menu: z.object({ ordem: z.array(z.string()).default([]), criar: z.array(z.string()).default([]) }).default({}),
-  promessas: z.array(z.object({ tipo: z.string(), situacao: z.string(), decisao: text })).default([]),
-  naoVerificado: z.array(z.string()).default([]),
-  promptsImagem: text,
-  vereditos: z
-    .array(z.object({ id: z.string(), kind: z.enum(TASTE_VERDICT_KINDS), principle: z.string(), reason: z.string(), em: z.string() }))
-    .default([]),
+  /** Seções ligadas, na ordem da home, com o recurso do Lime. */
+  estrutura: z.array(z.object({ secao: z.string(), recurso: z.string(), titulo: text })),
+  paleta: z.array(z.object({ id: text, hex: z.string(), papel: z.string() })),
+  fonte: z.object({ titulo: text, texto: text, motivo: text }),
+  /** Ordem sugerida do menu e categorias que a proposta usa e a loja não tem. */
+  menu: z.object({ ordem: z.array(z.string()), criar: z.array(z.string()) }),
+  /** Só as que precisam de confirmação: em conflito ou com uma fonte só. */
+  promessas: z.array(z.object({ tipo: z.enum(PROMISE_TYPES), situacao: z.enum(["uma-fonte", "conflito"]), decisao: text })),
+  naoVerificado: z.array(z.string()),
+  promptsImagem: ImagePromptsSchema.optional(),
+  vereditos: z.array(SummaryVerdictSchema).default([]),
   concluidaEm: text,
 });
 export type Summary = z.infer<typeof SummarySchema>;

@@ -30,6 +30,8 @@ interface StudioClientProps {
   publicAssetBaseUrl?: string | null;
   /** Avisos da extração (ex.: produtos/banners não lidos). */
   extractionWarnings?: string[];
+  /** A Proposta Lime deste preview está concluída. */
+  proposalDone?: boolean;
 }
 
 export default function StudioClient({
@@ -47,6 +49,7 @@ export default function StudioClient({
   initialBlueprint,
   publicAssetBaseUrl = null,
   extractionWarnings = [],
+  proposalDone = false,
 }: StudioClientProps) {
   const studio = useStudioState({ id, slug, generationMode, initialWhatsapp, initialBlueprint });
   const {
@@ -81,7 +84,7 @@ export default function StudioClient({
     <AiStatusContext.Provider value={aiStatus}>
     <div className="flex h-screen flex-col bg-irroba-surface">
       {/* Top Bar — Irroba BrandBook 2026 */}
-      <StudioTopBar studio={studio} sourceUrl={sourceUrl} detectedPlatform={detectedPlatform} />
+      <StudioTopBar studio={studio} sourceUrl={sourceUrl} detectedPlatform={detectedPlatform} proposalDone={proposalDone} />
       {extractionWarnings.length > 0 && (
         <div role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 lg:px-5">
           {extractionWarnings.join(" ")}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Lock } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Lock } from "lucide-react";
 import { WORKFLOW_STAGES, type WorkflowStage } from "@/lib/proposal/schemas";
 import { isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "@/lib/proposal/stage-list";
 import { BriefingStep } from "./BriefingStep";
@@ -12,6 +12,7 @@ import { PlanStep } from "./PlanStep";
 import { OpeningsStep } from "./OpeningsStep";
 import { HomeStep } from "./HomeStep";
 import { ReviewStep } from "./ReviewStep";
+import { DeliveryStep } from "./DeliveryStep";
 import { Notices } from "./ProgressBar";
 import { ReferencesStep } from "./ReferencesStep";
 import type { WorkflowPatch, WorkflowView } from "./types";
@@ -26,6 +27,10 @@ interface Props {
 
 const isReady = (s: WorkflowStage): s is ReadyStage => (READY_STAGES as readonly string[]).includes(s);
 const LEAVE = "Há alterações não salvas nesta etapa. Deseja sair e descartá-las?";
+const ddmm = (iso: string | undefined) => {
+  const d = new Date(iso ?? "");
+  return isNaN(d.getTime()) ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+};
 
 /** Assistente do modo Proposta Lime. Cada etapa só abre depois que a anterior foi aprovada. */
 export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, initial }: Props) {
@@ -63,7 +68,10 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
       if (!res.ok) throw new Error(data?.error ?? "Não foi possível salvar.");
       const next = data as WorkflowView;
       if (patch.approve) setOpen(next.stage);
-      setMessage({ kind: "ok", text: patch.approve ? `Etapa ${STAGE_LABELS[patch.approve]} aprovada.` : "Salvo." });
+      setMessage({
+        kind: "ok",
+        text: patch.approve === "entrega" ? "Proposta concluída." : patch.approve ? `Etapa ${STAGE_LABELS[patch.approve]} aprovada.` : "Salvo.",
+      });
       return true;
     } catch (err) {
       setMessage({ kind: "error", text: err instanceof Error ? err.message : "Não foi possível salvar." });
@@ -93,7 +101,14 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
         >
           <ArrowLeft className="h-4 w-4" /> Voltar ao estúdio
         </Link>
-        <h1 className="mt-1 font-heading text-xl font-bold">Proposta Lime: {storeName}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="font-heading text-xl font-bold">Proposta Lime: {storeName}</h1>
+          {view.concluida && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Concluída em {ddmm(view.summary?.concluidaEm)}
+            </span>
+          )}
+        </div>
         <p className="truncate text-sm text-zinc-500">{sourceUrl}</p>
       </header>
 
@@ -236,11 +251,22 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
               }}
             />
           )}
-          {!isReady(open) && (
-            <p className="text-sm text-zinc-700">
-              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade, as referências, o plano, as aberturas, a home e a conferência desta proposta estão salvos.
-            </p>
+          {!preparing && open === "entrega" && (
+            <DeliveryStep
+              previewId={previewId}
+              storeName={storeName}
+              view={view}
+              busy={busy}
+              hasTextAi={hasTextAi}
+              save={save}
+              onDirty={setDirty}
+              onUpdated={(next) => {
+                setView(next);
+                setDirty(false);
+              }}
+            />
           )}
+          {!isReady(open) && <p className="text-sm text-zinc-700">A etapa {STAGE_LABELS[open]} ainda não está disponível.</p>}
         </main>
       </div>
     </div>

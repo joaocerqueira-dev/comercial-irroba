@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db";
 import StudioClient from "@/components/StudioClient";
 import { getUserImageAi, getUserTextAi } from "@/lib/ai/providers";
 import { canAccessPreview, requirePageUser } from "@/lib/auth/guard";
+import { isProposalDone } from "@/lib/proposal/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,12 @@ export default async function StudioPage({
     .catch((e: unknown) => console.error("[studio] marcar respostas como vistas falhou", e));
   const { preview, blueprint } = result;
   // Quem executa paga: IA do usuário logado. Só flags, nunca a chave.
-  const [textAi, imageAi] = await Promise.all([getUserTextAi(user.id), getUserImageAi(user.id)]);
+  const [textAi, imageAi, proposalDone] = await Promise.all([
+    getUserTextAi(user.id),
+    getUserImageAi(user.id),
+    // O selo não pode travar a página
+    isProposalDone(id).catch(() => false),
+  ]);
   const aiStatus = { text: Boolean(textAi), image: imageAi?.provider ?? null };
   const fullScreenshotPath = resolveFullScreenshotPath(preview);
   const { mobileScreenshotPath, mobileFullScreenshotPath } = resolveMobileScreenshotPaths(preview);
@@ -51,6 +57,7 @@ export default async function StudioPage({
       initialBlueprint={blueprint}
       publicAssetBaseUrl={normalizeBaseUrl(process.env.PUBLIC_ASSET_BASE_URL)}
       extractionWarnings={resolveExtractionWarnings(preview)}
+      proposalDone={proposalDone}
     />
   );
 }

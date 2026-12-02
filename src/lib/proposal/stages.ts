@@ -3,6 +3,7 @@ import { checkPlan, checkReferences, checkVoice, has, type CheckResult } from ".
 import { checkHomeStage } from "./home";
 import { checkOpeningsStage } from "./openings";
 import { checkReviewStage } from "./review";
+import { checkDeliveryStage } from "./summary";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Openings, type Plan, type References, type Review, type Summary, type Voice, type WorkflowStage } from "./schemas";
 import { READY_STAGES, type ReadyStage } from "./stage-list";
@@ -114,6 +115,7 @@ export function checkStages(data: WorkflowData): Record<ReadyStage, CheckResult>
     aberturas: checkOpeningsStage(data),
     home: checkHomeStage(data),
     conferencia: checkReviewStage(data),
+    entrega: checkDeliveryStage(data),
   };
 }
 

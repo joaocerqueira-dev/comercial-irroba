@@ -3,6 +3,7 @@ import type { CheckResult } from "@/lib/proposal/plan-check";
 import type { PlanDraft, PlanIds } from "@/lib/proposal/plan-draft";
 import type { Briefing, Identity, Openings, Plan, References, Review, Summary, Voice, WorkflowStage } from "@/lib/proposal/schemas";
 import type { ReadyStage } from "@/lib/proposal/stage-list";
+import type { TasteKind } from "@/lib/proposal/taste";
 
 /** Resposta de /api/previews/[id]/workflow. */
 export interface WorkflowView {
@@ -24,7 +25,7 @@ export interface WorkflowView {
   review?: Review | null;
   /** Resumo da entrega (fora do blueprint). */
   summary?: Summary | null;
-  /** Entrega concluída e sem pendência. */
+  /** Entrega concluída (data gravada) e sem pendência na trava da entrega. */
   concluida?: boolean;
   checks: Record<ReadyStage, CheckResult>;
 }
@@ -41,6 +42,9 @@ export interface WorkflowPatch {
   plano?: PlanDraft;
   abertura?: "A" | "B" | "C";
   revisao?: { confirmar?: true; nota?: string; contestacao?: string };
+  /** Veredito de gosto: o motivo nas palavras do usuário; o servidor recusa dado da loja. */
+  veredito?: { kind: TasteKind; principle: string; reason: string };
+  removerVeredito?: string;
   approve?: ReadyStage;
 }
 

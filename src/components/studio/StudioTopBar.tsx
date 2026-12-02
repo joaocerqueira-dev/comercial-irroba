@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, Check, Code2, Columns2, Copy, ExternalLink, Eye, Save, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Code2, Columns2, Copy, ExternalLink, Eye, Save, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
 import { SharePanel } from "@/components/studio/SharePanel";
@@ -13,10 +13,12 @@ interface StudioTopBarProps {
   studio: StudioState;
   sourceUrl: string;
   detectedPlatform: string;
+  /** A Proposta Lime deste preview foi concluída (entrega aprovada e sem pendência). */
+  proposalDone?: boolean;
 }
 
 /** Barra superior: voltar, marca, abas do estúdio, salvar e link do cliente. */
-export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopBarProps) {
+export function StudioTopBar({ studio, sourceUrl, detectedPlatform, proposalDone = false }: StudioTopBarProps) {
   const {
     id,
     slug,
@@ -150,8 +152,9 @@ export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopB
           }}
           className="hidden items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-brand-200 hover:text-brand-700 lg:flex"
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          {proposalDone ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" /> : <Sparkles className="h-3.5 w-3.5" />}
           Proposta Lime
+          {proposalDone && <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">concluída</span>}
         </Link>
 
         <details className="relative lg:hidden">
@@ -170,7 +173,7 @@ export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopB
               href={`/studio/${id}/proposta`}
               className="rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100"
             >
-              Proposta Lime
+              Proposta Lime{proposalDone ? " (concluída)" : ""}
             </Link>
             <Link
               href={`/preview/${slug}`}

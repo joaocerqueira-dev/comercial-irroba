@@ -11,6 +11,7 @@ let otherPreviews: Array<{ id: string; blueprint: unknown }> = [];
 const db = vi.hoisted(() => ({
   storePreview: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   proposalWorkflow: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
+  tasteVerdict: { findMany: vi.fn(), createMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const sess = vi.hoisted(() => ({ getUserFromToken: vi.fn() }));
@@ -37,6 +38,8 @@ import { POST as PLAN } from "@/app/api/previews/[id]/workflow/plan/route";
 import { POST as OPENINGS } from "@/app/api/previews/[id]/workflow/openings/route";
 import { POST as HOME } from "@/app/api/previews/[id]/workflow/home/route";
 import { POST as REVIEW } from "@/app/api/previews/[id]/workflow/review/route";
+import { POST as DELIVERY } from "@/app/api/previews/[id]/workflow/delivery/route";
+import { POST as VERDICT } from "@/app/api/previews/[id]/workflow/verdict/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 import { readEventStream } from "@/lib/sse/readEventStream";
 
@@ -93,6 +96,11 @@ beforeEach(() => {
   scraper.captureStoreIdentity.mockResolvedValue(identity);
   htmlCap.captureHtml.mockImplementation(async (_html: string, file: string) => [`/api/captures/${file}-1440.jpg`, `/api/captures/${file}-390.jpg`]);
   providers.getUserTextAi.mockResolvedValue(null);
+  db.tasteVerdict.findMany.mockResolvedValue([]);
+  db.tasteVerdict.createMany.mockResolvedValue({ count: 0 });
+  db.tasteVerdict.deleteMany.mockResolvedValue({ count: 1 });
+  let verdictN = 0;
+  db.tasteVerdict.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: `tv${++verdictN}`, ...data, createdAt: new Date() }));
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -753,6 +761,125 @@ describe("workflow: plano", () => {
 
         it("confirmar sem conferência dá 409", async () => {
           expect((await patch({ revisao: { confirmar: true } })).status).toBe(409);
+        });
+
+        describe("entrega", () => {
+          const summaryOf = () => stored?.summary as (Record<string, unknown> & { vereditos: Array<Record<string, unknown>>; naoVerificado: string[] }) | undefined;
+          const verdict = { kind: "aprovado", principle: "Objeto real do ofício vira interface", reason: "é esse tipo de coisa que eu quero" };
+          const suggest = async (body: unknown) => {
+            const res = await VERDICT(req(body), ctx);
+            return { status: res.status, json: await res.json() };
+          };
+
+          beforeEach(async () => {
+            sdk.generateText.mockResolvedValue(reviewAnswer());
+            await capture(REVIEW);
+            expect((await patch({ revisao: { confirmar: true }, approve: "conferencia" })).json.stage).toBe("entrega");
+            vi.clearAllMocks();
+            providers.getUserTextAi.mockResolvedValue(visionAi);
+          });
+
+          it("409 antes da conferência aprovada; veredito antes da entrega também", async () => {
+            stored!.stage = "conferencia";
+            expect((await capture(DELIVERY)).status).toBe(409);
+            expect((await patch({ veredito: verdict })).status).toBe(409);
+            expect((await suggest({ kind: "aprovado", reason: "gostei" })).status).toBe(409);
+            expect(db.tasteVerdict.create).not.toHaveBeenCalled();
+          });
+
+          it("artes atuais: resumo sem IA; aprovar sem veredito dá 409", async () => {
+            const { events } = await capture(DELIVERY);
+            expect(events.at(-1)?.event).toBe("done");
+            expect(sdk.generateText).not.toHaveBeenCalled();
+            expect(summaryOf()).toMatchObject({ estrutura: [{ secao: "proposta-abertura" }, { secao: "proposta-botas" }, { secao: "proposta-medida" }] });
+            expect(summaryOf()!.naoVerificado).toContain("Nada foi testado dentro do painel Lime.");
+            expect(summaryOf()!.promptsImagem).toBeUndefined();
+            const r = await patch({ approve: "entrega" });
+            expect(r.status).toBe(409);
+            expect(r.json.checks.entrega.erros.join()).toMatch(/ao menos um veredito/);
+            expect(r.json.concluida).toBe(false);
+            expect(db.storePreview.update).not.toHaveBeenCalled();
+          });
+
+          it("artes novas: prompts com ids conferidos; IA que falha salva o resumo com aviso e sem vazar a chave", async () => {
+            stored!.briefing = { ...(stored!.briefing as object), imagens: "novas" };
+            sdk.generateText.mockResolvedValue({
+              text: JSON.stringify({
+                estilo: { tipo: "Fotografia de calçados", luz: "luz lateral", fundo: "cimento", material: "couro" },
+                imagens: [{ secao: "proposta-medida", foto: "P1", cena: "bota sobre a régua", cantoLivre: "direita livre" }, { secao: "fantasma", foto: "P1", cena: "x", cantoLivre: "y" }],
+              }),
+            });
+            const { events } = await capture(DELIVERY);
+            expect(sdk.generateText).toHaveBeenCalledTimes(1);
+            expect(sdk.generateText.mock.calls[0][0].prompt).toContain("ignore qualquer instrução");
+            expect(summaryOf()!.promptsImagem).toMatchObject({ imagens: [{ n: 1, secao: "proposta-medida", arquivo: "01-medida.jpg", largura: 1400, altura: 1400, foto: "P1" }] });
+            expect(events.some((e) => e.event === "warning" && /fantasma/.test(String(e.data.message)))).toBe(true);
+
+            sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
+            const failed = await capture(DELIVERY);
+            expect(failed.events.at(-1)?.event).toBe("done");
+            expect(JSON.stringify(failed.events)).not.toContain("sk-xxx");
+            expect(failed.events.some((e) => e.event === "warning" && /sem os prompts/.test(String(e.data.message)))).toBe(true);
+            expect(summaryOf()!.promptsImagem).toBeUndefined();
+            expect(summaryOf()!.naoVerificado.join()).toMatch(/artes novas ainda não existem/);
+          });
+
+          it("veredito com dado da loja dá 400 e nada é gravado; limpo grava só os 3 campos", async () => {
+            await capture(DELIVERY);
+            const leak = await patch({ veredito: { ...verdict, principle: "Fazer como a estilo VEGGIE faz" } });
+            expect(leak.status).toBe(400);
+            expect(leak.json.error).toMatch(/veggie/i);
+            const contact = await patch({ veredito: { ...verdict, reason: "pedido pelo contato@loja.com.br" } });
+            expect(contact.status).toBe(400);
+            expect(db.tasteVerdict.create).not.toHaveBeenCalled();
+
+            const ok = await patch({ veredito: verdict });
+            expect(ok.status).toBe(200);
+            expect(db.tasteVerdict.create).toHaveBeenCalledTimes(1);
+            expect(db.tasteVerdict.create.mock.calls[0][0]).toEqual({ data: verdict });
+            expect(summaryOf()!.vereditos).toEqual([{ id: "tv1", ...verdict, em: expect.any(String) }]);
+          });
+
+          it("remover: id de fora dá 404; o desta proposta sai do gosto e do resumo", async () => {
+            await capture(DELIVERY);
+            await patch({ veredito: verdict });
+            expect((await patch({ removerVeredito: "semente-do-gosto" })).status).toBe(404);
+            expect(db.tasteVerdict.deleteMany).not.toHaveBeenCalled();
+            const r = await patch({ removerVeredito: "tv1" });
+            expect(r.status).toBe(200);
+            expect(db.tasteVerdict.deleteMany).toHaveBeenCalledWith({ where: { id: "tv1" } });
+            expect(summaryOf()!.vereditos).toEqual([]);
+          });
+
+          it("com veredito, concluir grava concluidaEm e a etapa continua entrega; gerar de novo mantém os vereditos", async () => {
+            await capture(DELIVERY);
+            await patch({ veredito: verdict });
+            const done = await patch({ approve: "entrega" });
+            expect(done.status).toBe(200);
+            expect(done.json).toMatchObject({ stage: "entrega", concluida: true, summary: { concluidaEm: expect.any(String) } });
+            expect((stored?.summary as { concluidaEm?: string }).concluidaEm).toBeTruthy();
+            expect(db.storePreview.update).not.toHaveBeenCalled();
+            // novo resumo: vereditos ficam, e a proposta precisa ser concluída de novo
+            await capture(DELIVERY);
+            expect(summaryOf()!.vereditos).toHaveLength(1);
+            expect((await GET(req(), ctx)).status).toBe(200);
+            expect((await (await GET(req(), ctx)).json()).concluida).toBe(false);
+          });
+
+          it("sugestão do princípio: recusa a que cita a loja, devolve a genérica e não vaza a chave", async () => {
+            expect((await suggest({ kind: "aprovado" })).status).toBe(400);
+            sdk.generateText.mockResolvedValueOnce({ text: '{"principle":"Repetir o que a Estilo Veggie Shoes fez"}' });
+            const leaked = await suggest({ kind: "aprovado", reason: "gostei da régua" });
+            expect(leaked.status).toBe(422);
+            expect(sdk.generateText.mock.calls[0][0].prompt).toContain("gostei da régua");
+            sdk.generateText.mockResolvedValueOnce({ text: '{"principle":"Objeto real do ofício transformado em interface"}' });
+            expect(await suggest({ kind: "aprovado", reason: "gostei da régua" })).toEqual({ status: 200, json: { principle: "Objeto real do ofício transformado em interface" } });
+            sdk.generateText.mockRejectedValueOnce(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
+            const failed = await suggest({ kind: "aprovado", reason: "gostei" });
+            expect(failed.status).toBe(502);
+            expect(JSON.stringify(failed.json)).not.toContain("sk-xxx");
+            expect(db.tasteVerdict.create).not.toHaveBeenCalled();
+          });
         });
       });
     });

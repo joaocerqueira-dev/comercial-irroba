@@ -7,6 +7,8 @@ import { inventedPhrases } from "@/lib/proposal/identity";
 import { PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
 import { BriefingSchema, OPENING_IDS, PROMISE_TYPES, VoiceSchema, type Identity } from "@/lib/proposal/schemas";
 import { advance, checkStages, isReached, READY_STAGES, STAGE_LABELS } from "@/lib/proposal/stages";
+import { tasteContext } from "@/lib/proposal/summary";
+import { loadTaste, TASTE_KINDS, tasteLeaks } from "@/lib/proposal/taste";
 import { loadWorkflow, saveWorkflow, workflowView, type Workflow } from "@/lib/proposal/workflow";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -38,6 +40,12 @@ const Body = z.object({
   revisao: z
     .object({ confirmar: z.literal(true).optional(), nota: z.string().max(1000).optional(), contestacao: z.string().max(1000).optional() })
     .optional(),
+  /** Veredito de gosto: global, por isso nada do lojista. O motivo é o que o usuário disse. */
+  veredito: z
+    .object({ kind: z.enum(TASTE_KINDS), principle: z.string().trim().min(3).max(300), reason: z.string().trim().min(2).max(500) })
+    .optional(),
+  /** Id de um veredito registrado por esta proposta. */
+  removerVeredito: z.string().min(1).max(60).optional(),
   approve: z.enum(READY_STAGES).optional(),
 });
 
@@ -144,6 +152,35 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     patch.review = review;
   }
 
+  if (body.veredito || body.removerVeredito) {
+    if (!isReached(current.stage, "entrega") || !current.summary) {
+      return NextResponse.json({ error: "Gere o resumo da entrega antes de registrar o gosto." }, { status: 409 });
+    }
+    let vereditos = current.summary.vereditos;
+    if (body.removerVeredito) {
+      const id = body.removerVeredito;
+      // Só o que esta proposta registrou: as sementes do gosto e os vereditos de outras propostas ficam
+      if (!vereditos.some((v) => v.id === id)) return NextResponse.json({ error: "Veredito não encontrado nesta proposta." }, { status: 404 });
+      await prisma.tasteVerdict.deleteMany({ where: { id } });
+      vereditos = vereditos.filter((v) => v.id !== id);
+    }
+    if (body.veredito) {
+      const { kind, principle, reason } = body.veredito;
+      const leaks = tasteLeaks(`${principle}\n${reason}`, tasteContext(current, current.extracted ?? null));
+      if (leaks.length) {
+        return NextResponse.json(
+          { error: `O veredito cita dado da loja: ${leaks.slice(0, 3).join(", ")}. O gosto vale para todas as propostas; escreva sem nome, produto, endereço ou contato.`, vazamentos: leaks },
+          { status: 400 },
+        );
+      }
+      // A tabela vazia é semeada com o gosto da skill antes do primeiro veredito novo
+      await loadTaste(prisma).catch(() => undefined);
+      const row = await prisma.tasteVerdict.create({ data: { kind, principle, reason } });
+      vereditos = [...vereditos, { id: row.id, kind, principle, reason, em: new Date().toISOString() }];
+    }
+    patch.summary = { ...current.summary, vereditos };
+  }
+
   let saved = await saveWorkflow(p.id, current, patch);
   if (body.approve) {
     if (!isReached(saved.stage, body.approve)) {
@@ -151,7 +188,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     }
     const { erros } = checkStages(saved)[body.approve];
     if (erros.length) return NextResponse.json({ error: "A etapa ainda tem pendências.", ...workflowView(saved) }, { status: 409 });
-    saved = await saveWorkflow(p.id, saved, { stage: advance(saved.stage, body.approve) });
+    // Aprovar a entrega conclui a proposta: a etapa continua "entrega"
+    const done = body.approve === "entrega" && saved.summary ? { summary: { ...saved.summary, concluidaEm: new Date().toISOString() } } : {};
+    saved = await saveWorkflow(p.id, saved, { stage: advance(saved.stage, body.approve), ...done });
   }
   return NextResponse.json(workflowView(saved));
 }

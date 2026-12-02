@@ -219,6 +219,63 @@ describe("ProposalWizard", () => {
     expect(sent()).toEqual({ revisao: { nota: "", contestacao: "a abertura é outra" }, approve: "conferencia" });
   });
 
+  it("entrega: selo de concluída, resumo em .md, veredito com sugestão e remover", async () => {
+    const summary = {
+      homeStamp: "a:b", geradoEm: "2026-12-02T12:00:00Z",
+      estrutura: [{ secao: "proposta-abertura", recurso: "Conteúdo HTML 100%", titulo: "Bota" }],
+      paleta: [{ id: "C1", hex: "#FFFFFF", papel: "Fundo" }], fonte: { titulo: "Archivo", motivo: "logo grotesco" },
+      menu: { ordem: ["Botas"], criar: [] }, promessas: [], naoVerificado: ["Nada foi testado dentro do painel Lime."],
+      promptsImagem: {
+        estilo: "Fotografia. Sem texto, sem logotipos inventados, sem marca d'água.",
+        imagens: [{ n: 1, secao: "proposta-abertura", bloco: "Bota", arquivo: "01-abertura.jpg", orientacao: "horizontal" as const, proporcao: "3:2" as const, largura: 1800, altura: 1200, cena: "Bota.", cantoLivre: "Topo livre." }],
+      },
+      vereditos: [{ id: "tv1", kind: "aprovado" as const, principle: "Régua real como interface", reason: "gostei", em: "2026-12-02" }],
+      concluidaEm: "2026-12-02T15:00:00Z",
+    };
+    const view = { ...make({ stage: "entrega", identity }), summary, concluida: true };
+    render(<ProposalWizard previewId="p1" storeName="Loja" sourceUrl="https://loja.com.br" hasTextAi initial={view} />);
+    expect(screen.getByText(/Concluída em 02\/12/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Resumo da entrega" }).textContent).toContain("Nada foi testado dentro do painel Lime.");
+    expect(screen.getByText(/01-abertura\.jpg/)).toBeTruthy();
+
+    const created: Blob[] = [];
+    const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = vi.fn((b: Blob) => (created.push(b), "blob:x"));
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("Prompts das imagens (ChatGPT) - Loja.md");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Baixar prompts (.md)" }));
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+    expect(created[0].type).toMatch(/text\/markdown/);
+    const md = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(created[0]);
+    });
+    expect(md).toContain("## 01 · Bota — `01-abertura.jpg`");
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:x"));
+    Object.assign(URL, { createObjectURL: original.create, revokeObjectURL: original.revoke });
+
+    fireEvent.change(screen.getByLabelText(/Motivo, com as suas palavras/), { target: { value: "achei genérico" } });
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ principle: "Blocos de biblioteca sem identidade" }) });
+    fireEvent.click(screen.getByRole("button", { name: /Sugerir/ }));
+    await waitFor(() => expect((screen.getByLabelText(/Princípio/) as HTMLTextAreaElement).value).toBe("Blocos de biblioteca sem identidade"));
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/previews/p1/workflow/verdict");
+    fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "reprovado" } });
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => view });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar veredito" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(sent()).toEqual({ veredito: { kind: "reprovado", principle: "Blocos de biblioteca sem identidade", reason: "achei genérico" } });
+
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => view });
+    fireEvent.click(screen.getByRole("button", { name: /Remover veredito: Régua real/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(sent()).toEqual({ removerVeredito: "tv1" });
+  });
+
   it("todo campo tem rótulo", () => {
     for (const v of [make(), make({ identity }), make({ stage: "referencias", identity }), make({ stage: "identidade", identity, voice: { frases: [] } })]) {
       const { container, unmount } = mount(v);

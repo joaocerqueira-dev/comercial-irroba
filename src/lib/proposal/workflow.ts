@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { prisma } from "@/lib/db";
 import { storeFacts, type StoreFact } from "@/lib/ai/identity-analyst";
 import { parseStoredBlueprint } from "@/lib/previews/repository";
-import { ExtractedStoreDataSchema, type StoreBlueprint } from "@/lib/types/blueprint";
+import { ExtractedStoreDataSchema, type ExtractedStoreData, type StoreBlueprint } from "@/lib/types/blueprint";
 import { homeView } from "./home";
 import { loadHistory } from "./history";
 import { draftFromPlan, planIds } from "./plan-draft";
@@ -15,7 +15,10 @@ export interface Workflow extends WorkflowData {
   /** Da proposta (StorePreview), não gravados aqui. */
   storeName: string;
   slug: string;
+  sourceUrl?: string;
   blueprint: StoreBlueprint | null;
+  /** Dados extraídos da loja (servidor apenas: nunca vão para a tela). */
+  extracted?: ExtractedStoreData | null;
   /** Fatos citáveis da loja (F1, F2…), os mesmos que a IA da identidade viu. */
   facts: StoreFact[];
 }
@@ -50,6 +53,8 @@ export async function loadWorkflow(previewId: string): Promise<Workflow> {
     firstProject,
     storeName: preview?.storeName ?? "",
     slug: preview?.slug ?? "",
+    sourceUrl: preview?.sourceUrl ?? "",
+    extracted: extracted.success ? extracted.data : null,
     blueprint: preview?.blueprint ? parseStoredBlueprint(preview.blueprint) : null,
     facts: identity ? storeFacts(identity, extracted.success ? extracted.data.products : [], preview?.sourceUrl ?? "") : [],
   };
@@ -83,10 +88,23 @@ export function workflowView(w: Workflow) {
   const review = w.review ?? null;
   const summary = w.summary ?? null;
   const ids = planIds(w, w.facts);
-  // A trava da entrega chega na fatia E; até lá, concluída é a entrega com a data gravada
-  const concluida = stage === "entrega" && Boolean(summary?.concluidaEm);
+  const checks = checkStages(w);
+  const concluida = isConcluded(stage, summary, checks.entrega);
   return {
     stage, briefing, identity, voice, references, plan, openings, review, summary, concluida, firstProject, storeName,
-    home: homeView(plan, w.blueprint, w.slug), planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w),
+    home: homeView(plan, w.blueprint, w.slug), planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks,
   };
+}
+
+/** Concluída: está na entrega, com a data gravada e sem erro na trava da entrega. */
+export function isConcluded(stage: WorkflowStage, summary: Workflow["summary"], entrega: { erros: string[] }): boolean {
+  return stage === "entrega" && Boolean(summary?.concluidaEm) && entrega.erros.length === 0;
+}
+
+/** Para o estúdio: a proposta deste preview está concluída? Só carrega tudo quando pode estar. */
+export async function isProposalDone(previewId: string): Promise<boolean> {
+  const row = await prisma.proposalWorkflow.findUnique({ where: { previewId }, select: { stage: true, summary: true } });
+  if (row?.stage !== "entrega" || !read(SummarySchema, row.summary)?.concluidaEm) return false;
+  const w = await loadWorkflow(previewId);
+  return isConcluded(w.stage, w.summary, checkStages(w).entrega);
 }

@@ -66,3 +66,125 @@ export async function loadTaste(db: TasteDb): Promise<TasteEntry[]> {
     .filter((r): r is typeof r & { kind: TasteKind } => (TASTE_KINDS as readonly string[]).includes(r.kind))
     .map(({ kind, principle, reason }) => ({ kind, principle, reason }));
 }
+
+// ---------------------------------------------------------------------------
+// Vazamento de dado do lojista no gosto (o gosto é global e vai para todas as propostas)
+// ---------------------------------------------------------------------------
+
+/** O que a proposta sabe da loja e não pode entrar num veredito. */
+export interface TasteLeakContext {
+  storeName?: string;
+  slug?: string;
+  sourceUrl?: string;
+  /** Títulos dos produtos lidos. */
+  produtos?: ReadonlyArray<string>;
+  /** Redes da identidade e contatos (URL ou @perfil). */
+  redes?: ReadonlyArray<string>;
+  /** Frases da voz da loja. */
+  voz?: ReadonlyArray<string>;
+}
+
+/** Palavras do nome que qualquer loja tem: bloqueá-las barraria quase todo princípio. */
+const GENERIC_NAME_WORDS = new Set(["loja", "lojas", "store", "shop", "oficial", "online", "brasil", "moda", "modas", "casa", "comercio", "virtual", "boutique"]);
+const VOICE_RUN = 5;
+
+/** Sem acento, minúsculo, só letras, números e espaço. */
+export function foldText(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9@]+/g, " ")
+    .trim();
+}
+
+const words = (s: string) => foldText(s).split(" ").filter(Boolean);
+const containsPhrase = (hay: string, needle: string) => Boolean(needle) && ` ${hay} `.includes(` ${needle} `);
+
+function hostOf(url: string | undefined): string {
+  if (!url) return "";
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/** "@perfil" de uma URL de rede (instagram.com/perfil) ou de um "@perfil" solto. */
+function handleOf(raw: string): string {
+  const at = /@([a-z0-9_.]{2,})/i.exec(raw);
+  if (at) return at[1].toLowerCase();
+  if (!/[/.]/.test(raw)) return raw.trim().toLowerCase();
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return (u.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+const PATTERNS: ReadonlyArray<[RegExp, string]> = [
+  [/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i, "e-mail"],
+  [/\bhttps?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(?:com|net|org|store|shop|io|app|site|loja)(?:\.[a-z]{2})?\b/i, "endereço"],
+  [/(?:^|[\s(])@[a-z0-9_.]{2,}/i, "@perfil"],
+  [/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/, "CNPJ"],
+  [/(?:\+?55\s?)?\(?\b\d{2}\)?\s?9?\d{4}[-.\s]?\d{4}\b/, "telefone"],
+];
+
+/**
+ * Termos do lojista que aparecem no texto (vazio: pode ir para o gosto). Compara sem acento
+ * e sem maiúscula: nome da loja e suas palavras de 4+ letras, slug, host e marca do site,
+ * URL, e-mail, @perfil, telefone, CNPJ, nomes de produto, redes e 5 palavras seguidas da voz.
+ */
+export function tasteLeaks(text: string, ctx: TasteLeakContext): string[] {
+  const out = new Set<string>();
+  const folded = foldText(text);
+  if (!folded) return [];
+
+  for (const [re, label] of PATTERNS) {
+    const m = re.exec(text);
+    if (m) out.add(`${label} ${m[0].trim()}`);
+  }
+
+  const name = foldText(ctx.storeName ?? "");
+  if (name && containsPhrase(folded, name)) out.add(ctx.storeName!.trim());
+  for (const w of words(ctx.storeName ?? "")) {
+    if (w.length >= 4 && !GENERIC_NAME_WORDS.has(w) && containsPhrase(folded, w)) out.add(w);
+  }
+
+  const host = hostOf(ctx.sourceUrl);
+  const brand = host.split(".")[0] ?? "";
+  const compact = folded.replace(/\s+/g, "");
+  // Marca do domínio: junta ("gatofeliz") só a partir de 6 letras, para não pegar pedaço de palavra
+  if (brand.length >= 4 && !GENERIC_NAME_WORDS.has(brand) && (containsPhrase(folded, brand) || (brand.length >= 6 && compact.includes(brand)))) out.add(brand);
+  if (host && folded.includes(foldText(host))) out.add(host);
+  const slug = foldText((ctx.slug ?? "").replace(/-[a-z0-9]{4,}$/i, ""));
+  if (slug.length >= 4 && containsPhrase(folded, slug)) out.add(slug);
+
+  for (const p of ctx.produtos ?? []) {
+    const t = foldText(p);
+    if (t.length >= 6 && t.includes(" ") && containsPhrase(folded, t)) out.add(p.trim());
+  }
+
+  for (const r of ctx.redes ?? []) {
+    const h = handleOf(r).replace(/[^a-z0-9]/g, "");
+    if (h.length >= 4 && !GENERIC_NAME_WORDS.has(h) && (containsPhrase(folded, h) || (h.length >= 6 && compact.includes(h)))) out.add(`@${h}`);
+  }
+
+  const textRuns = new Set<string>();
+  const tw = words(text);
+  for (let i = 0; i + VOICE_RUN <= tw.length; i++) textRuns.add(tw.slice(i, i + VOICE_RUN).join(" "));
+  if (textRuns.size) {
+    for (const f of ctx.voz ?? []) {
+      const fw = words(f);
+      for (let i = 0; i + VOICE_RUN <= fw.length; i++) {
+        const run = fw.slice(i, i + VOICE_RUN).join(" ");
+        if (textRuns.has(run)) {
+          out.add(`frase da loja "${run}"`);
+          break;
+        }
+      }
+    }
+  }
+  return [...out];
+}
