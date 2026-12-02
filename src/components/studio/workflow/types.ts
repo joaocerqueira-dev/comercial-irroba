@@ -1,5 +1,6 @@
 import type { CheckResult } from "@/lib/proposal/plan-check";
-import type { Briefing, Identity, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
+import type { PlanDraft, PlanIds } from "@/lib/proposal/plan-draft";
+import type { Briefing, Identity, Plan, References, Voice, WorkflowStage } from "@/lib/proposal/schemas";
 import type { ReadyStage } from "@/lib/proposal/stages";
 
 /** Resposta de /api/previews/[id]/workflow. */
@@ -9,6 +10,11 @@ export interface WorkflowView {
   identity: Identity | null;
   voice: Voice | null;
   references: References | null;
+  plan: Plan | null;
+  /** O que o plano pode apontar (voz:N, F*, R*, C*, P*, pedidos), já com o texto. */
+  planIds: PlanIds;
+  /** O plano gravado, de volta em ids, para a tela editar. */
+  planDraft: PlanDraft | null;
   checks: Record<ReadyStage, CheckResult>;
 }
 
@@ -21,6 +27,7 @@ export interface WorkflowPatch {
     promessas?: Array<{ tipo: Identity["promessas"][number]["tipo"]; decisao: string }>;
   };
   escolha?: { esqueleto: string; itens: string[]; observacao?: string };
+  plano?: PlanDraft;
   approve?: ReadyStage;
 }
 

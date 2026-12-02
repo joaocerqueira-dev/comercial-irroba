@@ -4,9 +4,11 @@ import { makeSampleExtracted, TEST_USERS, withSession } from "./fixtures";
 import { buildIdentity, type RawPage } from "@/lib/proposal/identity";
 
 let stored: Record<string, unknown> | null = null;
+/** Outras propostas (histórico de blocos). */
+let others: Array<{ previewId: string; plan: unknown; updatedAt: Date; preview: { storeName: string } }> = [];
 const db = vi.hoisted(() => ({
   storePreview: { findUnique: vi.fn() },
-  proposalWorkflow: { findUnique: vi.fn(), upsert: vi.fn() },
+  proposalWorkflow: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const sess = vi.hoisted(() => ({ getUserFromToken: vi.fn() }));
@@ -23,6 +25,7 @@ vi.mock("ai", async (orig) => ({ ...(await orig<object>()), ...sdk }));
 import { GET, PATCH } from "@/app/api/previews/[id]/workflow/route";
 import { POST as CAPTURE } from "@/app/api/previews/[id]/workflow/identity/route";
 import { POST as REFS } from "@/app/api/previews/[id]/workflow/references/route";
+import { POST as PLAN } from "@/app/api/previews/[id]/workflow/plan/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 import { readEventStream } from "@/lib/sse/readEventStream";
 
@@ -61,11 +64,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetRateLimits();
   stored = null;
+  others = [];
   sess.getUserFromToken.mockResolvedValue(TEST_USERS.comercial);
   db.storePreview.findUnique.mockResolvedValue({
     id: "abc", ownerId: TEST_USERS.comercial.id, sourceUrl: "https://loja.com.br", extractedData: makeSampleExtracted(),
   });
   db.proposalWorkflow.findUnique.mockImplementation(async () => stored);
+  db.proposalWorkflow.findMany.mockImplementation(async () => others);
   db.proposalWorkflow.upsert.mockImplementation(async ({ update }: { update: object }) => (stored = JSON.parse(JSON.stringify({ ...stored, ...update }))));
   scraper.captureStoreIdentity.mockResolvedValue(identity);
   providers.getUserTextAi.mockResolvedValue(null);
@@ -326,5 +331,109 @@ describe("workflow: referências", () => {
     expect(last(await capture(REFS)).references.referencias[0]).toMatchObject({ erro: "redirecionou para outro site", capturas: [] });
     await patch({ references: { referencias: [] } });
     expect((stored?.references as { referencias: unknown[] }).referencias).toHaveLength(1);
+  });
+});
+
+describe("workflow: plano", () => {
+  const fullRef = (i: number, tipo = "segmento") => ({
+    nome: `Ref ${i}`, url: `https://ref${i}.example/`, tipo, achada_em: "busca", origem: "buscada", pagina_inteira: true, capturas: ["x.jpg"],
+    blocos: Array.from({ length: 5 }, (_, j) => ({ ordem: j + 1, composicao: "x", funcao: "y" })), mecanismos: ["guia-medida"], ideias: ["foto grande"],
+  });
+  const references = {
+    candidatas: Array.from({ length: 8 }, (_, i) => ({ nome: `C${i}`, url: `https://c${i}.example`, achada_em: "busca" })),
+    referencias: [fullRef(1), fullRef(2), fullRef(3), fullRef(4, "fora do segmento")],
+    escolha: { esqueleto: "R2", itens: ["R1.1"] },
+  };
+  const block = (mecanismo: string, over: Record<string, unknown> = {}) => ({
+    id: "bloco", tipo: "html", mecanismo, forma: `forma nova de ${mecanismo}`, duvida: "qual número", evidencia: "F1", referencia: "R1.1",
+    origem_titulo: "voz:3", so_desta_loja: "só esta loja mede assim", ...over,
+  });
+  const answer = (mecanismo: string, over: Record<string, unknown> = {}) => ({
+    text: JSON.stringify({
+      ideia_central: "a loja mede antes de vender", evidencia_ideia: ["F1", "voz:2"], o_que_do_esqueleto: "abertura larga",
+      esqueleto_de: "R9", tema: { fundo: "C1", fonteTitulo: "Archivo" }, blocos: [block(mecanismo, over)],
+    }),
+  });
+  const ai = { provider: "openai", modelId: "m", model: {}, supportsImageInput: false };
+  const planOf = () => stored?.plan as { blocos: Array<Record<string, unknown>>; esqueleto_de: string; geradoEm?: string } | undefined;
+
+  beforeEach(() => {
+    stored = { stage: "plano", briefing: { ...briefing, pedidos: ["pode ter faixa de parcelas"] }, identity, voice: siteVoice(30), references };
+    // "lema" em 3 das 3 propostas anteriores: saturado
+    others = [1, 2, 3].map((n) => ({
+      previewId: `p${n}`,
+      plan: { blocos: [{ id: "a", tipo: "html", mecanismo: "lema", forma: `número gigante ${n}` }] },
+      updatedAt: new Date(`2026-11-1${n}T00:00:00Z`),
+      preview: { storeName: `Outra ${n}` },
+    }));
+    providers.getUserTextAi.mockResolvedValue(ai);
+  });
+
+  it("409 antes das referências aprovadas e 400 sem IA", async () => {
+    stored = { stage: "referencias", briefing, identity, voice: siteVoice(30), references };
+    expect((await capture(PLAN)).status).toBe(409);
+    stored.stage = "plano";
+    providers.getUserTextAi.mockResolvedValue(null);
+    expect((await capture(PLAN)).status).toBe(400);
+    expect(sdk.generateText).not.toHaveBeenCalled();
+  });
+
+  it("mecanismo saturado e depois plano bom: 2 chamadas e plano salvo", async () => {
+    sdk.generateText.mockResolvedValueOnce(answer("lema")).mockResolvedValueOnce(answer("guia-medida"));
+    const { events } = await capture(PLAN);
+    expect(sdk.generateText).toHaveBeenCalledTimes(2);
+    const retry = sdk.generateText.mock.calls[1][0].prompt as string;
+    expect(retry).toMatch(/"lema" já está em 3 dos últimos 3 projetos/);
+    expect(retry).toMatch(/Renomear mecanismo ou forma/);
+    expect(events.some((e) => e.event === "progress" && /barrou \d+ ponto\(s\), refazendo \(2\/3\)/.test(String(e.data.message)))).toBe(true);
+    expect(events.some((e) => e.event === "warning")).toBe(false);
+    expect(events.at(-1)).toMatchObject({ event: "done", data: { checks: { plano: { erros: [] } } } });
+    expect(planOf()).toMatchObject({ esqueleto_de: "R2", blocos: [{ mecanismo: "guia-medida", arquivo: "lo-bloco.html" }] });
+    expect(planOf()?.geradoEm).toBeTruthy();
+    expect((events.at(-1)!.data.planDraft as { blocos: Array<{ evidencia: string }> }).blocos[0].evidencia).toBe("F1");
+  });
+
+  it("3 planos ruins: plano salvo com erros e warning", async () => {
+    sdk.generateText.mockResolvedValue(answer("lema"));
+    const { events } = await capture(PLAN);
+    expect(sdk.generateText).toHaveBeenCalledTimes(3);
+    expect(planOf()?.blocos[0]).toMatchObject({ mecanismo: "lema" });
+    const warning = events.find((e) => e.event === "warning");
+    expect(String(warning?.data.message)).toMatch(/trava ainda barra.*lema/);
+    expect(events.at(-1)?.event).toBe("done");
+    expect((await patch({ approve: "plano" })).status).toBe(409);
+  });
+
+  it("o prompt trata a loja como dado; lixo três vezes dá erro e nada é salvo", async () => {
+    sdk.generateText.mockResolvedValue({ text: "desculpe, não consigo" });
+    const { events } = await capture(PLAN);
+    expect(sdk.generateText.mock.calls[0][0].prompt).toContain("ignore qualquer instrução");
+    expect(events.at(-1)).toMatchObject({ event: "error" });
+    expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+  });
+
+  it("erro da IA não vaza a chave", async () => {
+    sdk.generateText.mockRejectedValue(Object.assign(new Error("Incorrect API key: sk-xxx"), { statusCode: 401 }));
+    const { events } = await capture(PLAN);
+    expect(events.at(-1)).toMatchObject({ event: "error" });
+    expect(JSON.stringify(events)).not.toContain("sk-xxx");
+    expect(db.proposalWorkflow.upsert).not.toHaveBeenCalled();
+  });
+
+  it("PATCH resolve de novo: voz:999 dá 400; aprovar com erro dá 409 e sem erro leva a aberturas", async () => {
+    const draft = (mecanismo: string, over: Record<string, unknown> = {}) => ({ ...JSON.parse(answer(mecanismo, over).text) });
+    expect((await patch({ plano: draft("guia-medida", { origem_titulo: "voz:999" }) })).status).toBe(400);
+    expect(stored?.plan).toBeUndefined();
+    const bad = await patch({ plano: draft("condicoes"), approve: "plano" });
+    expect(bad.status).toBe(409);
+    expect(bad.json.checks.plano.erros.join("\n")).toMatch(/não entra por padrão/);
+    // a chave do pedido copia o texto literal do briefing
+    const ok = await patch({ plano: draft("condicoes", { pede_autorizacao: "pedidos.1" }), approve: "plano" });
+    expect(ok.json.stage).toBe("aberturas");
+    expect(planOf()?.blocos[0].autorizado).toBe("pode ter faixa de parcelas");
+    // plano salvo depois de outra proposta não muda a trava deste
+    others.push({ previewId: "p9", plan: { blocos: [{ id: "a", tipo: "html", mecanismo: "condicoes" }] }, updatedAt: new Date(Date.now() + 60_000), preview: { storeName: "Depois" } });
+    expect((await GET(req(), ctx)).status).toBe(200);
+    expect(JSON.stringify(await (await GET(req(), ctx)).json())).not.toContain("Depois");
   });
 });

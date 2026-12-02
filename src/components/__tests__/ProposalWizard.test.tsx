@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProposalWizard } from "@/components/studio/workflow/ProposalWizard";
 import type { WorkflowView } from "@/components/studio/workflow/types";
+import { planIds } from "@/lib/proposal/plan-draft";
 import { checkStages } from "@/lib/proposal/stages";
 import { buildIdentity } from "@/lib/proposal/identity";
 
 const fetchMock = vi.fn();
 const make = (over: Partial<WorkflowView> = {}): WorkflowView => {
-  const v = { stage: "briefing" as const, briefing: null, identity: null, voice: null, references: null, ...over };
-  return { ...v, checks: checkStages(v) };
+  const v = { stage: "briefing" as const, briefing: null, identity: null, voice: null, references: null, plan: null, ...over };
+  return { planIds: planIds(v, []), planDraft: null, ...v, checks: checkStages({ ...v, history: [], firstProject: true }) };
 };
 const identity = buildIdentity(
   [{
@@ -114,6 +115,27 @@ describe("ProposalWizard", () => {
       identity: { fotos: [{ url: "https://cdn/a.jpg", classe: "B" }] },
       voice: { frases: [{ id: 1, origem: "site" }, { id: 2, frase: "oi amiga", origem: "manual" }, { id: 3, frase: "tudo bom" }] },
     });
+  });
+
+  it("plano: edita blocos por ids, salva o rascunho e o pedido do briefing vira opção de autorização", async () => {
+    const draft = {
+      ideia_central: "mede antes de vender", evidencia_ideia: [], o_que_do_esqueleto: "", autorizado_mais_blocos: "",
+      tema: { fundo: "", texto: "", primaria: "", secundaria: "", botao: "", fonteTitulo: "", fonteTexto: "", motivoFonte: "" },
+      blocos: [
+        { id: "a", tipo: "banner", mecanismo: "", parecido_com: "", forma: "", duvida: "", evidencia: "", referencia: "", titulo: "", origem_titulo: "sem-titulo", so_desta_loja: "", pede_autorizacao: "" },
+        { id: "b", tipo: "html", mecanismo: "condicoes", parecido_com: "", forma: "", duvida: "", evidencia: "", referencia: "", titulo: "", origem_titulo: "", so_desta_loja: "", pede_autorizacao: "" },
+      ],
+    };
+    mount(make({ stage: "plano", identity, briefing: { pedidos: ["quero as parcelas"] }, planDraft: draft }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Subir bloco" })[1]);
+    const auth = screen.getAllByLabelText(/Pedido do cliente que autoriza/)[0] as HTMLSelectElement;
+    fireEvent.change(auth, { target: { value: "pedidos.1" } });
+    fireEvent.click(screen.getByLabelText(/#FFFFFF/, { selector: "[name=cor-fundo]" }));
+    fetchMock.mockResolvedValue({ ok: true, json: async () => make({ stage: "plano", identity }) });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent().plano.blocos.map((b: { id: string }) => b.id)).toEqual(["b", "a"]);
+    expect(sent().plano).toMatchObject({ tema: { fundo: "C1" }, blocos: [{ pede_autorizacao: "pedidos.1" }, { pede_autorizacao: "" }] });
   });
 
   it("todo campo tem rótulo", () => {

@@ -1,6 +1,6 @@
 /** Travas de cada etapa do modo Proposta Lime: uma etapa só libera a próxima sem erros. */
-import { checkReferences, checkVoice, has, type CheckResult } from "./plan-check";
-import { WORKFLOW_STAGES, type Briefing, type Identity, type References, type Voice, type WorkflowStage } from "./schemas";
+import { checkPlan, checkReferences, checkVoice, has, type CheckResult } from "./plan-check";
+import { WORKFLOW_STAGES, type Briefing, type HistoryEntry, type Identity, type Plan, type References, type Voice, type WorkflowStage } from "./schemas";
 
 export const STAGE_LABELS: Record<WorkflowStage, string> = {
   briefing: "Briefing",
@@ -14,7 +14,7 @@ export const STAGE_LABELS: Record<WorkflowStage, string> = {
 };
 
 /** Etapas que já têm tela. As demais chegam nas próximas entregas. */
-export const READY_STAGES = ["briefing", "identidade", "referencias"] as const;
+export const READY_STAGES = ["briefing", "identidade", "referencias", "plano"] as const;
 export type ReadyStage = (typeof READY_STAGES)[number];
 
 const REQUIRED_BRIEFING: ReadonlyArray<[keyof Briefing, string]> = [
@@ -34,6 +34,11 @@ export interface WorkflowData {
   identity: Identity | null;
   voice: Voice | null;
   references: References | null;
+  plan: Plan | null;
+  /** Propostas anteriores ao plano atual (não é gravado). */
+  history: HistoryEntry[];
+  /** Nenhuma outra proposta tem plano: histórico vazio não barra (não é gravado). */
+  firstProject: boolean;
 }
 
 export function checkBriefing(b: Briefing | null): CheckResult {
@@ -83,8 +88,30 @@ export function checkReferencesStage(refs: References | null): CheckResult {
   return out;
 }
 
+/** Trava do plano (checar_plano.py) e o esqueleto, que tem de ser o escolhido nas referências. */
+export function checkPlanStage(data: WorkflowData): CheckResult {
+  const out = checkPlan({
+    plan: data.plan,
+    voice: data.voice,
+    references: data.references,
+    history: data.history,
+    firstProject: data.firstProject,
+  });
+  const chosen = data.references?.escolha?.esqueleto;
+  if (data.plan && chosen && data.plan.esqueleto_de !== chosen) {
+    out.erros.push(`o esqueleto do plano (${data.plan.esqueleto_de ?? "nenhum"}) difere da escolha nas referências (${chosen}); salve ou gere o plano de novo`);
+  }
+  if (data.plan && !(data.plan.tema?.fundo && data.plan.tema.fonteTitulo)) out.avisos.push("Escolha a cor de fundo e a fonte do título do tema");
+  return out;
+}
+
 export function checkStages(data: WorkflowData): Record<ReadyStage, CheckResult> {
-  return { briefing: checkBriefing(data.briefing), identidade: checkIdentity(data), referencias: checkReferencesStage(data.references) };
+  return {
+    briefing: checkBriefing(data.briefing),
+    identidade: checkIdentity(data),
+    referencias: checkReferencesStage(data.references),
+    plano: checkPlanStage(data),
+  };
 }
 
 const index = (s: WorkflowStage) => WORKFLOW_STAGES.indexOf(s);

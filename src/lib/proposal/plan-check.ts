@@ -101,6 +101,34 @@ export function planToHistoryBlocks(plan: Plan): HistoryEntry["blocos"] {
   });
 }
 
+export interface HistoryUsage {
+  /** Os últimos HISTORY_WINDOW projetos, do mais antigo ao mais novo. */
+  recent: HistoryEntry[];
+  /** Em quantos dos projetos recentes cada mecanismo apareceu. */
+  usage: Map<string, number>;
+  /** Formas já usadas por mecanismo, com o projeto (histórico inteiro). */
+  forms: Map<string, Array<[forma: string, projeto: string]>>;
+}
+
+/** Contagem do histórico: a mesma para o prompt do plano e para a trava. */
+export function historyUsage(history: ReadonlyArray<HistoryEntry>): HistoryUsage {
+  const recent = [...history].sort((a, b) => a.data.localeCompare(b.data)).slice(-HISTORY_WINDOW);
+  const usage = new Map<string, number>();
+  for (const r of recent) {
+    for (const m of new Set(r.blocos.map((b) => b.mecanismo))) usage.set(m, (usage.get(m) ?? 0) + 1);
+  }
+  const forms = new Map<string, Array<[string, string]>>();
+  for (const r of history) {
+    for (const b of r.blocos) {
+      if (!b.forma) continue;
+      const list = forms.get(b.mecanismo) ?? [];
+      list.push([b.forma, r.projeto]);
+      forms.set(b.mecanismo, list);
+    }
+  }
+  return { recent, usage, forms };
+}
+
 export interface PlanCheckInput {
   plan: Plan | null | undefined;
   voice: Voice | null | undefined;
@@ -137,20 +165,7 @@ export function checkPlan(input: PlanCheckInput): CheckResult {
     out.erros.push("o usuário ainda não escolheu a abertura (abertura_escolhida)");
   }
 
-  const recent = [...input.history].sort((a, b) => a.data.localeCompare(b.data)).slice(-HISTORY_WINDOW);
-  const usage = new Map<string, number>();
-  for (const r of recent) {
-    for (const m of new Set(r.blocos.map((b) => b.mecanismo))) usage.set(m, (usage.get(m) ?? 0) + 1);
-  }
-  const forms = new Map<string, Array<[string, string]>>();
-  for (const r of input.history) {
-    for (const b of r.blocos) {
-      if (!b.forma) continue;
-      const list = forms.get(b.mecanismo) ?? [];
-      list.push([b.forma, r.projeto]);
-      forms.set(b.mecanismo, list);
-    }
-  }
+  const { recent, usage, forms } = historyUsage(input.history);
 
   const html = pl.blocos.filter((b) => b.tipo === "html");
   if (html.length > MAX_HTML && !has(pl.autorizado_mais_blocos)) {

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { inventedPhrases } from "@/lib/proposal/identity";
+import { PlanDraftSchema, resolveContext, resolvePlan } from "@/lib/proposal/plan-draft";
 import { BriefingSchema, PROMISE_TYPES, VoiceSchema, type Identity } from "@/lib/proposal/schemas";
 import { advance, checkStages, isReached, READY_STAGES, STAGE_LABELS } from "@/lib/proposal/stages";
 import { loadWorkflow, saveWorkflow, workflowView, type Workflow } from "@/lib/proposal/workflow";
@@ -29,6 +30,8 @@ const Body = z.object({
   escolha: z
     .object({ esqueleto: z.string().max(10), itens: z.array(z.string().max(10)).max(60), observacao: z.string().max(1000).optional() })
     .optional(),
+  /** Plano editado na tela, só com ids: o servidor resolve de novo. */
+  plano: PlanDraftSchema.optional(),
   approve: z.enum(READY_STAGES).optional(),
 });
 
@@ -102,6 +105,16 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (body.escolha) {
     if (!current.references) return NextResponse.json({ error: "Busque as referências antes de escolher." }, { status: 409 });
     patch.references = { ...current.references, escolha: body.escolha };
+  }
+
+  if (body.plano) {
+    if (!isReached(current.stage, "plano")) return NextResponse.json({ error: "Aprove as referências antes de editar o plano." }, { status: 409 });
+    // O briefing que vem junto (pedidos) já vale para as autorizações deste plano
+    const { plan, recusados } = resolvePlan(body.plano, resolveContext({ ...current, ...patch }));
+    if (recusados.length) {
+      return NextResponse.json({ error: `O plano aponta para algo que não existe ou não é permitido: ${recusados.slice(0, 3).join("; ")}.` }, { status: 400 });
+    }
+    patch.plan = { ...plan, geradoEm: current.plan?.geradoEm ?? new Date().toISOString(), abertura_escolhida: current.plan?.abertura_escolhida };
   }
 
   let saved = await saveWorkflow(p.id, current, patch);

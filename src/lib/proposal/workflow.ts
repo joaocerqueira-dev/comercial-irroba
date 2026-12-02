@@ -1,11 +1,19 @@
 /** Leitura e gravação do ProposalWorkflow (servidor). */
 import type { z } from "zod";
 import { prisma } from "@/lib/db";
-import { BriefingSchema, IdentitySchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
+import { storeFacts, type StoreFact } from "@/lib/ai/identity-analyst";
+import { ExtractedStoreDataSchema } from "@/lib/types/blueprint";
+import { loadHistory } from "./history";
+import { draftFromPlan, planIds } from "./plan-draft";
+import { BriefingSchema, IdentitySchema, PlanSchema, ReferencesSchema, VoiceSchema, WorkflowStageSchema, type WorkflowStage } from "./schemas";
 import { checkStages, settle, type WorkflowData } from "./stages";
 
 export interface Workflow extends WorkflowData {
   stage: WorkflowStage;
+  /** Da proposta (StorePreview), não gravados aqui. */
+  storeName: string;
+  /** Fatos citáveis da loja (F1, F2…), os mesmos que a IA da identidade viu. */
+  facts: StoreFact[];
 }
 
 function read<S extends z.ZodTypeAny>(schema: S, raw: unknown): z.output<S> | null {
@@ -14,13 +22,27 @@ function read<S extends z.ZodTypeAny>(schema: S, raw: unknown): z.output<S> | nu
 }
 
 export async function loadWorkflow(previewId: string): Promise<Workflow> {
-  const row = await prisma.proposalWorkflow.findUnique({ where: { previewId } });
+  const [row, preview] = await Promise.all([
+    prisma.proposalWorkflow.findUnique({ where: { previewId } }),
+    prisma.storePreview.findUnique({ where: { id: previewId }, select: { storeName: true, sourceUrl: true, extractedData: true } }),
+  ]);
+  const plan = read(PlanSchema, row?.plan);
+  const identity = read(IdentitySchema, row?.identity);
+  // O histórico para no momento em que o plano foi gerado: outra proposta salva depois não muda a trava deste
+  const generated = plan?.geradoEm ? new Date(plan.geradoEm) : undefined;
+  const { history, firstProject } = await loadHistory(prisma, previewId, generated && !isNaN(generated.getTime()) ? generated : undefined);
+  const extracted = ExtractedStoreDataSchema.safeParse(preview?.extractedData);
   return {
     stage: read(WorkflowStageSchema, row?.stage) ?? "briefing",
     briefing: read(BriefingSchema, row?.briefing),
-    identity: read(IdentitySchema, row?.identity),
+    identity,
     voice: read(VoiceSchema, row?.voice),
     references: read(ReferencesSchema, row?.references),
+    plan,
+    history,
+    firstProject,
+    storeName: preview?.storeName ?? "",
+    facts: identity ? storeFacts(identity, extracted.success ? extracted.data.products : [], preview?.sourceUrl ?? "") : [],
   };
 }
 
@@ -34,12 +56,18 @@ export async function saveWorkflow(previewId: string, current: Workflow, patch: 
     ...(patch.identity ? { identity: patch.identity as object } : {}),
     ...(patch.voice ? { voice: patch.voice as object } : {}),
     ...(patch.references ? { references: patch.references as object } : {}),
+    ...(patch.plan ? { plan: patch.plan as object } : {}),
   };
   await prisma.proposalWorkflow.upsert({ where: { previewId }, create: { previewId, ...data }, update: data });
   return next;
 }
 
-/** O que a tela recebe: estado e travas. */
+/**
+ * O que a tela recebe: estado, travas e os ids que o plano pode apontar.
+ * O histórico de outras propostas não vai para o navegador; só os avisos da trava.
+ */
 export function workflowView(w: Workflow) {
-  return { ...w, checks: checkStages(w) };
+  const { stage, briefing, identity, voice, references, plan, firstProject, storeName } = w;
+  const ids = planIds(w, w.facts);
+  return { stage, briefing, identity, voice, references, plan, firstProject, storeName, planIds: ids, planDraft: w.plan ? draftFromPlan(w.plan, ids) : null, checks: checkStages(w) };
 }

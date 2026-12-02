@@ -88,7 +88,7 @@ Responda APENAS com JSON: {"sites":[{"nome":"","url":"https://","tipo":"fora do 
 }
 
 /** Com busca ligada, alguns modelos escrevem antes do JSON: fica só o objeto. */
-function jsonPart(text: string): string {
+export function jsonPart(text: string): string {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   return start >= 0 && end > start ? text.slice(start, end + 1) : text;

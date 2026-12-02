@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
     delete: vi.fn(async () => ({ id: "abc", slug: "loja" })),
     deleteMany: vi.fn(async () => ({ count: 0 })),
   },
-  proposalWorkflow: { findUnique: vi.fn(async () => null), upsert: vi.fn(async () => ({})) },
+  proposalWorkflow: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []), upsert: vi.fn(async () => ({})) },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 const sess = vi.hoisted(() => ({ getUserFromToken: vi.fn() }));
@@ -54,6 +54,7 @@ import { POST as AI_IMAGE } from "@/app/api/previews/[id]/ai-image/route";
 import { POST as AI_HTML } from "@/app/api/previews/[id]/ai-html/route";
 import { GET as WF_GET, PATCH as WF_PATCH } from "@/app/api/previews/[id]/workflow/route";
 import { POST as WF_REFS } from "@/app/api/previews/[id]/workflow/references/route";
+import { POST as WF_PLAN } from "@/app/api/previews/[id]/workflow/plan/route";
 import { POST as WF_IDENTITY } from "@/app/api/previews/[id]/workflow/identity/route";
 import { resetRateLimits } from "@/lib/net/rate-limit";
 
@@ -87,6 +88,7 @@ const routes: [string, Handler, unknown][] = [
   ["PATCH workflow", WF_PATCH, { briefing: { publico: "x" } }],
   ["POST workflow/identity", WF_IDENTITY, undefined],
   ["POST workflow/references", WF_REFS, undefined],
+  ["POST workflow/plan", WF_PLAN, undefined],
 ];
 
 beforeEach(() => {

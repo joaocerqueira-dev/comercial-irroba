@@ -8,6 +8,7 @@ import { isReached, READY_STAGES, STAGE_LABELS, type ReadyStage } from "@/lib/pr
 import { BriefingStep } from "./BriefingStep";
 import { IdentityStep } from "./IdentityStep";
 import { Preparation } from "./Preparation";
+import { PlanStep } from "./PlanStep";
 import { Notices } from "./ProgressBar";
 import { ReferencesStep } from "./ReferencesStep";
 import type { WorkflowPatch, WorkflowView } from "./types";
@@ -177,9 +178,23 @@ export function ProposalWizard({ previewId, storeName, sourceUrl, hasTextAi, ini
               }}
             />
           )}
+          {!preparing && open === "plano" && (
+            <PlanStep
+              previewId={previewId}
+              view={view}
+              busy={busy}
+              hasTextAi={hasTextAi}
+              save={save}
+              onDirty={setDirty}
+              onUpdated={(next) => {
+                setView(next);
+                setDirty(false);
+              }}
+            />
+          )}
           {!isReady(open) && (
             <p className="text-sm text-zinc-700">
-              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade e as referências desta proposta estão salvos.
+              A etapa {STAGE_LABELS[open]} ainda não está disponível. O briefing, a identidade, as referências e o plano desta proposta estão salvos.
             </p>
           )}
         </main>

@@ -34,6 +34,8 @@ export const BriefingSchema = z.object({
   problemaReal: text,
   autorizaCondicoes: text,
   autorizaNavegacaoCategoria: text,
+  /** Pedidos do cliente, com as palavras dele. Escritos por quem gera a proposta, nunca pela IA: é daí que sai `autorizado`. */
+  pedidos: z.array(z.string().max(500)).max(20).default([]),
   lojasAdmiradas: text,
   podeUsarRedes: z.boolean().optional(),
   /** Campos que o usuário não soube responder e preencheu como suposição. */
@@ -46,7 +48,8 @@ export const BriefingSchema = z.object({
     )
     .optional(),
 });
-export type Briefing = z.infer<typeof BriefingSchema>;
+/** Tipo de entrada: `pedidos` pode faltar em briefings antigos e em literais; leia com `?? []`. */
+export type Briefing = z.input<typeof BriefingSchema>;
 
 /** notas/voz.json */
 export const VoicePhraseSchema = z.object({
@@ -172,6 +175,19 @@ export const PlanBlockSchema = z.object({
 });
 export type PlanBlock = z.infer<typeof PlanBlockSchema>;
 
+/** Tema da proposta: cores medidas na loja (hex) e fontes. */
+export const PlanThemeSchema = z.object({
+  fundo: text,
+  texto: text,
+  primaria: text,
+  secundaria: text,
+  botao: text,
+  fonteTitulo: text,
+  fonteTexto: text,
+  motivoFonte: text,
+});
+export type PlanTheme = z.infer<typeof PlanThemeSchema>;
+
 export const PlanSchema = z.object({
   loja: text,
   ideia_central: text,
@@ -181,6 +197,9 @@ export const PlanSchema = z.object({
   abertura_escolhida: text,
   autorizado_mais_blocos: text,
   blocos: z.array(PlanBlockSchema).default([]),
+  tema: PlanThemeSchema.optional(),
+  /** Quando a IA gerou o plano (ISO). O histórico só considera propostas anteriores a isto. */
+  geradoEm: text,
 });
 export type Plan = z.infer<typeof PlanSchema>;
 

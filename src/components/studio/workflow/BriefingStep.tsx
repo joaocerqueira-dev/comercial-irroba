@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { Field } from "@/components/ui/Field";
 import type { CollectedField } from "@/lib/proposal/briefing";
 import type { Briefing } from "@/lib/proposal/schemas";
@@ -41,6 +42,7 @@ export function BriefingStep({ view, busy, save, onDirty }: Props) {
     onDirty(true);
   };
   const guesses = new Set(b.suposicoes ?? []);
+  const pedidos = b.pedidos ?? [];
   const toggleGuess = (key: string) => {
     const next = new Set(guesses);
     if (!next.delete(key)) next.add(key);
@@ -150,6 +152,31 @@ export function BriefingStep({ view, busy, save, onDirty }: Props) {
           Copie a frase do cliente que pede o bloco. Sem frase, o bloco fica de fora da proposta.
         </p>
         <div className="space-y-3">
+          <div className="space-y-2">
+            <p className={labelClass}>Pedidos do cliente</p>
+            <p className="text-xs text-zinc-600">
+              Uma frase por pedido, com as palavras do cliente (ex.: &quot;quero mostrar as parcelas na home&quot;). A IA nunca escreve aqui; o plano só aponta para estes pedidos.
+            </p>
+            {pedidos.map((p, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  aria-label={`Pedido ${i + 1}`}
+                  className={inputClass}
+                  maxLength={500}
+                  value={p}
+                  onChange={(e) => set({ pedidos: pedidos.map((x, j) => (j === i ? e.target.value : x)) })}
+                />
+                <button type="button" aria-label={`Remover pedido ${i + 1}`} className={secondaryButton} onClick={() => set({ pedidos: pedidos.filter((_, j) => j !== i) })}>
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+            {pedidos.length < 20 && (
+              <button type="button" className={secondaryButton} onClick={() => set({ pedidos: [...pedidos, ""] })}>
+                <Plus className="h-4 w-4" /> Adicionar pedido
+              </button>
+            )}
+          </div>
           {AUTHORIZATIONS.map((a) => (
             <Field key={a.key} className="" label={a.label} labelClassName={labelClass}>
               <input className={inputClass} maxLength={500} value={b[a.key] ?? ""} onChange={(e) => set({ [a.key]: e.target.value })} />
