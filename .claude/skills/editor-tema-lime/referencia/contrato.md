@@ -146,7 +146,9 @@ Continuam as do `runtime/inspector.ts`. Duas novas:
 - Preview → Studio: o `irb-studio:state` já existente passa a incluir `page`.
 
 ## D. Decisões da Entrega A (commit 043a4bb), em vigor
-- **Migração da posição:** se o header antigo tinha `position`, o valor mapeado vale para **os dois escopos**, para manter o visual da loja. Sem `position`, a Home fica `fixed` e as demais páginas ficam `sticky`.
+- **Migração da posição** (revisada após o code-review): `overlay` vira Home `fixed` e demais `sticky`. `sticky` e `default`/`relative` antigos valem para os dois escopos. Sem `position`, Home `fixed` e demais `sticky`. Mesma regra do gerador (`buildLimeHeaderOverrides`).
+- **Migração de cores de header antigo:** `buttons`, `buttonsHover` e `mobileIcons` (fundo e fundo ao tocar) recebem o `background` antigo e a opacidade antiga. `categoryLink.foregroundHover` recebe `linkHoverColor` ou, na falta dele, o `foreground` antigo. Header transparente (opacidade 0) tem `menu.blurPx = 0`.
+- **"Cor de fundo secundária"** (`menu.backgroundSecondary`): não sabemos que efeito ela tem no LIME. Fica **oculta no painel** e não é emitida no CSS até ser confirmada.
 - **Defaults sem equivalente no LIME:**
   - gradiente: #E7D158 → #171716 (paleta Padrão);
   - `mobileIcons.foregroundHover`: #000000;
