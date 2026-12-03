@@ -16,12 +16,12 @@ Carregue a skill `editor-tema-lime` e leia `referencia/contrato.md` (seção A, 
   - um blueprint antigo completo passa no `StoreBlueprintSchema.safeParse`;
   - os presets têm 8 cores válidas;
   - `applyColorPalette` não altera os botões.
-- Ajustes **mínimos** de tipo em quem lê os campos antigos do header, só para compilar (`npm run typecheck`). Não mude comportamento fora do escopo: o compilador e o Studio são de outros agentes. Liste cada ajuste no resumo.
+- Ajustes **mínimos** de tipo em quem lê os campos antigos do header, só para compilar (`npx tsc --noEmit`). Não mude comportamento fora do escopo: o compilador e o Studio são de outros agentes. Liste cada ajuste no resumo.
 
 ## Regras
 - Os campos novos têm default. Blueprints salvos no banco precisam continuar válidos.
 - Siga os nomes do contrato **exatamente**. Se algo do contrato não fechar, pare e reporte; não invente.
-- Rode `npm run typecheck`, `npm run lint` e `npx vitest run`. Todos verdes; se um snapshot mudar por causa dos defaults, explique por quê.
+- Rode `npx tsc --noEmit`, `npm run lint` e `npx vitest run`. Todos verdes; se um snapshot mudar por causa dos defaults, explique por quê.
 - Nunca rode `next dev` ou `next build`.
 - Commit com `feat(schema): ...` no final, com as linhas de coautoria que a sessão indicar. Sem push.
 

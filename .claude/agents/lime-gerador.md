@@ -16,7 +16,7 @@ Carregue a skill `editor-tema-lime` e leia `referencia/contrato.md` (seção A) 
 ## Regras
 - Nada de rede nos testes. Não chame IA real.
 - Não mexa no compilador nem no Studio.
-- Rode `npm run typecheck`, `npm run lint` e `npx vitest run`. Não rode `next dev` ou `next build`.
+- Rode `npx tsc --noEmit`, `npm run lint` e `npx vitest run`. Não rode `next dev` ou `next build`.
 - Commits `feat(gerador): ...`. Sem push.
 
 ## Resposta final
