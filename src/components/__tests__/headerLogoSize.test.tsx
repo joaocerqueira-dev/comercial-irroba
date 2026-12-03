@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ElementInspectorPanel } from "@/components/studio/ElementInspectorPanel";
-import { isDiscreteStep, resizeLogoPair } from "@/components/studio/inspector/HeaderInspector";
+import { displayedLogoSide, isDiscreteStep, logoPairRatio, resizeLogoPair } from "@/components/studio/inspector/HeaderInspector";
 import { buildHeuristicBlueprint } from "@/lib/ai/architect";
 import { makeSampleExtracted } from "@/lib/__tests__/fixtures";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("isDiscreteStep", () => {
   it("passo de 1 sem inputType é passo; digitação ou salto maior não é", () => {
@@ -34,6 +37,25 @@ describe("resizeLogoPair", () => {
   it("valor 0 (automático) ou sem proporção altera só o lado editado", () => {
     expect(resizeLogoPair("w", 0, { w: 200, h: 40 }, 5)).toEqual({ w: 0, h: 40 });
     expect(resizeLogoPair("w", 150, { w: 0, h: 40 }, null)).toEqual({ w: 150, h: 40 });
+  });
+});
+
+describe("proporção a partir do automático", () => {
+  const natural = { w: 71, h: 40 };
+  it("usa a salva quando os dois lados > 0; senão a natural; sem imagem, nenhuma", () => {
+    expect(logoPairRatio({ w: 200, h: 40 }, natural)).toBe(5);
+    expect(logoPairRatio({ w: 0, h: 0 }, natural)).toBe(71 / 40);
+    expect(logoPairRatio({ w: 120, h: 0 }, natural)).toBe(71 / 40);
+    expect(logoPairRatio({ w: 120, h: 0 }, null)).toBeNull();
+  });
+
+  it("tamanho exibido de um lado em 0 vem da imagem natural, escalada pelo outro lado", () => {
+    expect(displayedLogoSide("w", { w: 0, h: 0 }, natural)).toBe(71);
+    expect(displayedLogoSide("h", { w: 0, h: 0 }, natural)).toBe(40);
+    expect(displayedLogoSide("h", { w: 120, h: 0 }, natural)).toBe(68);
+    expect(displayedLogoSide("w", { w: 0, h: 80 }, natural)).toBe(142);
+    expect(displayedLogoSide("h", { w: 120, h: 0 }, null)).toBe(0);
+    expect(displayedLogoSide("w", { w: 120, h: 0 }, null)).toBe(120);
   });
 });
 
@@ -144,6 +166,78 @@ describe("Logotipo: Largura / Altura", () => {
     fireEvent.blur(width);
     expect(size()).toBe("200x40");
     expect(width.value).toBe("200");
+  });
+});
+
+/** Image falsa: "carrega" no próximo microtask com o tamanho natural informado. */
+function stubImage(naturalWidth: number, naturalHeight: number) {
+  class FakeImage {
+    onload: (() => void) | null = null;
+    naturalWidth = naturalWidth;
+    naturalHeight = naturalHeight;
+    set src(_v: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  vi.stubGlobal("Image", FakeImage);
+}
+
+describe("Logotipo: Largura / Altura a partir do automático (0×0)", () => {
+  async function setup(withImage: boolean) {
+    if (withImage) stubImage(71, 40);
+    const bp = buildHeuristicBlueprint(makeSampleExtracted());
+    bp.brand.logoUrl = "https://exemplo.test/logo.png";
+    bp.visualOverrides.header.home.logo.url = "";
+    bp.visualOverrides.header.logoSize = { ...bp.visualOverrides.header.logoSize, widthPx: 0, heightPx: 0 };
+    render(<Harness initial={bp} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return {
+      width: screen.getByLabelText("Largura / Altura: Largura (px)") as HTMLInputElement,
+      height: screen.getByLabelText("Largura / Altura: Altura (px)") as HTMLInputElement,
+      size: () => screen.getByTestId("size").textContent,
+    };
+  }
+
+  it("largura digitada usa a proporção natural da imagem (71×40)", async () => {
+    const { width, size } = await setup(true);
+    fireEvent.change(width, { target: { value: "120" } });
+    fireEvent.blur(width);
+    expect(size()).toBe("120x68");
+  });
+
+  it("seta na altura em 0 parte do tamanho exibido, não de 0", async () => {
+    const { width, height, size } = await setup(true);
+    fireEvent.keyDown(height, { key: "ArrowUp" });
+    expect(size()).toBe("73x41");
+    expect(width.value).toBe("73");
+  });
+
+  it("seta na largura em 0 parte do natural", async () => {
+    const { width, size } = await setup(true);
+    fireEvent.keyDown(width, { key: "ArrowUp" });
+    expect(size()).toBe("72x41");
+  });
+
+  it("spinner (input sem inputType) a partir de 0 também parte do tamanho exibido", async () => {
+    const { height, size } = await setup(true);
+    fireEvent.change(height, { target: { value: "1" } });
+    expect(size()).toBe("73x41");
+  });
+
+  it("sem imagem: largura digitada deixa a altura automática e a seta na altura não grava 1px", async () => {
+    const { width, height, size } = await setup(false);
+    fireEvent.change(width, { target: { value: "120" } });
+    fireEvent.blur(width);
+    expect(size()).toBe("120x0");
+    fireEvent.keyDown(height, { key: "ArrowUp" });
+    expect(size()).toBe("120x0");
+    fireEvent.change(height, { target: { value: "1" } });
+    expect(size()).toBe("120x0");
+    expect(height.value).toBe("0");
+    fireEvent.keyDown(width, { key: "ArrowUp" });
+    expect(size()).toBe("121x0");
   });
 });
 

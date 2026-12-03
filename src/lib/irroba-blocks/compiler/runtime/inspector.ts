@@ -401,6 +401,13 @@ export function buildStudioInspectorSnippet(): string {
           return;
         }
 
+        const activeEl =
+          activeSelection && activeSelection.targetId ? findElementForSelection(activeSelection) : null;
+
+        // Hover sobre o mesmo elemento já selecionado: só o rótulo "Editando" aparece, para os
+        // dois rótulos não ficarem um sobre o outro.
+        let hoverEl = null;
+        let hoverLabel = '';
         if (sidebarHoverTargetId) {
           const sideEl = findElementForSelection({
             targetId: sidebarHoverTargetId,
@@ -408,34 +415,42 @@ export function buildStudioInspectorSnippet(): string {
           });
           if (sideEl) {
             const resolved = resolveEditableTarget(sideEl) || { label: sidebarHoverTargetId, el: sideEl };
-            placeOverlay(hoverBox, hoverBadge, sideEl, resolved.label, true);
-          } else {
-            hideHover();
+            hoverEl = sideEl;
+            hoverLabel = resolved.label;
           }
         } else if (hoveredMatch && hoveredMatch.el && document.contains(hoveredMatch.el)) {
-          placeOverlay(hoverBox, hoverBadge, hoveredMatch.el, hoveredMatch.label, true);
+          hoverEl = hoveredMatch.el;
+          hoverLabel = hoveredMatch.label;
+        }
+        if (hoverEl && hoverEl !== activeEl) {
+          placeOverlay(hoverBox, hoverBadge, hoverEl, hoverLabel, true);
         } else {
           hideHover();
         }
 
-        if (activeSelection && activeSelection.targetId) {
-          const activeEl = findElementForSelection(activeSelection);
-          if (activeEl) {
-            placeOverlay(
-              activeBox,
-              activeBadge,
-              activeEl,
-              activeSelection.label || activeSelection.targetId,
-              false
-            );
-          } else {
-            if (activeBox) activeBox.style.display = 'none';
-            if (activeBadge) activeBadge.style.display = 'none';
-          }
+        if (activeEl) {
+          placeOverlay(
+            activeBox,
+            activeBadge,
+            activeEl,
+            activeSelection.label || activeSelection.targetId,
+            false
+          );
+          separateBadges();
         } else {
           if (activeBox) activeBox.style.display = 'none';
           if (activeBadge) activeBadge.style.display = 'none';
         }
+      }
+
+      /** Rótulo de hover encostado no de seleção (alvos aninhados): desce o de hover. */
+      function separateBadges() {
+        if (!hoverBadge || !activeBadge) return;
+        if (hoverBadge.style.display === 'none' || activeBadge.style.display === 'none') return;
+        const h = hoverBadge.getBoundingClientRect();
+        const a = activeBadge.getBoundingClientRect();
+        const overlaps = h.left < a.right && a.left < h.right && h.top < a.bottom && a.top < h.bottom;
+        if (overlaps) hoverBadge.style.top = a.bottom + 4 + 'px';
       }
 
       document.addEventListener(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ColorField } from "../ColorField";
 import { EditorAccordion } from "../FloatingEditorPanel";
 import { FieldShell } from "../fields/FieldShell";
@@ -161,6 +161,50 @@ export function resizeLogoPair(
   return { w: current.w, h: v };
 }
 
+type LogoNatural = { w: number; h: number } | null;
+
+/** Proporção (largura/altura) para o par: a salva (dois lados > 0) ou a natural da imagem. */
+export function logoPairRatio(current: { w: number; h: number }, natural: LogoNatural): number | null {
+  if (current.w > 0 && current.h > 0) return current.w / current.h;
+  if (natural && natural.w > 0 && natural.h > 0) return natural.w / natural.h;
+  return null;
+}
+
+/**
+ * Tamanho exibido de um lado do logo: o salvo, se > 0; com o lado em 0 (automático), o tamanho
+ * natural da imagem, escalado pelo outro lado quando ele estiver definido. Sem imagem, 0.
+ */
+export function displayedLogoSide(side: "w" | "h", current: { w: number; h: number }, natural: LogoNatural): number {
+  const own = side === "w" ? current.w : current.h;
+  if (own > 0) return own;
+  if (!natural || natural.w <= 0 || natural.h <= 0) return 0;
+  const other = side === "w" ? current.h : current.w;
+  const ratio = natural.w / natural.h;
+  if (other > 0) return clampLogoPx(side === "w" ? other * ratio : other / ratio);
+  return clampLogoPx(side === "w" ? natural.w : natural.h);
+}
+
+/** Tamanho natural da imagem do logo (null enquanto carrega, sem URL ou com erro). */
+function useNaturalImageSize(url: string | undefined): LogoNatural {
+  const [size, setSize] = useState<{ url: string; w: number; h: number } | null>(null);
+  useEffect(() => {
+    if (!url || typeof Image === "undefined") return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      if (alive && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        setSize({ url, w: img.naturalWidth, h: img.naturalHeight });
+      }
+    };
+    img.src = url;
+    return () => {
+      alive = false;
+      img.onload = null;
+    };
+  }, [url]);
+  return size && size.url === url ? { w: size.w, h: size.h } : null;
+}
+
 /** Passo dos campos Largura/Altura do logo (igual ao `step` padrão do input number). */
 const LOGO_SIZE_STEP = 1;
 
@@ -178,10 +222,24 @@ export function isDiscreteStep(prev: number, next: number, inputType: string | u
 /**
  * Par Largura/Altura do logo (px; 0 = automático). Digitar só muda o rascunho do campo; a
  * proporção é aplicada ao confirmar (sair do campo ou Enter). Passos discretos (spinner,
- * ArrowUp/ArrowDown, roda do mouse) confirmam na hora. A proporção vem do valor salvo e é
- * mantida entre edições seguidas, para o arredondamento não acumular erro.
+ * ArrowUp/ArrowDown, roda do mouse) confirmam na hora. A proporção vem do valor salvo (ou, com um
+ * lado em 0, do tamanho natural da imagem) e é mantida entre edições seguidas, para o
+ * arredondamento não acumular erro. Um passo a partir de 0 parte do tamanho exibido; sem imagem
+ * carregada, não faz nada (o lado continua automático).
  */
-function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: string; widthKey: string; heightKey: string }) {
+function LogoSizePair({
+  b,
+  title,
+  widthKey,
+  heightKey,
+  logoUrl,
+}: {
+  b: Binding;
+  title: string;
+  widthKey: string;
+  heightKey: string;
+  logoUrl?: string;
+}) {
   const base = ["visualOverrides", "header", "logoSize"] as const;
   const wPath = [...base, widthKey];
   const hPath = [...base, heightKey];
@@ -189,12 +247,13 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
   const h = b.get<number>(hPath) ?? 0;
   const [draft, setDraft] = useState<{ w?: string; h?: string }>({});
   const ratioRef = useRef<{ ratio: number; w: number; h: number } | null>(null);
+  const natural = useNaturalImageSize(logoUrl);
 
   const apply = (side: "w" | "h", typed: number) => {
     setDraft((d) => ({ ...d, [side]: undefined }));
     if (!Number.isFinite(typed)) return;
     const kept = ratioRef.current;
-    const ratio = kept && kept.w === w && kept.h === h ? kept.ratio : w > 0 && h > 0 ? w / h : null;
+    const ratio = kept && kept.w === w && kept.h === h ? kept.ratio : logoPairRatio({ w, h }, natural);
     const next = resizeLogoPair(side, typed, { w, h }, ratio);
     if (next.w !== w) b.set(wPath, next.w);
     if (next.h !== h) b.set(hPath, next.h);
@@ -216,6 +275,17 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
     const text = draft[side];
     if (text !== undefined && text.trim() !== "") return Number(text);
     return side === "w" ? w : h;
+  };
+
+  /** Passo discreto (±1): parte do rascunho, do valor salvo ou, em 0, do tamanho exibido. */
+  const step = (side: "w" | "h", delta: number) => {
+    const from = draft[side] !== undefined && draft[side]!.trim() !== "" ? shown(side) : displayedLogoSide(side, { w, h }, natural);
+    if (from === 0 && (side === "w" ? w : h) === 0 && !natural) {
+      // Sem imagem carregada não há tamanho exibido conhecido: o lado continua automático.
+      setDraft((d) => ({ ...d, [side]: undefined }));
+      return;
+    }
+    apply(side, clampLogoPx(from + delta));
   };
 
   const undoW = b.undo(wPath);
@@ -251,7 +321,7 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
                   const text = e.target.value;
                   const inputType = (e.nativeEvent as Partial<InputEvent>).inputType;
                   if (text.trim() !== "" && isDiscreteStep(shown(side), Number(text), inputType)) {
-                    apply(side, Number(text));
+                    step(side, Number(text) > shown(side) ? LOGO_SIZE_STEP : -LOGO_SIZE_STEP);
                     return;
                   }
                   setDraft((d) => ({ ...d, [side]: text }));
@@ -262,8 +332,7 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
                     // Passo pelo teclado: aplicado aqui (com a proporção) em vez de depender do
                     // evento que o navegador dispararia depois.
                     e.preventDefault();
-                    const delta = e.key === "ArrowUp" ? LOGO_SIZE_STEP : -LOGO_SIZE_STEP;
-                    apply(side, clampLogoPx(shown(side) + delta));
+                    step(side, e.key === "ArrowUp" ? LOGO_SIZE_STEP : -LOGO_SIZE_STEP);
                   } else if (e.key === "Enter") {
                     e.preventDefault();
                     commit(side);
@@ -518,8 +587,14 @@ export function HeaderInspector({
               onUndo={b.undo(S("logo", "hoverUrl"))}
               help={isHome ? HELP.logoHomeHover : HELP.logoOtherHover}
             />
-            <LogoSizePair b={b} title="Largura / Altura" widthKey="widthPx" heightKey="heightPx" />
-            <LogoSizePair b={b} title="Largura / Altura no mobile" widthKey="mobileWidthPx" heightKey="mobileHeightPx" />
+            <LogoSizePair b={b} title="Largura / Altura" widthKey="widthPx" heightKey="heightPx" logoUrl={scope.logo.url || bp.brand.logoUrl} />
+            <LogoSizePair
+              b={b}
+              title="Largura / Altura no mobile"
+              widthKey="mobileWidthPx"
+              heightKey="mobileHeightPx"
+              logoUrl={scope.logo.url || bp.brand.logoUrl}
+            />
             <p className="text-[11px] text-zinc-500">0 = tamanho automático. O tamanho vale para todas as páginas.</p>
           </>
         );

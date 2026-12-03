@@ -26,7 +26,7 @@ const HELP: Record<SectionId, string> = {
   palette:
     "Escolha uma paleta pronta para as cores gerais do tema. Em Personalizar Cores, ajuste as cores, confirme no modal e depois clique em Salvar nesta página. Componentes com cores próprias definidas no editor mantêm essas cores.",
   typography:
-    "Cada combinação define uma fonte para títulos e outra para textos. Em Personalizar Tipografia, ajuste os dois grupos separadamente e confira as amostras. Confirme no modal e clique em Salvar nesta página.",
+    "Cada combinação define uma fonte para títulos e outra para textos. Em Personalizar fontes, ajuste os dois grupos separadamente e confira as amostras. Confirme no modal e clique em Salvar nesta página.",
   radius:
     "Define o arredondamento padrão dos elementos que seguem o estilo do tema. As amostras mostram cada opção. Componentes com arredondamento próprio definido no editor podem manter esse ajuste.",
   buttons:
