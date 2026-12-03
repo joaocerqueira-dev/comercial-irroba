@@ -107,3 +107,15 @@ describe("compileRichHtmlBlock", () => {
     expect(compileRichHtmlBlock(null, "s1")).toBe("");
   });
 });
+
+describe("validateSunEditorHtml no modo rico", () => {
+  it("não avisa sobre style, script inline e on*, mas avisa script externo e iframe", async () => {
+    const { validateSunEditorHtml } = await import("@/lib/irroba-blocks/sanitize");
+    const html = `<style>.a{}</style><button onclick="x()">b</button><script>root.x=1</script>`;
+    expect(validateSunEditorHtml(html, true)).toEqual([]);
+    expect(validateSunEditorHtml(html).length).toBeGreaterThan(0);
+    const bad = validateSunEditorHtml(`<script src="https://x.js"></script><iframe></iframe>`, true);
+    expect(bad.some((w) => /externo/i.test(w))).toBe(true);
+    expect(bad.some((w) => /iframe/i.test(w))).toBe(true);
+  });
+});

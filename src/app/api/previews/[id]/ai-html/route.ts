@@ -4,6 +4,7 @@ import { z } from "zod";
 import { extractJsonObject } from "@/lib/ai/architect";
 import { describeAiError } from "@/lib/ai/errors";
 import { getUserTextAi } from "@/lib/ai/providers";
+import { sanitizeRichHtmlBlock } from "@/lib/irroba-blocks/rich-html";
 import { sanitizeCustomHtmlBlock } from "@/lib/irroba-blocks/sanitize";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
@@ -15,10 +16,12 @@ export const maxDuration = 60;
 
 const BodySchema = z.object({
   prompt: z.string().trim().min(3, "Descreva o que deseja gerar (mínimo 3 caracteres).").max(2000),
-  currentHtml: z.string().max(40000).optional(),
+  currentHtml: z.string().max(150000).optional(),
   sectionTitle: z.string().max(120).optional(),
   widthMode: z.enum(["container", "full"]).optional().default("container"),
   mode: z.enum(["generate", "refine"]).optional().default("generate"),
+  // Seção de Conteúdo HTML: aceita <style>/<script> inline (animações). Blocos editoriais: só CSS inline.
+  rich: z.boolean().optional().default(false),
   themeOverride: z
     .object({
       primary: z.string().max(40).optional(),
@@ -30,6 +33,24 @@ const BodySchema = z.object({
     })
     .optional(),
 });
+
+const STRICT_RULES = [
+  `1. Utilize APENAS estilos inline (style="...") e tags HTML semânticas (<section>, <div>, <h2>, <h3>, <p>, <a>, <img>, <ul>, <li>, <details>, <summary>, <table>, <span>).`,
+  `2. PROIBIDO usar <style>, <script>, <iframe>, <form>, <input>, classes externas não-inline ou atributos onclick/onerror/onload.`,
+  `3. Layout 100% responsivo sem media queries: use display:flex; flex-wrap:wrap; gap:...; flex:1 1 260px; box-sizing:border-box; max-width:100%.`,
+  `4. Garanta alto contraste entre texto e fundo e espaçamento equilibrado.`,
+  `5. Se usar links (<a href="#">), estilize como botões acessíveis em português.`,
+];
+
+const RICH_RULES = [
+  `1. Use HTML semântico com estilos inline e, se precisar de animação, UM bloco <style> e UM bloco <script> inline. Os seletores do <style> são relativos à seção (serão escopados automaticamente).`,
+  `2. No <script>, use apenas a variável root (o elemento da seção) — nunca document.querySelector global. Prefira IntersectionObserver, @keyframes e transition.`,
+  `3. Obrigatório incluir @media (prefers-reduced-motion: reduce) desligando animações.`,
+  `4. PROIBIDO: <script src>, bibliotecas externas/CDN, <iframe>, <form>, <input>, position:fixed e @import.`,
+  `5. Layout 100% responsivo: display:flex; flex-wrap:wrap; gap; box-sizing:border-box; max-width:100%; use @media no <style> quando precisar.`,
+  `6. Garanta alto contraste entre texto e fundo e espaçamento equilibrado.`,
+  `7. Se usar links (<a href="#">), estilize como botões acessíveis em português.`,
+];
 
 function collectStoreImageHints(bp: StoreBlueprint): string[] {
   const seen = new Set<string>();
@@ -119,11 +140,7 @@ export async function POST(
       : `- Não invente URLs de imagem externas quebradas; use layouts tipográficos, cards ou badges com CSS inline caso não use uma das URLs fornecidas.`,
     ``,
     `Regras Obrigatórias de Compatibilidade SunEditor & Segurança:`,
-    `1. Utilize APENAS estilos inline (style="...") e tags HTML semânticas (<section>, <div>, <h2>, <h3>, <p>, <a>, <img>, <ul>, <li>, <details>, <summary>, <table>, <span>).`,
-    `2. PROIBIDO usar <style>, <script>, <iframe>, <form>, <input>, classes externas não-inline ou atributos onclick/onerror/onload.`,
-    `3. Layout 100% responsivo sem media queries: use display:flex; flex-wrap:wrap; gap:...; flex:1 1 260px; box-sizing:border-box; max-width:100%.`,
-    `4. Garanta alto contraste entre texto e fundo e espaçamento equilibrado.`,
-    `5. Se usar links (<a href="#">), estilize como botões acessíveis em português.`,
+    ...(body.rich ? RICH_RULES : STRICT_RULES),
     ``,
     currentHtmlSnippet ? `HTML atual para refinar:\n\`\`\`html\n${currentHtmlSnippet}\n\`\`\`\n` : "",
     `Pedido do usuário:\n"${body.prompt}"`,
@@ -160,7 +177,7 @@ export async function POST(
   } catch {
     /* resposta inválida, tratada abaixo */
   }
-  const cleanHtml = typeof parsed.html === "string" ? sanitizeCustomHtmlBlock(parsed.html) : "";
+  const cleanHtml = typeof parsed.html !== "string" ? "" : body.rich ? sanitizeRichHtmlBlock(parsed.html) : sanitizeCustomHtmlBlock(parsed.html);
   if (!cleanHtml) {
     return NextResponse.json({ error: "A IA devolveu uma resposta inválida. Tente de novo." }, { status: 502 });
   }

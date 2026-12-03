@@ -234,6 +234,33 @@ describe("reanalyze: signal e erro genérico", () => {
 describe("POST /api/previews/[id]/ai-html", () => {
   beforeEach(() => resetRateLimits());
 
+  it("mantém <style>/<script> inline, remove iframe e aceita currentHtml de 100 mil caracteres", async () => {
+    const bp = buildHeuristicBlueprint(extracted);
+    db.storePreview.findUnique.mockResolvedValueOnce({
+      id: "abc",
+      slug: "loja-abc",
+      ownerId: "u-outro",
+      sourceUrl: "https://loja.exemplo.com.br/",
+      extractedData: extracted,
+      blueprint: bp,
+    });
+    sdk.generateText.mockResolvedValueOnce({
+      text: JSON.stringify({
+        html: '<style>.a{animation:f 1s}</style><div class="a">x</div><script>root.x=1</script><iframe src="https://e.com"></iframe>',
+        summary: "ok",
+      }),
+    });
+    const res = await AI_HTML(
+      req({ prompt: "Refine a animação", mode: "refine", rich: true, currentHtml: `<p>${"a".repeat(100000)}</p>` }),
+      ctx()
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.html).toContain("<style>.a{animation:f 1s}</style>");
+    expect(json.html).toContain("<script>root.x=1</script>");
+    expect(json.html).not.toContain("<iframe");
+  });
+
   it("responde 400 quando o preview ainda não tem blueprint", async () => {
     db.storePreview.findUnique.mockResolvedValueOnce({
       id: "abc",

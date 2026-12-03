@@ -226,13 +226,17 @@ export function sanitizeHtmlTree(
 /**
  * Validates HTML against SunEditor compatibility rules and returns user-facing warnings.
  */
-export function validateSunEditorHtml(rawHtml: string): string[] {
+/** Avisos para o HTML digitado. `rich`: seção de Conteúdo HTML, que aceita <style>, <script> inline e on*. */
+export function validateSunEditorHtml(rawHtml: string, rich = false): string[] {
   if (!rawHtml || !rawHtml.trim()) return [];
   const warnings: string[] = [];
-  if (/<script[\s>]/i.test(rawHtml)) {
+  if (rich && /<script[^>]*\ssrc\s*=/i.test(rawHtml)) {
+    warnings.push("Scripts externos (<script src>) não são permitidos e serão removidos. Use JavaScript inline.");
+  }
+  if (!rich && /<script[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <script> não são permitidas no SunEditor e serão removidas automaticamente.");
   }
-  if (/<style[\s>]/i.test(rawHtml)) {
+  if (!rich && /<style[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <style> não são aceitas pelo SunEditor — use apenas estilos inline (style=\"...\").");
   }
   if (/<iframe[\s>]/i.test(rawHtml)) {
@@ -241,7 +245,7 @@ export function validateSunEditorHtml(rawHtml: string): string[] {
   if (/<form[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <form> não são suportadas dentro de blocos Conteúdo HTML e serão removidas.");
   }
-  if (/\son[a-z]+\s*=/i.test(rawHtml)) {
+  if (!rich && /\son[a-z]+\s*=/i.test(rawHtml)) {
     warnings.push("Atributos de evento inline (onclick, onerror, etc.) não são permitidos e serão removidos.");
   }
   if (/javascript\s*:|vbscript\s*:|expression\s*\(/i.test(rawHtml)) {
