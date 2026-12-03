@@ -2,6 +2,7 @@
 
 import { AiImageSlot } from "../AiImageSlot";
 import { Field } from "@/components/ui/Field";
+import { resolveLookbookImages } from "@/lib/irroba-blocks/lookbook-images";
 import { getDefaultEditorialLookbookHtml } from "@/lib/irroba-blocks/compiler";
 import { HtmlAiEditor } from "../HtmlAiEditor";
 import type { InspectorTargetProps } from "./types";
@@ -113,11 +114,7 @@ export function EditorialLookbookInspector({ previewId, bp, onUpdateBp }: Inspec
       <AiImageSlot
         previewId={previewId}
         label="Foto Principal do Lookbook (16:9)"
-        value={
-          bp.sections.lookbook?.mainImageUrl ||
-          bp.sections.secondaryBanner?.imageUrl ||
-          bp.sections.hero.imageUrl
-        }
+        value={resolveLookbookImages(bp).main}
         defaultAspectRatio="16:9"
         minRecommendedWidth={800}
         onChange={(nextUrl) =>
@@ -139,9 +136,7 @@ export function EditorialLookbookInspector({ previewId, bp, onUpdateBp }: Inspec
       <AiImageSlot
         previewId={previewId}
         label="Foto Detalhe Sobreposta (1:1)"
-        value={
-          bp.sections.lookbook?.insetImageUrl || bp.products[1]?.imageUrl || bp.products[0]?.imageUrl || ""
-        }
+        value={resolveLookbookImages(bp).inset}
         defaultAspectRatio="1:1"
         minRecommendedWidth={500}
         onChange={(nextUrl) =>

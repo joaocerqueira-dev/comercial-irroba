@@ -356,6 +356,8 @@ export const SectionConfigSchema = z.object({
   enabled: z.boolean().default(true),
   isCustom: z.boolean().optional(),
   customKind: CustomSectionKindSchema.optional(),
+  /** Seção padrão excluída pela aba Seções (some da lista; "Padrão" ou "Adicionar" a restaura). */
+  removed: z.boolean().optional(),
 });
 
 export type SectionConfig = z.infer<typeof SectionConfigSchema>;

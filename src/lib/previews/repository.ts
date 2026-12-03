@@ -5,6 +5,7 @@ import {
   LEGACY_ID_PREFIX_LENGTH,
   legacyMirrorPrefix,
 } from "@/lib/files/captures";
+import { pinLegacyLookbookImages } from "@/lib/irroba-blocks/lookbook-images";
 import { sanitizeBlueprintImageUrls, StoreBlueprintSchema, type StoreBlueprint } from "@/lib/types/blueprint";
 
 type PreviewRow = NonNullable<Awaited<ReturnType<typeof prisma.storePreview.findUnique>>>;
@@ -26,9 +27,9 @@ export type PreviewWithBlueprint =
  */
 export function parseStoredBlueprint(raw: unknown): StoreBlueprint | null {
   const strict = StoreBlueprintSchema.safeParse(raw);
-  if (strict.success) return strict.data;
+  if (strict.success) return pinLegacyLookbookImages(strict.data);
   const lenient = StoreBlueprintSchema.safeParse(sanitizeBlueprintImageUrls(raw));
-  return lenient.success ? lenient.data : null;
+  return lenient.success ? pinLegacyLookbookImages(lenient.data) : null;
 }
 
 /** Busca um preview e valida o blueprint com zod. */

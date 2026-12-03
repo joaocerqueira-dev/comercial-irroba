@@ -425,6 +425,40 @@ export function useStudioState({
     }
   };
 
+  /** Exclui uma seção padrão: ela deixa de ser exibida e sai da lista (restaurável). */
+  const deleteBuiltinSection = (sectionId: string) => {
+    if (!isBuiltinSectionKey(sectionId)) return;
+    updateBp((prev) => {
+      const layout = getNormalizedSectionLayout(prev.sections.layout, prev.sections.customSections);
+      const target = layout.find((s) => s.id === sectionId);
+      if (!target) return prev;
+      const next = [
+        ...layout.filter((s) => s.id !== sectionId),
+        { ...target, enabled: false, removed: true },
+      ];
+      return { ...prev, sections: { ...prev.sections, layout: next } };
+    });
+    if (selectedElement?.targetId === sectionId) {
+      selectAndFocusElement(null, false);
+    }
+  };
+
+  /** Traz de volta uma seção padrão excluída, ao fim das seções visíveis. */
+  const restoreBuiltinSection = (sectionId: string) => {
+    updateBp((prev) => {
+      const layout = getNormalizedSectionLayout(prev.sections.layout, prev.sections.customSections);
+      const target = layout.find((s) => s.id === sectionId);
+      if (!target) return prev;
+      const rest = layout.filter((s) => s.id !== sectionId);
+      const firstRemoved = rest.findIndex((s) => s.removed);
+      const restored = { ...target, enabled: true, removed: false };
+      if (firstRemoved >= 0) rest.splice(firstRemoved, 0, restored);
+      else rest.push(restored);
+      return { ...prev, sections: { ...prev.sections, layout: rest } };
+    });
+    setAddSectionOpen(false);
+  };
+
   const copyText = async (key: string, text: string) => {
     if (!(await copy(key, text))) {
       setActionError("Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.");
@@ -656,6 +690,8 @@ export function useStudioState({
     addCustomSection,
     duplicateCustomSection,
     deleteCustomSection,
+    deleteBuiltinSection,
+    restoreBuiltinSection,
     copyText,
     handleSave,
     handleReanalyzeWithAi,
