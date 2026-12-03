@@ -90,3 +90,40 @@ describe("isAiMode", () => {
     expect(isAiMode(undefined)).toBe(false);
   });
 });
+
+describe("buildStoreBlueprint: cabeçalho LIME com a resposta da IA", () => {
+  it("monta home/otherPages com a cor, a posição e a caixa da IA", async () => {
+    sdk.generateText.mockResolvedValueOnce({
+      text: JSON.stringify({
+        headerBackground: "#1A1A1A",
+        headerPosition: "overlay",
+        categoryCase: "normal",
+        primaryBackground: "#026526",
+        secondaryBackground: "#222222",
+      }),
+    });
+    const result = await buildStoreBlueprint(extracted(), { ai: userAi(false) });
+    expect(result.mode).toBe("ai");
+    const h = result.blueprint.visualOverrides.header;
+    expect(h.home.position).toBe("fixed");
+    expect(h.otherPages.position).toBe("sticky");
+    // Sem leitura de transparência na extração: Home opaca com o fundo da IA
+    expect(h.home.menu.opacity).toBe(1);
+    expect(h.home.menu.background).toBe("#1A1A1A");
+    expect(h.otherPages.buttons.foreground).toBe("#FFFFFF");
+    expect(h.home.categoryLink.transform).toBe("none");
+    expect(h.home.menu.gradientStart).toBe("#026526");
+    expect(h.home.menu.gradientEnd).toBe("#222222");
+  });
+
+  it("resposta sem campos do cabeçalho: mantém o cabeçalho da heurística", async () => {
+    sdk.generateText.mockResolvedValueOnce({ text: ok });
+    const heuristic = await buildStoreBlueprint(extracted());
+    const result = await buildStoreBlueprint(extracted(), { ai: userAi(false) });
+    const h = result.blueprint.visualOverrides.header;
+    const base = heuristic.blueprint.visualOverrides.header;
+    expect(h.home.position).toBe(base.home.position);
+    expect(h.home.menu.background).toBe(base.home.menu.background);
+    expect(h.home.categoryLink).toEqual(base.home.categoryLink);
+  });
+});
