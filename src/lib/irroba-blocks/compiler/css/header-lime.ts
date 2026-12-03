@@ -63,10 +63,13 @@ export function cssHeaderLime(): string {
     ${SEC} .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     ${SEC} .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     ${SEC} .categoriesList--scrollable{overflow:visible}
-    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
-       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    /* Muitas categorias: como no LIME, a linha de 1º nível quebra (flex-wrap) dentro de 40px e o ul
+       fica com overflow visível, para o dropdown de 360px aparecer inteiro mesmo nas pontas. Os itens
+       que caem fora da primeira linha recebem [hidden] no runtime (só a partir de 1024px), então a
+       primeira linha sempre começa pelos primeiros itens, com qualquer alinhamento. */
     .headerContent_categories,${CAT},${SEC} .drawer__content{min-width:0}
-    ${SEC} .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    ${SEC} .categoriesList.nav{min-width:0;overflow:visible}
+    ${SEC} .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}
     ${SEC} .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     ${SEC} .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     ${SEC} .categoriesList .categoriesList__item svg{height:16px;width:16px}

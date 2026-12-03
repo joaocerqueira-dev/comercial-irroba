@@ -6,6 +6,7 @@ import {
   compileProductsCsv,
   compileStorefrontDocument,
 } from "@/lib/irroba-blocks/compiler";
+import { PRODUCT_CARD_DEFAULTS } from "@/lib/layout-patterns";
 import type { ExtractedStoreData } from "@/lib/types/blueprint";
 
 /** Corpo do primeiro bloco CSS com exatamente este seletor. */
@@ -761,7 +762,7 @@ describe("cabeçalho LIME (Entrega B)", () => {
     );
   });
 
-  it("com 14 categorias, a linha de 1º nível não quebra e corta o excesso só no eixo X (desktop)", () => {
+  it("com 14 categorias, o ul de 1º nível quebra com overflow visível e o runtime esconde o excesso (desktop)", () => {
     const bp = lime();
     bp.sections.categories = Array.from({ length: 14 }, (_, i) => ({
       ...bp.sections.categories[0],
@@ -772,11 +773,18 @@ describe("cabeçalho LIME (Entrega B)", () => {
     const nav = html.slice(html.indexOf('<ul class="categoriesList nav'), html.indexOf("</ul>\n", html.indexOf('<ul class="categoriesList nav')));
     expect(nav.match(/categoriesList__item nav-item/g)).toHaveLength(14);
     const desktop = html.slice(html.indexOf("/* ===== Cabeçalho LIME: desktop ===== */"));
-    expect(desktop).toContain(
-      "section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}"
-    );
+    expect(desktop).toContain("section .categoriesList.nav{min-width:0;overflow:visible}");
+    expect(desktop).not.toContain("overflow-x:clip");
+    // flex-wrap e altura de 40px como no LIME
+    expect(desktop).toMatch(/section \.categoriesList\{[^}]*flex-wrap:wrap;[^}]*height:40px;/);
+    expect(desktop).toContain("section .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}");
     expect(desktop).toMatch(/\.headerContent_categories,[^{]*\{min-width:0\}/);
     expect(desktop).toContain("section .categoriesList .categoriesList__item{flex-shrink:0;");
+    // Runtime: esconde quem cai fora da primeira linha, só a partir de 1024px, com debounce no resize
+    expect(html).toContain("(function fitCategoryRow()");
+    expect(html).toContain("if (el.offsetTop > firstTop) el.hidden = true;");
+    expect(html).toContain("window.matchMedia('(min-width: 1024px)').matches");
+    expect(html).toContain("window.addEventListener('resize', schedule);");
     // O dropdown continua absoluto abaixo da linha
     expect(desktop).toMatch(/\.categoriesList--sub\{[^}]*position:absolute;top:100%/);
   });
@@ -832,6 +840,46 @@ describe("cabeçalho LIME (Entrega B)", () => {
     ]) {
       expect(settings).toContain(`(typography_data[${field}])`);
     }
+  });
+
+  it("alinhamento dos títulos: o do tema é o padrão; o da seção só vale quando difere do default do schema", () => {
+    const bp = lime();
+    bp.theme.typography = {
+      ...bp.theme.typography,
+      title: { ...bp.theme.typography.title, align: "right" },
+      text: { ...bp.theme.typography.text, align: "right" },
+    };
+    expect(bp.visualOverrides.productCard.titleAlign).toBe(PRODUCT_CARD_DEFAULTS.titleAlign);
+    const html = compileStorefrontDocument(bp);
+    expect(cssBlock(html, ":root")).toContain("--title-text-align: right;");
+    const headers = html.match(/<div class="productList__header"[^>]*>/g) ?? [];
+    // Listas de produtos sem inline: valem --title-text-align / --text-text-align do tema
+    const productHeaders = headers.filter((h) => !h.includes("--productList-title-align:center;"));
+    expect(productHeaders.length).toBeGreaterThan(0);
+    for (const h of productHeaders) expect(h).toBe('<div class="productList__header">');
+    expect(html).toMatch(
+      /\.productList__title \{[^}]*text-align: var\(--productList-title-align, var\(--title-text-align, left\)\)/
+    );
+    expect(html).toMatch(
+      /\.productList__subtitle \{[^}]*text-align: var\(--productList-title-align, var\(--text-text-align, left\)\)/
+    );
+    // Depoimentos continuam centralizados de propósito
+    expect(html).toContain('<div class="productList__header" style="text-align:center;--productList-title-align:center;">');
+
+    // Valor da seção diferente do default: sobrepõe o tema
+    bp.visualOverrides.productCard.titleAlign = "left";
+    expect(compileStorefrontDocument(bp)).toContain(
+      '<div class="productList__header" style="text-align:left;--productList-title-align:left">'
+    );
+    // Valor fora da lista não entra no HTML
+    (bp.visualOverrides.productCard as { titleAlign: string }).titleAlign = 'left"><script>x</script>';
+    expect(compileStorefrontDocument(bp)).not.toContain('left"><script>x</script>');
+  });
+
+  it("pede o eixo itálico em 400 e 700 (negrito itálico) nas fontes do Google", () => {
+    const html = compileStorefrontDocument(lime());
+    const href = html.match(/fonts\.googleapis\.com\/css2\?([^"]+)"/)?.[1] ?? "";
+    expect(href).toContain(":ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700");
   });
 
   it("exporta os campos do cabeçalho e da tarja com os nomes LIME", () => {

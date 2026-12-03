@@ -52,7 +52,7 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
   const visibleProducts = bp.products.filter((p) => p.visible !== false);
 
   const fontsParam = Array.from(new Set([headingFont, bodyFont]))
-    .map((f) => `family=${encodeURIComponent(f)}:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400`)
+    .map((f) => `family=${encodeURIComponent(f)}:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700`)
     .join("&");
 
   const navHoverColor = sanitizeCssColor(homeHeader.categoryLink.foregroundHover, primaryBg);
