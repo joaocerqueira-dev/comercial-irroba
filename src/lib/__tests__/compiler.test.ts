@@ -853,15 +853,15 @@ describe("cabeçalho LIME (Entrega B)", () => {
     const html = compileStorefrontDocument(bp);
     expect(cssBlock(html, ":root")).toContain("--title-text-align: right;");
     const headers = html.match(/<div class="productList__header"[^>]*>/g) ?? [];
-    // Listas de produtos sem inline: valem --title-text-align / --text-text-align do tema
+    // Listas de produtos sem inline: título e subtítulo seguem --title-text-align do tema (padrão center)
     const productHeaders = headers.filter((h) => !h.includes("--productList-title-align:center;"));
     expect(productHeaders.length).toBeGreaterThan(0);
     for (const h of productHeaders) expect(h).toBe('<div class="productList__header">');
     expect(html).toMatch(
-      /\.productList__title \{[^}]*text-align: var\(--productList-title-align, var\(--title-text-align, left\)\)/
+      /\.productList__title \{[^}]*text-align: var\(--productList-title-align, var\(--title-text-align, center\)\)/
     );
     expect(html).toMatch(
-      /\.productList__subtitle \{[^}]*text-align: var\(--productList-title-align, var\(--text-text-align, left\)\)/
+      /\.productList__subtitle \{[^}]*text-align: var\(--productList-title-align, var\(--title-text-align, center\)\)/
     );
     // Depoimentos continuam centralizados de propósito
     expect(html).toContain('<div class="productList__header" style="text-align:center;--productList-title-align:center;">');

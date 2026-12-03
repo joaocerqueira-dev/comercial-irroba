@@ -9,8 +9,8 @@ export function cssProducts(): string {
     /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
        --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
        default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
-    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
-    .productList__subtitle { margin: 0; color: ${G.gray500}; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: ${G.gray500}; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {

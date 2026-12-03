@@ -224,7 +224,7 @@ describe("blueprint antigo completo", () => {
     expect(bp.theme.colorPalette).toBe("custom");
     expect(bp.theme.typographyPreset).toBe("custom");
     expect(bp.theme.typography).toEqual({
-      title: { sizePx: 24, transform: "none", align: "left", bold: true, italic: false, underline: false },
+      title: { sizePx: 24, transform: "none", align: "center", bold: true, italic: false, underline: false },
       text: { sizePx: 14, transform: "none", align: "left", bold: false, italic: false, underline: false },
     });
     const { background, foreground, ...announcementDefaults } = LIME_ANNOUNCEMENT_DEFAULTS;

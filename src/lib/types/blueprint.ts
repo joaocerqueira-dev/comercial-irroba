@@ -738,7 +738,7 @@ export const ThemeTypographySchema = z.object({
         ])
         .default(24),
       transform: TextTransformSchema.default("none"),
-      align: TextAlignSchema.default("left"),
+      align: TextAlignSchema.default("center"),
       bold: z.boolean().default(true),
       italic: z.boolean().default(false),
       underline: z.boolean().default(false),

@@ -379,7 +379,7 @@ exports[`layout patterns golden > fitness > blueprint 1`] = `
         "underline": false,
       },
       "title": {
-        "align": "left",
+        "align": "center",
         "bold": true,
         "italic": false,
         "sizePx": 24,
@@ -790,7 +790,7 @@ exports[`layout patterns golden > fitness > export 1`] = `
     {
       "field": "Títulos: Alinhamento (typography_data[title-align])",
       "section": "Fonte",
-      "value": "Esquerda",
+      "value": "Centro",
     },
     {
       "field": "Títulos: Negrito (typography_data[title-font-weight])",
@@ -1363,7 +1363,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
       --text-font-family: 'Lato', sans-serif;
       --title-font-size: 24px;
       --title-text-transform: none;
-      --title-text-align: left;
+      --title-text-align: center;
       --title-font-weight: 700;
       --title-font-style: normal;
       --title-text-decoration: none;
@@ -2536,8 +2536,8 @@ exports[`layout patterns golden > fitness > html 1`] = `
     /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
        --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
        default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
-    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -4947,7 +4947,7 @@ exports[`layout patterns golden > generic > blueprint 1`] = `
         "underline": false,
       },
       "title": {
-        "align": "left",
+        "align": "center",
         "bold": true,
         "italic": false,
         "sizePx": 24,
@@ -5349,7 +5349,7 @@ exports[`layout patterns golden > generic > export 1`] = `
     {
       "field": "Títulos: Alinhamento (typography_data[title-align])",
       "section": "Fonte",
-      "value": "Esquerda",
+      "value": "Centro",
     },
     {
       "field": "Títulos: Negrito (typography_data[title-font-weight])",
@@ -5913,7 +5913,7 @@ exports[`layout patterns golden > generic > html 1`] = `
       --text-font-family: 'Poppins', sans-serif;
       --title-font-size: 24px;
       --title-text-transform: none;
-      --title-text-align: left;
+      --title-text-align: center;
       --title-font-weight: 700;
       --title-font-style: normal;
       --title-text-decoration: none;
@@ -7086,8 +7086,8 @@ exports[`layout patterns golden > generic > html 1`] = `
     /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
        --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
        default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
-    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -9521,7 +9521,7 @@ exports[`layout patterns golden > luxury > blueprint 1`] = `
         "underline": false,
       },
       "title": {
-        "align": "left",
+        "align": "center",
         "bold": true,
         "italic": false,
         "sizePx": 24,
@@ -9932,7 +9932,7 @@ exports[`layout patterns golden > luxury > export 1`] = `
     {
       "field": "Títulos: Alinhamento (typography_data[title-align])",
       "section": "Fonte",
-      "value": "Esquerda",
+      "value": "Centro",
     },
     {
       "field": "Títulos: Negrito (typography_data[title-font-weight])",
@@ -10505,7 +10505,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
       --text-font-family: 'Jost', sans-serif;
       --title-font-size: 24px;
       --title-text-transform: none;
-      --title-text-align: left;
+      --title-text-align: center;
       --title-font-weight: 700;
       --title-font-style: normal;
       --title-text-decoration: none;
@@ -11678,8 +11678,8 @@ exports[`layout patterns golden > luxury > html 1`] = `
     /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
        --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
        default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
-    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -14257,7 +14257,7 @@ exports[`layout patterns golden > tech > blueprint 1`] = `
         "underline": false,
       },
       "title": {
-        "align": "left",
+        "align": "center",
         "bold": true,
         "italic": false,
         "sizePx": 24,
@@ -14668,7 +14668,7 @@ exports[`layout patterns golden > tech > export 1`] = `
     {
       "field": "Títulos: Alinhamento (typography_data[title-align])",
       "section": "Fonte",
-      "value": "Esquerda",
+      "value": "Centro",
     },
     {
       "field": "Títulos: Negrito (typography_data[title-font-weight])",
@@ -15241,7 +15241,7 @@ exports[`layout patterns golden > tech > html 1`] = `
       --text-font-family: 'Cabin', sans-serif;
       --title-font-size: 24px;
       --title-text-transform: none;
-      --title-text-align: left;
+      --title-text-align: center;
       --title-font-weight: 700;
       --title-font-style: normal;
       --title-text-decoration: none;
@@ -16414,8 +16414,8 @@ exports[`layout patterns golden > tech > html 1`] = `
     /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
        --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
        default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
-    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -18993,7 +18993,7 @@ exports[`layout patterns golden > vegan > blueprint 1`] = `
         "underline": false,
       },
       "title": {
-        "align": "left",
+        "align": "center",
         "bold": true,
         "italic": false,
         "sizePx": 24,
@@ -19404,7 +19404,7 @@ exports[`layout patterns golden > vegan > export 1`] = `
     {
       "field": "Títulos: Alinhamento (typography_data[title-align])",
       "section": "Fonte",
-      "value": "Esquerda",
+      "value": "Centro",
     },
     {
       "field": "Títulos: Negrito (typography_data[title-font-weight])",
@@ -19977,7 +19977,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
       --text-font-family: 'Lora', serif;
       --title-font-size: 24px;
       --title-text-transform: none;
-      --title-text-align: left;
+      --title-text-align: center;
       --title-font-weight: 700;
       --title-font-style: normal;
       --title-text-decoration: none;
@@ -21150,8 +21150,8 @@ exports[`layout patterns golden > vegan > html 1`] = `
     /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
        --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
        default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
-    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, center)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
