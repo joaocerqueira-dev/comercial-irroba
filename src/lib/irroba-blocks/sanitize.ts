@@ -127,22 +127,21 @@ const FORBIDDEN_CUSTOM_HTML_TAGS = [
 // Animação SVG (SMIL) que reescreve href vira link javascript: sem passar pelo sanitizeUrl
 const SMIL_TAGS = "animate, set, animateMotion, animateTransform, discard";
 
-const FORBIDDEN_STYLE_PATTERN =
+export const FORBIDDEN_STYLE_PATTERN =
   /position\s*:\s*fixed|expression\s*\(|javascript\s*:|vbscript\s*:|@import|-moz-binding|behavior\s*:|url\s*\(\s*['"]?\s*(?:javascript|vbscript|data\s*:)/i;
+
+/** Declaração CSS proibida (também na forma sem espaços/escapes, que o navegador ainda lê). */
+export function isForbiddenCssDeclaration(decl: string): boolean {
+  const collapsed = decl.replace(/\\+|[\s\u0000-\u001F]+/g, "");
+  return FORBIDDEN_STYLE_PATTERN.test(decl) || FORBIDDEN_STYLE_PATTERN.test(collapsed);
+}
 
 function sanitizeInlineStyle(rawStyle: string): string {
   const withoutComments = rawStyle.replace(/\/\*[\s\S]*?\*\//g, "");
   const cleanDecls = withoutComments
     .split(";")
     .map((decl) => decl.trim())
-    .filter((decl) => {
-      if (!decl) return false;
-      const collapsed = decl.replace(/\\+|[\s\u0000-\u001F]+/g, "");
-      if (FORBIDDEN_STYLE_PATTERN.test(decl) || FORBIDDEN_STYLE_PATTERN.test(collapsed)) {
-        return false;
-      }
-      return true;
-    });
+    .filter((decl) => decl && !isForbiddenCssDeclaration(decl));
   return cleanDecls.join("; ");
 }
 
@@ -151,11 +150,23 @@ function sanitizeInlineStyle(rawStyle: string): string {
  * and SunEditor compatibility (inline CSS only, zero scripts/event handlers).
  */
 export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): string {
+  return sanitizeHtmlTree(rawHtml, FORBIDDEN_CUSTOM_HTML_TAGS, false);
+}
+
+/**
+ * Núcleo dos filtros de HTML: remove `forbiddenTags`, SMIL que reescreve href e limpa
+ * atributos (URLs, srcset, estilo inline). `allowEventHandlers` mantém `on*` (filtro rico).
+ */
+export function sanitizeHtmlTree(
+  rawHtml: string | undefined | null,
+  forbiddenTags: string,
+  allowEventHandlers: boolean
+): string {
   if (!rawHtml || !rawHtml.trim()) return "";
   const $ = cheerio.load(`<div id="__irb_sanitize_root__">${rawHtml}</div>`);
   const root = $("#__irb_sanitize_root__");
 
-  root.find(FORBIDDEN_CUSTOM_HTML_TAGS).remove();
+  root.find(forbiddenTags).remove();
   root.find(SMIL_TAGS).each((_, el) => {
     const node = $(el);
     if (/href/i.test(node.attr("attributeName") ?? node.attr("attributename") ?? "")) node.remove();
@@ -170,7 +181,7 @@ export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): str
       const lower = attrName.toLowerCase();
       const rawVal = attribs[attrName] ?? "";
 
-      if (lower.startsWith("on") || lower === "srcdoc" || lower === "formaction") {
+      if ((!allowEventHandlers && lower.startsWith("on")) || lower === "srcdoc" || lower === "formaction") {
         node.removeAttr(attrName);
         continue;
       }
