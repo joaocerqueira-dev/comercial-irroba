@@ -91,6 +91,7 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
     bp.visualOverrides.header.position = "overlay";
     bp.visualOverrides.header.backgroundOpacity = 0;
     bp.visualOverrides.announcement = {
+      ...bp.visualOverrides.announcement,
       background: "#111827",
       foreground: "#FFFFFF",
       messages: ["Mensagem 1", "Mensagem 2"],

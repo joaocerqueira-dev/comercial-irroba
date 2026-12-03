@@ -11,7 +11,7 @@ export const addCategory =
     ...prev,
     sections: {
       ...prev.sections,
-      categories: [...prev.sections.categories, { label, href: `#cat-${randomId()}` }],
+      categories: [...prev.sections.categories, { label, href: `#cat-${randomId()}`, children: [] }],
     },
   });
 

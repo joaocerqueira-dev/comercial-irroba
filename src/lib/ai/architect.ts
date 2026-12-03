@@ -21,6 +21,7 @@ import {
   DEFAULT_COPY,
   AI_ARCHITECT,
   HEADER_DEFAULTS,
+  LIME_ANNOUNCEMENT_DEFAULTS,
   PALETTE,
   PLACEHOLDER_IMAGES,
   PRODUCT_CARD_DEFAULTS,
@@ -35,8 +36,10 @@ import {
   mapBorderRadius,
 } from "@/lib/layout-patterns";
 import {
+  HeaderOverridesSchema,
   sanitizeBlueprintImageUrls,
   StoreBlueprintSchema,
+  ThemeTypographySchema,
   type DesignInsight,
   type ExtractedStoreData,
   type StoreBlueprint,
@@ -503,6 +506,9 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
     bodyFont: fonts.body,
     radius,
     headerLayout: HEADER_DEFAULTS.layout,
+    colorPalette: "custom",
+    typographyPreset: "custom",
+    typography: ThemeTypographySchema.parse({}),
   };
 
   const designInsights = buildDesignInsights(
@@ -523,10 +529,12 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
     theme,
     visualOverrides: {
       announcement: {
+        ...LIME_ANNOUNCEMENT_DEFAULTS,
         background: announcementBackground,
         foreground: announcementForeground,
       },
-      header: {
+      // O parse migra os campos antigos para o formato LIME (home/otherPages).
+      header: HeaderOverridesSchema.parse({
         position: extracted.tokens.headerIsOverlay ? "sticky" : "default",
         expanded: true,
         gradientTransition: false,
@@ -536,7 +544,7 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
         blurPx: HEADER_DEFAULTS.blurPx,
         highContrastLogoOnHover: false,
         categoryCase: HEADER_DEFAULTS.categoryCase,
-      },
+      }),
       banner: {
         width: "full",
       },
@@ -567,7 +575,7 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
       announcementText:
         extracted.announcementText ||
         DEFAULT_COPY.announcement,
-      categories,
+      categories: categories.map((cat) => ({ ...cat, children: [] })),
       hero: {
         headline: heroSlides[0]?.headline || `${extracted.storeName}`,
         subheadline: heroSlides[0]?.subheadline || "",
@@ -791,9 +799,9 @@ Retorne APENAS um JSON válido com esta estrutura exata:
 
     const headerBg = normalizeHex(
       typeof aiData.headerBackground === "string" ? aiData.headerBackground : undefined,
-      baseBlueprint.visualOverrides.header.background
+      baseBlueprint.visualOverrides.header.background ?? "#FFFFFF"
     );
-    const headerFg = ensureReadableForeground(headerBg, baseBlueprint.visualOverrides.header.foreground);
+    const headerFg = ensureReadableForeground(headerBg, baseBlueprint.visualOverrides.header.foreground ?? "#111827");
 
     const announcementBg = normalizeHex(
       typeof aiData.announcementBackground === "string" ? aiData.announcementBackground : undefined,
@@ -974,16 +982,20 @@ Retorne APENAS um JSON válido com esta estrutura exata:
       visualOverrides: {
         ...baseBlueprint.visualOverrides,
         announcement: {
+          ...LIME_ANNOUNCEMENT_DEFAULTS,
           background: announcementBg,
           foreground: announcementFg,
         },
-        header: {
+        // home: undefined refaz a migração, para home/otherPages refletirem os campos ajustados pela IA.
+        header: HeaderOverridesSchema.parse({
           ...baseBlueprint.visualOverrides.header,
+          home: undefined,
+          otherPages: undefined,
           background: headerBg,
           foreground: headerFg,
           position: validHeaderPos,
           categoryCase: validCatCase,
-        },
+        }),
         productCard: {
           ...baseBlueprint.visualOverrides.productCard,
           titleAlign: validAlign,

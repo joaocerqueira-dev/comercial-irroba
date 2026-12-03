@@ -60,9 +60,9 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
         ? "header--sticky"
         : "";
 
-  const headerOpacity = Math.min(1, Math.max(0, bp.visualOverrides.header.backgroundOpacity));
+  const headerOpacity = Math.min(1, Math.max(0, bp.visualOverrides.header.backgroundOpacity ?? 1));
   const headerBgCss = colorWithAlpha(headerBg, headerOpacity);
-  const effectiveHeaderBlur = headerOpacity <= 0 ? 0 : bp.visualOverrides.header.blurPx;
+  const effectiveHeaderBlur = headerOpacity <= 0 ? 0 : (bp.visualOverrides.header.blurPx ?? 0);
   const headerBorderAlpha = Number((0.08 * headerOpacity).toFixed(4));
   const logoHeightPx = bp.visualOverrides.header.logoHeightPx
     ? Math.min(140, Math.max(20, Math.round(bp.visualOverrides.header.logoHeightPx)))

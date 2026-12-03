@@ -62,7 +62,7 @@ export function HeaderInspector({ bp, onUpdateBp, onSelect }: InspectorTargetPro
         <div className="grid grid-cols-2 gap-2.5">
           <ColorField
             label="Fundo do Cabeçalho"
-            value={bp.visualOverrides.header.background}
+            value={bp.visualOverrides.header.background ?? "#FFFFFF"}
             onChange={(v) =>
               onUpdateBp((prev) => ({
                 ...prev,
@@ -75,7 +75,7 @@ export function HeaderInspector({ bp, onUpdateBp, onSelect }: InspectorTargetPro
           />
           <ColorField
             label="Texto e Ícones"
-            value={bp.visualOverrides.header.foreground}
+            value={bp.visualOverrides.header.foreground ?? "#111827"}
             contrastWith={bp.visualOverrides.header.background}
             onChange={(v) =>
               onUpdateBp((prev) => ({
@@ -109,7 +109,7 @@ export function HeaderInspector({ bp, onUpdateBp, onSelect }: InspectorTargetPro
                 100% Transparente
               </button>
               <strong className="font-mono text-zinc-900">
-                {Math.round(bp.visualOverrides.header.backgroundOpacity * 100)}%
+                {Math.round((bp.visualOverrides.header.backgroundOpacity ?? 1) * 100)}%
               </strong>
             </div>
           </div>
@@ -138,7 +138,7 @@ export function HeaderInspector({ bp, onUpdateBp, onSelect }: InspectorTargetPro
             <div className="mb-0.5 flex justify-between text-zinc-600">
               <span>Desfoque de vidro (Blur)</span>
               <strong className="font-mono text-zinc-800">
-                {bp.visualOverrides.header.backgroundOpacity <= 0
+                {(bp.visualOverrides.header.backgroundOpacity ?? 1) <= 0
                   ? "0px (Transparente)"
                   : `${bp.visualOverrides.header.blurPx}px`}
               </strong>

@@ -401,6 +401,7 @@ describe("XSS no documento compilado", () => {
       bp.sections.slimBanner.widthPx = 980;
     }
     bp.visualOverrides.announcement = {
+      ...bp.visualOverrides.announcement,
       background: "#111827",
       foreground: "#FFFFFF",
       messages: ["Frete grátis acima de R$ 199", "5% OFF no PIX imediato"],

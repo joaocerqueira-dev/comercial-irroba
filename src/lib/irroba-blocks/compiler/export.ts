@@ -11,7 +11,7 @@ import {
   buildEditorialLookbookHtmlBlock,
 } from "./html-blocks";
 
-const HEADER_POSITION_LABELS: Record<StoreBlueprint["visualOverrides"]["header"]["position"], string> = {
+const HEADER_POSITION_LABELS: Record<NonNullable<StoreBlueprint["visualOverrides"]["header"]["position"]>, string> = {
   default: "Padrão",
   sticky: "Fixo ao rolar",
   overlay: "Fixo na tela (sobrepõe conteúdo)",
@@ -73,14 +73,14 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
     {
       section: "Cabeçalho (#headerEditor)",
       controls: [
-        { label: "Posicionamento", value: HEADER_POSITION_LABELS[bp.visualOverrides.header.position] },
+        { label: "Posicionamento", value: HEADER_POSITION_LABELS[bp.visualOverrides.header.position ?? "default"] },
         {
           label: "Cor de fundo / texto",
           value: `${bp.visualOverrides.header.background} / ${bp.visualOverrides.header.foreground}`,
         },
         { label: "Opacidade de fundo", value: String(bp.visualOverrides.header.backgroundOpacity) },
         { label: "Desfoque (blur)", value: `${bp.visualOverrides.header.blurPx}px` },
-        { label: "Formato texto categorias", value: bp.visualOverrides.header.categoryCase },
+        { label: "Formato texto categorias", value: bp.visualOverrides.header.categoryCase ?? "uppercase" },
         ...(bp.visualOverrides.header.linkHoverColor
           ? [
               {

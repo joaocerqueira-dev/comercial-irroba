@@ -327,7 +327,7 @@ export function ColorsTab({ studio }: { studio: StudioState }) {
           />
           <ColorField
             label="Cabeçalho (Fundo)"
-            value={bp.visualOverrides.header.background}
+            value={bp.visualOverrides.header.background ?? "#FFFFFF"}
             onChange={(v) =>
               updateBp((prev) => ({
                 ...prev,
@@ -340,7 +340,7 @@ export function ColorsTab({ studio }: { studio: StudioState }) {
           />
           <ColorField
             label="Cabeçalho (Texto)"
-            value={bp.visualOverrides.header.foreground}
+            value={bp.visualOverrides.header.foreground ?? "#111827"}
             contrastWith={bp.visualOverrides.header.background}
             onChange={(v) =>
               updateBp((prev) => ({
@@ -428,7 +428,7 @@ export function ColorsTab({ studio }: { studio: StudioState }) {
                 100% Transparente
               </button>
               <strong className="font-mono text-zinc-900">
-                {Math.round(bp.visualOverrides.header.backgroundOpacity * 100)}%
+                {Math.round((bp.visualOverrides.header.backgroundOpacity ?? 1) * 100)}%
               </strong>
             </div>
           </div>
