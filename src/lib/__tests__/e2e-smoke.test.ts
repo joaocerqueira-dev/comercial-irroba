@@ -333,4 +333,75 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
       await browser.close();
     }
   }, 30_000);
+
+  it("muitas categorias: dropdown inteiro nas pontas e primeiros itens sempre visíveis, em qualquer layout", async () => {
+    const browser = await chromium.launch(chromiumLaunchOptions());
+    try {
+      for (const layout of ["layout-1", "layout-2", "layout-3"] as const) {
+        const bp = buildHeuristicBlueprint(makeSampleExtracted());
+        bp.theme.headerLayout = layout;
+        const base = bp.sections.categories[0];
+        bp.sections.categories = Array.from({ length: 14 }, (_, i) => ({
+          ...base,
+          label: `Categoria longa ${i + 1}`,
+          children: [{ label: `Filha ${i + 1}`, href: "#" }],
+        }));
+        const html = compileStorefrontDocument(bp);
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        await page.route("**/*", (r) => (r.request().url().startsWith("data:") ? r.continue() : r.abort()));
+        await page.setContent(html, { waitUntil: "load" });
+        const items = page.locator(".headerContent_categories .categoriesList.nav > .categoriesList__item");
+        await page.waitForFunction(() =>
+          Array.from(document.querySelectorAll(".categoriesList.nav > .categoriesList__item")).some(
+            (el) => (el as HTMLElement).hidden
+          )
+        );
+        const state = await items.evaluateAll((els) =>
+          els.map((el) => ({ hidden: (el as HTMLElement).hidden, top: (el as HTMLElement).getBoundingClientRect().top }))
+        );
+        // O 1º item nunca some; os escondidos são só o final da lista; os visíveis estão numa linha só
+        expect(state[0].hidden).toBe(false);
+        const firstHidden = state.findIndex((s) => s.hidden);
+        expect(firstHidden).toBeGreaterThan(0);
+        expect(state.slice(firstHidden).every((s) => s.hidden)).toBe(true);
+        const visibleTops = new Set(state.filter((s) => !s.hidden).map((s) => Math.round(s.top)));
+        expect(visibleTops.size).toBe(1);
+        // 1º item visível dentro da tela (alinhamento centro não empurra para a esquerda)
+        const firstBox = await items.nth(0).boundingBox();
+        expect(firstBox && firstBox.x).toBeGreaterThanOrEqual(0);
+
+        // Dropdown das pontas (primeiro e último visível) aparece inteiro, sem corte de ancestral
+        for (const idx of [0, firstHidden - 1]) {
+          await items.nth(idx).hover();
+          await page.waitForTimeout(300);
+          const sub = items.nth(idx).locator(".categoriesList--sub");
+          const box = await sub.boundingBox();
+          expect(box && box.width).toBeGreaterThan(300);
+          const hit = await sub.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const pts = [
+              [r.left + 4, r.top + r.height / 2],
+              [r.right - 4, r.top + r.height / 2],
+            ];
+            return pts.map(([x, y]) => {
+              const at = document.elementFromPoint(x, y);
+              return Boolean(at && el.contains(at));
+            });
+          });
+          expect(hit, `${layout} item ${idx}`).toEqual([true, true]);
+        }
+
+        // Abaixo de 1024px o ul é o drawer mobile: nada fica escondido
+        await page.setViewportSize({ width: 800, height: 900 });
+        await page.waitForFunction(() =>
+          Array.from(document.querySelectorAll(".categoriesList.nav > .categoriesList__item")).every(
+            (el) => !(el as HTMLElement).hidden
+          )
+        );
+        await page.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });

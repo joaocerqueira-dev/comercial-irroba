@@ -5,7 +5,7 @@ import { CONTAINER_WIDTH_PX, PALETTE } from "@/lib/layout-patterns";
 import type { CustomSection, StoreBlueprint } from "@/lib/types/blueprint";
 import { RADIUS_MAP } from "../helpers";
 import { buildCustomEditorialSplitHtml, buildCustomGalleryBlockHtml } from "../html-blocks";
-import { buildProductCardMarkup } from "./showcase";
+import { buildProductCardMarkup, productListHeaderStyle } from "./showcase";
 
 export function renderCustomSectionHtml(
   sec: CustomSection,
@@ -106,7 +106,7 @@ export function renderCustomSectionHtml(
       .join("\n");
     return `<section class="productList" id="${escapeAttr(sec.id)}" ${dataAttrs}>
   <div class="${bp.visualOverrides.productCard.listWidth === "full" ? "container-full" : "container"}">
-    <div class="productList__header" style="text-align:${bp.visualOverrides.productCard.titleAlign};--productList-title-align:${bp.visualOverrides.productCard.titleAlign}">
+    <div class="productList__header"${productListHeaderStyle(bp)}>
       <h2 class="productList__title">${escapeHtml(sec.title)}</h2>
       ${sec.subtitle ? `<p class="productList__subtitle">${escapeHtml(sec.subtitle)}</p>` : ""}
     </div>

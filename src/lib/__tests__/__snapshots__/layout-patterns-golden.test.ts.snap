@@ -1335,7 +1335,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
   <title>Fit Sup — Preview Irroba LIME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Lato:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anton:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&family=Lato:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
   <style>
     :root {
@@ -1905,10 +1905,13 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
-       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    /* Muitas categorias: como no LIME, a linha de 1º nível quebra (flex-wrap) dentro de 40px e o ul
+       fica com overflow visível, para o dropdown de 360px aparecer inteiro mesmo nas pontas. Os itens
+       que caem fora da primeira linha recebem [hidden] no runtime (só a partir de 1024px), então a
+       primeira linha sempre começa pelos primeiros itens, com qualquer alinhamento. */
     .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
-    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{min-width:0;overflow:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
@@ -2530,8 +2533,9 @@ exports[`layout patterns golden > fitness > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
-       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
+       --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
+       default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
     .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
     .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
@@ -3001,7 +3005,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -3142,7 +3146,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -4561,6 +4565,37 @@ exports[`layout patterns golden > fitness > html 1`] = `
         };
         if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
       }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+        }
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });
@@ -5850,7 +5885,7 @@ exports[`layout patterns golden > generic > html 1`] = `
   <title>Loja Exemplo — Preview Irroba LIME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
   <style>
     :root {
@@ -6420,10 +6455,13 @@ exports[`layout patterns golden > generic > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
-       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    /* Muitas categorias: como no LIME, a linha de 1º nível quebra (flex-wrap) dentro de 40px e o ul
+       fica com overflow visível, para o dropdown de 360px aparecer inteiro mesmo nas pontas. Os itens
+       que caem fora da primeira linha recebem [hidden] no runtime (só a partir de 1024px), então a
+       primeira linha sempre começa pelos primeiros itens, com qualquer alinhamento. */
     .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
-    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{min-width:0;overflow:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
@@ -7045,8 +7083,9 @@ exports[`layout patterns golden > generic > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
-       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
+       --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
+       default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
     .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
     .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
@@ -7523,7 +7562,7 @@ exports[`layout patterns golden > generic > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -8932,6 +8971,37 @@ exports[`layout patterns golden > generic > html 1`] = `
         };
         if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
       }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+        }
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });
@@ -10407,7 +10477,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
   <title>Joias Lux — Preview Irroba LIME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant%20Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Jost:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant%20Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&family=Jost:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
   <style>
     :root {
@@ -10977,10 +11047,13 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
-       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    /* Muitas categorias: como no LIME, a linha de 1º nível quebra (flex-wrap) dentro de 40px e o ul
+       fica com overflow visível, para o dropdown de 360px aparecer inteiro mesmo nas pontas. Os itens
+       que caem fora da primeira linha recebem [hidden] no runtime (só a partir de 1024px), então a
+       primeira linha sempre começa pelos primeiros itens, com qualquer alinhamento. */
     .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
-    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{min-width:0;overflow:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
@@ -11602,8 +11675,9 @@ exports[`layout patterns golden > luxury > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
-       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
+       --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
+       default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
     .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
     .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
@@ -12073,7 +12147,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -12214,7 +12288,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -13633,6 +13707,37 @@ exports[`layout patterns golden > luxury > html 1`] = `
         };
         if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
       }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+        }
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });
@@ -15108,7 +15213,7 @@ exports[`layout patterns golden > tech > html 1`] = `
   <title>Gamer Tech — Preview Irroba LIME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Cabin:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&family=Cabin:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
   <style>
     :root {
@@ -15678,10 +15783,13 @@ exports[`layout patterns golden > tech > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
-       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    /* Muitas categorias: como no LIME, a linha de 1º nível quebra (flex-wrap) dentro de 40px e o ul
+       fica com overflow visível, para o dropdown de 360px aparecer inteiro mesmo nas pontas. Os itens
+       que caem fora da primeira linha recebem [hidden] no runtime (só a partir de 1024px), então a
+       primeira linha sempre começa pelos primeiros itens, com qualquer alinhamento. */
     .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
-    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{min-width:0;overflow:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
@@ -16303,8 +16411,9 @@ exports[`layout patterns golden > tech > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
-       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
+       --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
+       default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
     .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
     .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
@@ -16774,7 +16883,7 @@ exports[`layout patterns golden > tech > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -16915,7 +17024,7 @@ exports[`layout patterns golden > tech > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -18334,6 +18443,37 @@ exports[`layout patterns golden > tech > html 1`] = `
         };
         if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
       }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+        }
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });
@@ -19809,7 +19949,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
   <title>Veggie Shoes — Preview Irroba LIME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair%20Display:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Lora:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair%20Display:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&family=Lora:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300..500,0..1,-50..200" rel="stylesheet" />
   <style>
     :root {
@@ -20379,10 +20519,13 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
-       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    /* Muitas categorias: como no LIME, a linha de 1º nível quebra (flex-wrap) dentro de 40px e o ul
+       fica com overflow visível, para o dropdown de 360px aparecer inteiro mesmo nas pontas. Os itens
+       que caem fora da primeira linha recebem [hidden] no runtime (só a partir de 1024px), então a
+       primeira linha sempre começa pelos primeiros itens, com qualquer alinhamento. */
     .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
-    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{min-width:0;overflow:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav>.categoriesList__item[hidden]{display:none!important}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
@@ -21004,8 +21147,9 @@ exports[`layout patterns golden > vegan > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
-       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root). O
+       --productList-title-align só é emitido inline quando a seção escolhe um alinhamento diferente do
+       default do schema (ou nos depoimentos, centralizados de propósito); sem ele vale o do tema */
     .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
     .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
@@ -21475,7 +21619,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -21616,7 +21760,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center;--productList-title-align:center">
+    <div class="productList__header">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -23035,6 +23179,37 @@ exports[`layout patterns golden > vegan > html 1`] = `
         };
         if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
       }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+        }
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });

@@ -382,6 +382,37 @@ export function storefrontRuntimeUi(): string {
         };
         if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
       }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: ${LIME_DESKTOP_MIN_PX}px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+        }
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });
