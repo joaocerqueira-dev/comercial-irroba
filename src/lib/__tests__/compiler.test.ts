@@ -787,6 +787,22 @@ describe("cabeçalho LIME (Entrega B)", () => {
     expect(html).toContain("window.addEventListener('resize', schedule);");
     // O dropdown continua absoluto abaixo da linha
     expect(desktop).toMatch(/\.categoriesList--sub\{[^}]*position:absolute;top:100%/);
+    // Centralizado por padrão; perto das bordas o runtime grava --sub-shift no li (8px de folga)
+    expect(desktop).toMatch(/\.categoriesList--sub\{[^}]*left:calc\(50% \+ var\(--sub-shift,0px\)\)/);
+    expect(html).toContain("function fitSubmenu(li)");
+    expect(html).toContain("li.style.setProperty('--sub-shift', shift + 'px');");
+    expect(html).toContain("li.addEventListener('focusin', () => fitSubmenu(li));");
+  });
+
+  it("drawer mobile: 85% da janela e raio do tema (0 com radius-none)", () => {
+    const bp = lime();
+    bp.theme.radius = "none";
+    const html = compileStorefrontDocument(bp);
+    const rule = html.match(/header\.irb-header \.drawer section\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toContain("max-width:85vw;");
+    expect(rule).not.toContain("90vw");
+    expect(rule).toContain("border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));");
+    expect(cssBlock(html, "header.irb-header")).toContain("--default-radius: 0px;");
   });
 
   it("emite a tipografia do tema (títulos e textos) e aplica nos títulos das seções", () => {

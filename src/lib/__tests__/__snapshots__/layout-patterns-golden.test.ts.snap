@@ -1682,11 +1682,12 @@ exports[`layout patterns golden > fitness > html 1`] = `
     header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
     header.irb-header .search__content{display:none}
 
-    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido. Largura de 85% da
+       janela, como no LIME (323px em 380px); raio do tema (0 com radius-none), no máximo o --radius-2xl. */
     header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
     header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
     header.irb-header .drawer__background{inset:0;position:absolute}
-    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:85vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
     header.irb-header .drawer[open] section{transform:none}
     header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
     header.irb-header .drawer__top h3{font-size:1rem;margin:0}
@@ -1916,8 +1917,9 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
-    /* Dropdown de subcategorias */
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
+    /* Dropdown de subcategorias: centralizado no item, como no LIME. Perto das bordas da janela o
+       runtime grava --sub-shift no li para que ele fique entre 8px e a largura menos 8px. */
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:calc(50% + var(--sub-shift,0px));max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
@@ -4579,7 +4581,34 @@ exports[`layout patterns golden > fitness > html 1`] = `
           if (!isDesktop() || items.length === 0) return;
           const firstTop = items[0].offsetTop;
           items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
         }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
         let timer = 0;
         function schedule() {
           clearTimeout(timer);
@@ -6232,11 +6261,12 @@ exports[`layout patterns golden > generic > html 1`] = `
     header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
     header.irb-header .search__content{display:none}
 
-    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido. Largura de 85% da
+       janela, como no LIME (323px em 380px); raio do tema (0 com radius-none), no máximo o --radius-2xl. */
     header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
     header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
     header.irb-header .drawer__background{inset:0;position:absolute}
-    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:85vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
     header.irb-header .drawer[open] section{transform:none}
     header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
     header.irb-header .drawer__top h3{font-size:1rem;margin:0}
@@ -6466,8 +6496,9 @@ exports[`layout patterns golden > generic > html 1`] = `
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
-    /* Dropdown de subcategorias */
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
+    /* Dropdown de subcategorias: centralizado no item, como no LIME. Perto das bordas da janela o
+       runtime grava --sub-shift no li para que ele fique entre 8px e a largura menos 8px. */
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:calc(50% + var(--sub-shift,0px));max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
@@ -8985,7 +9016,34 @@ exports[`layout patterns golden > generic > html 1`] = `
           if (!isDesktop() || items.length === 0) return;
           const firstTop = items[0].offsetTop;
           items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
         }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
         let timer = 0;
         function schedule() {
           clearTimeout(timer);
@@ -10824,11 +10882,12 @@ exports[`layout patterns golden > luxury > html 1`] = `
     header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
     header.irb-header .search__content{display:none}
 
-    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido. Largura de 85% da
+       janela, como no LIME (323px em 380px); raio do tema (0 com radius-none), no máximo o --radius-2xl. */
     header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
     header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
     header.irb-header .drawer__background{inset:0;position:absolute}
-    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:85vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
     header.irb-header .drawer[open] section{transform:none}
     header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
     header.irb-header .drawer__top h3{font-size:1rem;margin:0}
@@ -11058,8 +11117,9 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
-    /* Dropdown de subcategorias */
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
+    /* Dropdown de subcategorias: centralizado no item, como no LIME. Perto das bordas da janela o
+       runtime grava --sub-shift no li para que ele fique entre 8px e a largura menos 8px. */
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:calc(50% + var(--sub-shift,0px));max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
@@ -13721,7 +13781,34 @@ exports[`layout patterns golden > luxury > html 1`] = `
           if (!isDesktop() || items.length === 0) return;
           const firstTop = items[0].offsetTop;
           items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
         }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
         let timer = 0;
         function schedule() {
           clearTimeout(timer);
@@ -15560,11 +15647,12 @@ exports[`layout patterns golden > tech > html 1`] = `
     header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
     header.irb-header .search__content{display:none}
 
-    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido. Largura de 85% da
+       janela, como no LIME (323px em 380px); raio do tema (0 com radius-none), no máximo o --radius-2xl. */
     header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
     header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
     header.irb-header .drawer__background{inset:0;position:absolute}
-    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:85vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
     header.irb-header .drawer[open] section{transform:none}
     header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
     header.irb-header .drawer__top h3{font-size:1rem;margin:0}
@@ -15794,8 +15882,9 @@ exports[`layout patterns golden > tech > html 1`] = `
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
-    /* Dropdown de subcategorias */
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
+    /* Dropdown de subcategorias: centralizado no item, como no LIME. Perto das bordas da janela o
+       runtime grava --sub-shift no li para que ele fique entre 8px e a largura menos 8px. */
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:calc(50% + var(--sub-shift,0px));max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
@@ -18457,7 +18546,34 @@ exports[`layout patterns golden > tech > html 1`] = `
           if (!isDesktop() || items.length === 0) return;
           const firstTop = items[0].offsetTop;
           items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
         }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
         let timer = 0;
         function schedule() {
           clearTimeout(timer);
@@ -20296,11 +20412,12 @@ exports[`layout patterns golden > vegan > html 1`] = `
     header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
     header.irb-header .search__content{display:none}
 
-    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido. Largura de 85% da
+       janela, como no LIME (323px em 380px); raio do tema (0 com radius-none), no máximo o --radius-2xl. */
     header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
     header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
     header.irb-header .drawer__background{inset:0;position:absolute}
-    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:85vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
     header.irb-header .drawer[open] section{transform:none}
     header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
     header.irb-header .drawer__top h3{font-size:1rem;margin:0}
@@ -20530,8 +20647,9 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
-    /* Dropdown de subcategorias */
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
+    /* Dropdown de subcategorias: centralizado no item, como no LIME. Perto das bordas da janela o
+       runtime grava --sub-shift no li para que ele fique entre 8px e a largura menos 8px. */
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:calc(50% + var(--sub-shift,0px));max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
@@ -23193,7 +23311,34 @@ exports[`layout patterns golden > vegan > html 1`] = `
           if (!isDesktop() || items.length === 0) return;
           const firstTop = items[0].offsetTop;
           items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
         }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
         let timer = 0;
         function schedule() {
           clearTimeout(timer);

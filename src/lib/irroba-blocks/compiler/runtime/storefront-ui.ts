@@ -396,7 +396,34 @@ export function storefrontRuntimeUi(): string {
           if (!isDesktop() || items.length === 0) return;
           const firstTop = items[0].offsetTop;
           items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
         }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
         let timer = 0;
         function schedule() {
           clearTimeout(timer);

@@ -23,11 +23,12 @@ export function cssHeaderMenus(): string {
     header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
     header.irb-header .search__content{display:none}
 
-    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido. Largura de 85% da
+       janela, como no LIME (323px em 380px); raio do tema (0 com radius-none), no máximo o --radius-2xl. */
     header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
     header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
     header.irb-header .drawer__background{inset:0;position:absolute}
-    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--drawer-radius,min(var(--default-radius,1rem),var(--radius-2xl,1rem)));color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:85vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
     header.irb-header .drawer[open] section{transform:none}
     header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
     header.irb-header .drawer__top h3{font-size:1rem;margin:0}

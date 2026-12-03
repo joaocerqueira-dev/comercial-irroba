@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { buildHeuristicBlueprint } from "@/lib/ai/architect";
 import { compileStorefrontDocument } from "@/lib/irroba-blocks/compiler";
 import { PREVIEW_IFRAME_SANDBOX } from "@/lib/security/preview-isolation";
+import { LIME_HEADER_DEFAULTS } from "@/lib/layout-patterns/lime-presets";
 import { makeSampleExtracted } from "./fixtures";
 
 // Fumaça E2E: abre a vitrine compilada num Chromium real (sem rede) e checa erros de JS.
@@ -399,6 +400,52 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
           )
         );
         await page.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
+  it("muitas categorias alinhadas à esquerda/direita: dropdown das pontas fica entre 8px e a largura da janela menos 8px", async () => {
+    const browser = await chromium.launch(chromiumLaunchOptions());
+    try {
+      for (const layout of ["layout-2", "layout-3"] as const) {
+        for (const align of ["flex-start", "flex-end"] as const) {
+          const bp = buildHeuristicBlueprint(makeSampleExtracted());
+          bp.theme.headerLayout = layout;
+          const base = bp.sections.categories[0];
+          // Rótulos curtos: o item é bem mais estreito que o dropdown de 360px
+          bp.sections.categories = Array.from({ length: 30 }, (_, i) => ({
+            ...base,
+            label: `Item ${i + 1}`,
+            children: [{ label: `Filha ${i + 1}`, href: "#" }],
+          }));
+          const home = bp.visualOverrides.header.home ?? LIME_HEADER_DEFAULTS.home;
+          bp.visualOverrides.header.home = { ...home, categoryLink: { ...home.categoryLink, align } };
+          const html = compileStorefrontDocument(bp);
+          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          await page.route("**/*", (r) => (r.request().url().startsWith("data:") ? r.continue() : r.abort()));
+          await page.setContent(html, { waitUntil: "load" });
+          const items = page.locator(".headerContent_categories .categoriesList.nav > .categoriesList__item");
+          await page.waitForFunction(() =>
+            Array.from(document.querySelectorAll(".categoriesList.nav > .categoriesList__item")).some(
+              (el) => (el as HTMLElement).hidden
+            )
+          );
+          const hidden = await items.evaluateAll((els) => els.map((el) => (el as HTMLElement).hidden));
+          const lastVisible = hidden.indexOf(true) - 1;
+          const viewW = await page.evaluate(() => document.documentElement.clientWidth);
+          for (const idx of [0, lastVisible]) {
+            await items.nth(idx).hover();
+            await page.waitForTimeout(300);
+            const box = await items.nth(idx).locator(".categoriesList--sub").boundingBox();
+            expect(box, `${layout} ${align} item ${idx}`).not.toBeNull();
+            expect(box!.width).toBeGreaterThan(300);
+            expect(box!.x, `${layout} ${align} item ${idx} left`).toBeGreaterThanOrEqual(8);
+            expect(box!.x + box!.width, `${layout} ${align} item ${idx} right`).toBeLessThanOrEqual(viewW - 8);
+          }
+          await page.close();
+        }
       }
     } finally {
       await browser.close();
