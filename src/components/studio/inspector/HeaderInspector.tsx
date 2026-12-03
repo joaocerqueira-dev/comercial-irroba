@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ColorField } from "../ColorField";
 import { EditorAccordion } from "../FloatingEditorPanel";
 import { FieldShell } from "../fields/FieldShell";
@@ -135,29 +135,66 @@ function BoundBlur({ b, label, path }: { b: Binding; label: string; path: BpPath
   );
 }
 
-/** Par Largura/Altura do logo (px; 0 = automático), proporcional quando os dois têm valor. */
+/** Limita o tamanho do logo a 0–2000 px inteiros (0 = automático). */
+function clampLogoPx(n: number): number {
+  return Math.max(0, Math.min(2000, Math.round(Number.isFinite(n) ? n : 0)));
+}
+
+/**
+ * Novo par Largura/Altura quando um lado é confirmado. Com proporção (largura/altura) conhecida e
+ * valor > 0, o outro lado acompanha a proporção e nunca fica abaixo de 1 px. Valor 0 (automático)
+ * altera só o lado editado.
+ */
+export function resizeLogoPair(
+  side: "w" | "h",
+  typed: number,
+  current: { w: number; h: number },
+  ratio: number | null
+): { w: number; h: number } {
+  const v = clampLogoPx(typed);
+  const hasRatio = ratio !== null && Number.isFinite(ratio) && ratio > 0;
+  if (side === "w") {
+    if (v > 0 && hasRatio) return { w: v, h: Math.max(1, clampLogoPx(v / ratio)) };
+    return { w: v, h: current.h };
+  }
+  if (v > 0 && hasRatio) return { w: Math.max(1, clampLogoPx(v * ratio)), h: v };
+  return { w: current.w, h: v };
+}
+
+/**
+ * Par Largura/Altura do logo (px; 0 = automático). Digitar só muda o rascunho do campo; a
+ * proporção é aplicada ao confirmar (sair do campo ou Enter). A proporção vem do valor salvo e
+ * é mantida entre edições seguidas, para o arredondamento não acumular erro.
+ */
 function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: string; widthKey: string; heightKey: string }) {
   const base = ["visualOverrides", "header", "logoSize"] as const;
   const wPath = [...base, widthKey];
   const hPath = [...base, heightKey];
   const w = b.get<number>(wPath) ?? 0;
   const h = b.get<number>(hPath) ?? 0;
-  const clamp = (n: number) => Math.max(0, Math.min(2000, Math.round(Number.isFinite(n) ? n : 0)));
-  const setW = (next: number) => {
-    const nw = clamp(next);
-    b.set(wPath, nw);
-    if (w > 0 && h > 0 && nw > 0) b.set(hPath, clamp((nw * h) / w));
+  const [draft, setDraft] = useState<{ w?: string; h?: string }>({});
+  const ratioRef = useRef<{ ratio: number; w: number; h: number } | null>(null);
+
+  const commit = (side: "w" | "h") => {
+    const text = draft[side];
+    if (text === undefined) return;
+    setDraft((d) => ({ ...d, [side]: undefined }));
+    if (text.trim() === "") return;
+    const kept = ratioRef.current;
+    const ratio = kept && kept.w === w && kept.h === h ? kept.ratio : w > 0 && h > 0 ? w / h : null;
+    const next = resizeLogoPair(side, Number(text), { w, h }, ratio);
+    if (next.w !== w) b.set(wPath, next.w);
+    if (next.h !== h) b.set(hPath, next.h);
+    ratioRef.current = ratio !== null && next.w > 0 && next.h > 0 ? { ratio, w: next.w, h: next.h } : null;
   };
-  const setH = (next: number) => {
-    const nh = clamp(next);
-    b.set(hPath, nh);
-    if (w > 0 && h > 0 && nh > 0) b.set(wPath, clamp((nh * w) / h));
-  };
+
   const undoW = b.undo(wPath);
   const undoH = b.undo(hPath);
   const undo =
     undoW || undoH
       ? () => {
+          ratioRef.current = null;
+          setDraft({});
           undoW?.();
           undoH?.();
         }
@@ -168,19 +205,33 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
         <div role="group" aria-labelledby={labelId} className="grid grid-cols-2 gap-2">
           {(
             [
-              ["Largura", w, setW],
-              ["Altura", h, setH],
+              ["Largura", "w", w],
+              ["Altura", "h", h],
             ] as const
-          ).map(([name, val, set]) => (
+          ).map(([name, side, val]) => (
             <label key={name} className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-500 focus-within:border-brand-500">
               <span className="shrink-0">{name}</span>
               <input
                 type="number"
                 min={0}
                 max={2000}
-                value={val}
+                value={draft[side] ?? String(val)}
                 aria-label={`${title}: ${name} (px)`}
-                onChange={(e) => set(Number(e.target.value))}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  setDraft((d) => ({ ...d, [side]: text }));
+                }}
+                onBlur={() => commit(side)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commit(side);
+                  } else if (e.key === "Escape" && draft[side] !== undefined) {
+                    // Descarta o rascunho sem fechar o painel.
+                    e.stopPropagation();
+                    setDraft((d) => ({ ...d, [side]: undefined }));
+                  }
+                }}
                 className="w-full min-w-0 bg-transparent text-right font-mono text-xs text-zinc-800 outline-none"
               />
               <span className="shrink-0">px</span>
@@ -258,7 +309,8 @@ export function HeaderInspector({
         return (
           <>
             <BoundColor b={b} label="Cor de fundo" path={S("menu", "background")} />
-            <BoundColor b={b} label="Cor de fundo secundária" path={S("menu", "backgroundSecondary")} placeholder="Sem cor" />
+            {/* "Cor de fundo secundária" (menu.backgroundSecondary) fica oculta: o efeito no LIME não é
+                conhecido e o compilador deixou de emitir a variável. O campo continua no schema. */}
             {scope.gradientEnabled && (
               <>
                 <BoundColor b={b} label="Cor inicial do gradiente" path={S("menu", "gradientStart")} />
