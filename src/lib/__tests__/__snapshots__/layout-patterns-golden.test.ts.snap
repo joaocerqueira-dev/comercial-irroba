@@ -412,15 +412,7 @@ exports[`layout patterns golden > fitness > blueprint 1`] = `
       "width": "container",
     },
     "header": {
-      "background": "#FFFFFF",
-      "backgroundOpacity": 0.98,
-      "blurPx": 8,
-      "categoryCase": "uppercase",
-      "expanded": true,
       "filled": true,
-      "foreground": "#111827",
-      "gradientTransition": false,
-      "highContrastLogoOnHover": false,
       "home": {
         "buttons": {
           "background": "#FFFFFF",
@@ -551,7 +543,6 @@ exports[`layout patterns golden > fitness > blueprint 1`] = `
           "transform": "none",
         },
       },
-      "position": "default",
     },
     "pageProduct": {
       "buyButtonText": "Comprar agora",
@@ -4876,15 +4867,7 @@ exports[`layout patterns golden > generic > blueprint 1`] = `
       "width": "container",
     },
     "header": {
-      "background": "#FFFFFF",
-      "backgroundOpacity": 0.98,
-      "blurPx": 8,
-      "categoryCase": "uppercase",
-      "expanded": true,
       "filled": true,
-      "foreground": "#111827",
-      "gradientTransition": false,
-      "highContrastLogoOnHover": false,
       "home": {
         "buttons": {
           "background": "#FFFFFF",
@@ -5015,7 +4998,6 @@ exports[`layout patterns golden > generic > blueprint 1`] = `
           "transform": "none",
         },
       },
-      "position": "default",
     },
     "pageProduct": {
       "buyButtonText": "Comprar agora",
@@ -9346,15 +9328,7 @@ exports[`layout patterns golden > luxury > blueprint 1`] = `
       "width": "container",
     },
     "header": {
-      "background": "#FAF7F2",
-      "backgroundOpacity": 0.98,
-      "blurPx": 8,
-      "categoryCase": "uppercase",
-      "expanded": true,
       "filled": true,
-      "foreground": "#111827",
-      "gradientTransition": false,
-      "highContrastLogoOnHover": false,
       "home": {
         "buttons": {
           "background": "#FAF7F2",
@@ -9485,7 +9459,6 @@ exports[`layout patterns golden > luxury > blueprint 1`] = `
           "transform": "none",
         },
       },
-      "position": "default",
     },
     "pageProduct": {
       "buyButtonText": "Comprar agora",
@@ -13978,15 +13951,7 @@ exports[`layout patterns golden > tech > blueprint 1`] = `
       "width": "container",
     },
     "header": {
-      "background": "#0B0B0F",
-      "backgroundOpacity": 0.98,
-      "blurPx": 8,
-      "categoryCase": "uppercase",
-      "expanded": true,
       "filled": true,
-      "foreground": "#FFFFFF",
-      "gradientTransition": false,
-      "highContrastLogoOnHover": false,
       "home": {
         "buttons": {
           "background": "#0B0B0F",
@@ -14117,7 +14082,6 @@ exports[`layout patterns golden > tech > blueprint 1`] = `
           "transform": "none",
         },
       },
-      "position": "overlay",
     },
     "pageProduct": {
       "buyButtonText": "Comprar agora",
@@ -18610,15 +18574,7 @@ exports[`layout patterns golden > vegan > blueprint 1`] = `
       "width": "container",
     },
     "header": {
-      "background": "#FFFFFF",
-      "backgroundOpacity": 0.98,
-      "blurPx": 8,
-      "categoryCase": "uppercase",
-      "expanded": true,
       "filled": true,
-      "foreground": "#111827",
-      "gradientTransition": false,
-      "highContrastLogoOnHover": false,
       "home": {
         "buttons": {
           "background": "#FFFFFF",
@@ -18749,7 +18705,6 @@ exports[`layout patterns golden > vegan > blueprint 1`] = `
           "transform": "none",
         },
       },
-      "position": "default",
     },
     "pageProduct": {
       "buyButtonText": "Comprar agora",

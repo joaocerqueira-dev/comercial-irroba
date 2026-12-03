@@ -220,17 +220,6 @@ export function buildLimeHeaderOverrides(input: LimeHeaderInput): HeaderOverride
   const heightPx = clampLogoPx(input.logoHeightPx);
   const home = buildHeaderScope(input, defaults.home, homePosition, input.transparentOnHome && homePosition === "fixed");
   return HeaderOverridesSchema.parse({
-    // Ponte de compatibilidade: espelho nos campos legados para o compilador/export que ainda
-    // os leem. O schema ignora esses campos quando `home` existe; remover após a Entrega B.
-    position: input.position,
-    expanded: true,
-    gradientTransition: false,
-    background: input.background,
-    foreground: input.foreground,
-    backgroundOpacity: HEADER_DEFAULTS.backgroundOpacity,
-    blurPx: HEADER_DEFAULTS.blurPx,
-    highContrastLogoOnHover: home.logo.hoverFilter !== "none",
-    categoryCase: input.categoryTransform === "none" ? "normal" : input.categoryTransform,
     // Mantém o "expandido" que o gerador já usava (fundo até as bordas).
     filled: true,
     logoSize: {
