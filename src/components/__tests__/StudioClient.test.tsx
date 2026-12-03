@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import StudioClient from "@/components/StudioClient";
 import { buildHeuristicBlueprint } from "@/lib/ai/architect";
 import { makeSampleExtracted } from "@/lib/__tests__/fixtures";
@@ -55,7 +55,7 @@ async function click(el: Element) {
 }
 
 async function saveAndGetBlueprint(): Promise<StoreBlueprint> {
-  await click(screen.getByRole("button", { name: /Salvar Alterações/ }));
+  await click(screen.getByRole("button", { name: /^(Salvar|Salvo!)$/ }));
   const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
   expect(patch?.[0]).toBe("/api/previews/p1");
   return JSON.parse(patch![1].body).blueprint as StoreBlueprint;
@@ -67,7 +67,7 @@ describe("StudioClient (fumaça)", () => {
     expect(screen.getByLabelText("Nome da Loja")).toBeTruthy();
 
     await click(screen.getByRole("tab", { name: /Cores\/Botões/ }));
-    expect(screen.getByText("8 Tokens de Cor (Tema LIME)")).toBeTruthy();
+    expect(screen.getByText("Botão Comprar & Cards")).toBeTruthy();
 
     await click(screen.getByRole("tab", { name: /Banners/ }));
     expect(screen.getByText("Slides do Banner Principal")).toBeTruthy();
@@ -76,9 +76,11 @@ describe("StudioClient (fumaça)", () => {
     await click(screen.getByRole("tab", { name: /Seções/ }));
     expect(screen.getByText("Seções da Página Inicial")).toBeTruthy();
 
-    await click(screen.getByRole("tab", { name: /Comparar/ }));
-    expect(screen.getByRole("tab", { name: /Comparar/ }).getAttribute("aria-selected")).toBe("true");
-    await click(screen.getByRole("tab", { name: /Preview ao Vivo/ }));
+    // Comparar e Exportar ficam no menu "Mais"; Tema volta à prévia
+    await click(screen.getByRole("button", { name: "Comparar com a loja original" }));
+    expect(screen.getByRole("button", { name: "Comparar com a loja original" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Tema" }).getAttribute("aria-selected")).toBe("false");
+    await click(screen.getByRole("tab", { name: "Tema" }));
     expect(screen.getByTitle("Preview Irroba LIME")).toBeTruthy();
   });
 
@@ -111,9 +113,11 @@ describe("StudioClient (fumaça)", () => {
     expect(screen.queryByText("Alterações não salvas")).toBeNull();
   });
 
-  it("adiciona categoria pela aba Seções (CategoryAdder) e salva", async () => {
+  it("adiciona categoria pelo painel Cabeçalho (Links das categorias) e salva", async () => {
     renderStudio();
     await click(screen.getByRole("tab", { name: /Seções/ }));
+    await click(screen.getByRole("button", { name: /Links das categorias/ }));
+    expect(screen.getByRole("dialog", { name: "Cabeçalho" })).toBeTruthy();
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Nova categoria do menu"), { target: { value: "  Sandálias " } });
     });
@@ -124,5 +128,118 @@ describe("StudioClient (fumaça)", () => {
     const added = saved.sections.categories.at(-1)!;
     expect(added.label).toBe("Sandálias");
     expect(added.href).toMatch(/^#cat-/);
+  });
+});
+
+describe("StudioClient: barra, painel Cabeçalho e Configurações (Tema LIME)", () => {
+  it("barra no modelo Irroba: sem Restaurar/Ajuda/Código; viewports e página só no modo Tema", async () => {
+    renderStudio();
+    for (const name of ["Voltar", "Salvar", "Compartilhar"]) {
+      expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+    }
+    expect(screen.getAllByRole("link", { name: /Ver prévia/ }).length).toBeGreaterThan(0);
+    const bar = within(document.querySelector("header")!);
+    expect(bar.queryByRole("button", { name: /Restaurar|Ajuda|Código|Layout de Preços|LIME/ })).toBeNull();
+    expect(bar.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Tema", "Configurações"]);
+    for (const name of ["Desktop", "Tablet", "Mobile"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    await click(screen.getByRole("button", { name: "Tablet" }));
+    expect(screen.getByRole("button", { name: "Tablet" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByLabelText("Página")).toBeTruthy();
+
+    await click(screen.getByRole("tab", { name: "Configurações" }));
+    expect(screen.queryByRole("button", { name: "Desktop" })).toBeNull();
+    expect(screen.queryByLabelText("Página")).toBeNull();
+    expect(screen.getByRole("button", { name: "Paleta de cores" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("o seletor de página avisa a prévia (irb-studio:set-page) e o painel edita otherPages", async () => {
+    renderStudio();
+    const iframe = screen.getByTitle("Preview Irroba LIME") as HTMLIFrameElement;
+    const spy = vi.spyOn(iframe.contentWindow!, "postMessage");
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Página"), { target: { value: "product" } });
+    });
+    expect(spy).toHaveBeenCalledWith({ type: "irb-studio:set-page", page: "product" }, "*");
+
+    await click(screen.getByRole("tab", { name: /Seções/ }));
+    await click(screen.getByRole("button", { name: /^Cabeçalho/ }));
+    const panel = screen.getByRole("dialog", { name: "Cabeçalho" });
+    expect(panel.textContent).toContain("Estilos do cabeçalho: demais páginas");
+    expect(panel.textContent).toContain("Clique em Salvar para salvar as alterações");
+
+    await click(screen.getByRole("button", { name: "Aparência padrão do menu" }));
+    const bg = screen.getByLabelText("Cor de fundo") as HTMLInputElement;
+    const before = bg.value;
+    await act(async () => {
+      fireEvent.change(bg, { target: { value: "#123456" } });
+    });
+    // "desfazer" aparece no campo alterado e volta ao valor salvo
+    await click(screen.getByRole("button", { name: "Desfazer Cor de fundo" }));
+    expect((screen.getByLabelText("Cor de fundo") as HTMLInputElement).value).toBe(before);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Cor de fundo"), { target: { value: "#123456" } });
+    });
+
+    const saved = await saveAndGetBlueprint();
+    expect(saved.visualOverrides.header.otherPages.menu.background).toBe("#123456");
+    expect(saved.visualOverrides.header.home.menu.background).not.toBe("#123456");
+  });
+
+  it("o painel flutuante fecha com Esc e se move pelo teclado", async () => {
+    renderStudio();
+    await click(screen.getByRole("tab", { name: /Seções/ }));
+    await click(screen.getByRole("button", { name: /Tarja informativa/ }));
+    const panel = screen.getByRole("dialog", { name: "Tarja informativa" });
+    const handle = screen.getByRole("button", { name: /Mover painel/ });
+    const left = panel.style.left;
+    await act(async () => {
+      fireEvent.keyDown(handle, { key: "ArrowLeft" });
+    });
+    expect(panel.style.left).not.toBe(left);
+    await act(async () => {
+      fireEvent.keyDown(handle, { key: "Escape" });
+    });
+    expect(screen.queryByRole("dialog", { name: "Tarja informativa" })).toBeNull();
+  });
+
+  it("Configurações: paleta pronta não muda os botões; Personalizar Cores marca custom", async () => {
+    renderStudio();
+    await click(screen.getByRole("tab", { name: "Configurações" }));
+    await click(screen.getByRole("button", { name: "Botões" }));
+    const btnBefore = (screen.getByLabelText("Fundo do botão primário") as HTMLInputElement).value;
+    await click(screen.getByRole("radio", { name: "Paleta Orange" }));
+    let saved = await saveAndGetBlueprint();
+    expect(saved.theme.colorPalette).toBe("orange");
+    expect(saved.theme.primaryBackground).toBe("#F97316");
+    expect(saved.theme.btnPrimaryBackground).toBe(btnBefore);
+
+    await click(screen.getByRole("button", { name: "Personalizar Cores" }));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Cor primária"), { target: { value: "#ABCDEF" } });
+    });
+    await click(screen.getByRole("button", { name: "Confirmar" }));
+    fetchMock.mockClear();
+    saved = await saveAndGetBlueprint();
+    expect(saved.theme.colorPalette).toBe("custom");
+    expect(saved.theme.primaryBackground).toBe("#ABCDEF");
+  });
+
+  it("Configurações: par de fontes, arredondamento e layout do cabeçalho", async () => {
+    renderStudio();
+    await click(screen.getByRole("tab", { name: "Configurações" }));
+    await click(screen.getByRole("button", { name: "Fonte" }));
+    await click(screen.getByRole("radio", { name: "Fonte Quicksand + Fira Sans" }));
+    await click(screen.getByRole("button", { name: "Arredondamento" }));
+    await click(screen.getByRole("radio", { name: "Grande" }));
+    await click(screen.getByRole("button", { name: "Cabeçalho" }));
+    await click(screen.getByRole("radio", { name: /Layout 3/ }));
+    const saved = await saveAndGetBlueprint();
+    expect(saved.theme.typographyPreset).toBe("friendly");
+    expect(saved.theme.headingFont).toBe("Quicksand");
+    expect(saved.theme.bodyFont).toBe("Fira Sans");
+    expect(saved.theme.radius).toBe("large");
+    expect(saved.theme.headerLayout).toBe("layout-3");
   });
 });

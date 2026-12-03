@@ -21,6 +21,8 @@ import {
   DEFAULT_COPY,
   AI_ARCHITECT,
   HEADER_DEFAULTS,
+  LIME_ANNOUNCEMENT_DEFAULTS,
+  LIME_HEADER_DEFAULTS,
   PALETTE,
   PLACEHOLDER_IMAGES,
   PRODUCT_CARD_DEFAULTS,
@@ -35,12 +37,20 @@ import {
   mapBorderRadius,
 } from "@/lib/layout-patterns";
 import {
+  HeaderOverridesSchema,
   sanitizeBlueprintImageUrls,
   StoreBlueprintSchema,
+  ThemeTypographySchema,
   type DesignInsight,
   type ExtractedStoreData,
+  type HeaderOverrides,
+  type HeaderScopeStyle,
   type StoreBlueprint,
 } from "@/lib/types/blueprint";
+import type {
+  ExtractedCategoryWithChildren,
+  ExtractedTokensWithHeaderStyle,
+} from "@/lib/scraper/store-extractor";
 
 export function ensureReadableForeground(bg: string, candidate?: string): string {
   const norm = normalizeHex(candidate, "");
@@ -48,6 +58,204 @@ export function ensureReadableForeground(bg: string, candidate?: string): string
     return norm;
   }
   return getContrastingForeground(bg);
+}
+
+type HeaderTextTransform = HeaderScopeStyle["categoryLink"]["transform"];
+type HeaderFontSize = HeaderScopeStyle["categoryLink"]["fontSize"];
+/** Posição no vocabulário antigo (prompt da IA): default, sticky ou overlay. */
+export type LegacyHeaderPosition = "default" | "sticky" | "overlay";
+
+const HEADER_TEXT_TRANSFORMS: readonly HeaderTextTransform[] = ["none", "uppercase", "lowercase", "capitalize"];
+const HEADER_FONT_SIZES: readonly HeaderFontSize[] = [12, 14, 16, 18];
+
+/** Dados do cabeçalho de origem usados para montar `visualOverrides.header` no formato LIME. */
+export interface LimeHeaderInput {
+  /** Fundo opaco do cabeçalho (estado normal das demais páginas e estado de interação). */
+  background: string;
+  /** Texto e ícones legíveis sobre `background`. */
+  foreground: string;
+  /** Posição do cabeçalho na origem. `overlay` = sobre o banner (Home fixa, demais páginas fixas ao rolar). */
+  position: LegacyHeaderPosition;
+  /** Na Home o cabeçalho começa transparente sobre o banner (overlay sem fundo próprio). */
+  transparentOnHome: boolean;
+  /** Texto sobre o banner quando a Home começa transparente. */
+  overlayForeground?: string;
+  /** Cor dos links de categoria lida no menu de origem. */
+  navLinkForeground?: string;
+  categoryTransform: HeaderTextTransform;
+  categoryFontSize?: HeaderFontSize;
+  /** Cores do tema para o gradiente (LIME: primária → secundária). */
+  gradientStart: string;
+  gradientEnd: string;
+  logoWidthPx?: number;
+  logoHeightPx?: number;
+}
+
+function toHeaderTransform(value: unknown): HeaderTextTransform | undefined {
+  if (value === "normal") return "none";
+  return HEADER_TEXT_TRANSFORMS.find((t) => t === value);
+}
+
+/** Tamanho em px mais próximo entre os do LIME (12/14/16/18). */
+function snapHeaderFontSize(px: number | undefined): HeaderFontSize | undefined {
+  if (px === undefined || !Number.isFinite(px) || px <= 0) return undefined;
+  return HEADER_FONT_SIZES.reduce((best, size) => (Math.abs(size - px) < Math.abs(best - px) ? size : best));
+}
+
+function clampLogoPx(px: number | undefined): number {
+  if (px === undefined || !Number.isFinite(px) || px <= 0) return 0;
+  return Math.min(2000, Math.round(px));
+}
+
+/** Posição da origem a partir do `position` computado do cabeçalho. */
+function legacyPositionFromTokens(tokens: ExtractedTokensWithHeaderStyle): LegacyHeaderPosition {
+  if (tokens.headerIsOverlay) return "overlay";
+  if (tokens.headerPosition === "fixed" || tokens.headerPosition === "absolute") return "overlay";
+  if (tokens.headerPosition === "sticky") return "sticky";
+  return "default";
+}
+
+/** Lê do extrator o que vira o cabeçalho LIME. `background`/`foreground` já vêm resolvidos. */
+export function deriveLimeHeaderInput(
+  extracted: ExtractedStoreData,
+  colors: { background: string; foreground: string; gradientStart: string; gradientEnd: string }
+): LimeHeaderInput {
+  const tokens = extracted.tokens as ExtractedTokensWithHeaderStyle;
+  const position = legacyPositionFromTokens(tokens);
+  // pickVisibleBg devolve undefined quando o fundo é transparente: cabeçalho sobre o banner.
+  const transparentOnHome = position === "overlay" && !normalizeHex(tokens.headerBackground, "");
+  const navLinkForeground = normalizeHex(tokens.navLinkForeground, "") || undefined;
+  const overlayForeground = transparentOnHome
+    ? normalizeHex(tokens.headerForeground, "") || navLinkForeground || PALETTE.white
+    : undefined;
+  return {
+    background: colors.background,
+    foreground: colors.foreground,
+    position,
+    transparentOnHome,
+    overlayForeground,
+    navLinkForeground,
+    categoryTransform: toHeaderTransform(tokens.navLinkTransform) ?? HEADER_DEFAULTS.categoryCase,
+    categoryFontSize: snapHeaderFontSize(tokens.navLinkFontSizePx),
+    gradientStart: colors.gradientStart,
+    gradientEnd: colors.gradientEnd,
+    logoWidthPx: tokens.logoWidthPx,
+    logoHeightPx: tokens.logoHeightPx,
+  };
+}
+
+/** Um escopo (Home ou demais páginas) do cabeçalho LIME. */
+function buildHeaderScope(
+  input: LimeHeaderInput,
+  base: HeaderScopeStyle,
+  position: HeaderScopeStyle["position"],
+  transparent: boolean
+): HeaderScopeStyle {
+  const bg = input.background;
+  const fg = input.foreground;
+  // Cor dos links: a do menu de origem, se legível sobre o fundo; senão a do cabeçalho.
+  const nav = input.navLinkForeground;
+  const linkFg = nav && contrastRatio(bg, nav) >= COLOR_THRESHOLDS.minContrast ? nav : fg;
+  const restingFg = transparent ? (input.overlayForeground ?? PALETTE.white) : fg;
+  const restingLinkFg = transparent ? restingFg : linkFg;
+  // Logo claro sobre o banner e fundo claro na interação: inverte o logo ao rolar/passar o mouse.
+  const invertLogo = transparent && !isLightColor(fg) && isLightColor(restingFg);
+  return {
+    ...base,
+    position,
+    hideOnScroll: false,
+    gradientEnabled: false,
+    menu: {
+      ...base.menu,
+      background: bg,
+      gradientStart: input.gradientStart,
+      gradientEnd: input.gradientEnd,
+      opacity: transparent ? 0 : 1,
+    },
+    menuHover: { background: bg, opacity: 1 },
+    buttons: {
+      background: bg,
+      opacity: transparent ? 0 : 1,
+      foreground: restingFg,
+      searchForeground: restingFg,
+    },
+    buttonsHover: { background: bg, opacity: 1, foreground: fg, searchForeground: fg },
+    mobileIcons: {
+      background: bg,
+      opacity: transparent ? 0 : 1,
+      foreground: restingFg,
+      backgroundHover: bg,
+      opacityHover: 1,
+      foregroundHover: fg,
+    },
+    categoryLink: {
+      ...base.categoryLink,
+      foreground: restingLinkFg,
+      foregroundHover: linkFg,
+      fontSize: input.categoryFontSize ?? base.categoryLink.fontSize,
+      transform: input.categoryTransform,
+    },
+    subcategory: { ...base.subcategory, background: bg, foreground: linkFg },
+    logo: {
+      ...base.logo,
+      hoverFilter: invertLogo ? "grayscale(100%) invert(1)" : "none",
+    },
+  };
+}
+
+/**
+ * Monta `visualOverrides.header` no formato LIME (`home`, `otherPages`, `filled`, `logoSize`).
+ * Os campos legados vão só como espelho de compatibilidade (ver abaixo). O que não vem da origem fica com LIME_HEADER_DEFAULTS.
+ * - overlay: Home `fixed` (transparente sobre o banner quando a origem não tinha fundo) e
+ *   demais páginas `sticky`, sempre opacas;
+ * - sticky: os dois escopos `sticky`; default: os dois `relative`.
+ * `logo.url`/`hoverUrl` ficam vazios: o compilador usa `brand.logoUrl`.
+ */
+export function buildLimeHeaderOverrides(input: LimeHeaderInput): HeaderOverrides {
+  const defaults = LIME_HEADER_DEFAULTS;
+  const homePosition: HeaderScopeStyle["position"] =
+    input.position === "overlay" ? "fixed" : input.position === "sticky" ? "sticky" : "relative";
+  const otherPosition: HeaderScopeStyle["position"] = input.position === "default" ? "relative" : "sticky";
+  const widthPx = clampLogoPx(input.logoWidthPx);
+  const heightPx = clampLogoPx(input.logoHeightPx);
+  const home = buildHeaderScope(input, defaults.home, homePosition, input.transparentOnHome && homePosition === "fixed");
+  return HeaderOverridesSchema.parse({
+    // Mantém o "expandido" que o gerador já usava (fundo até as bordas).
+    filled: true,
+    logoSize: {
+      ...defaults.logoSize,
+      // Só com as duas medidas: uma sozinha distorceria a proporção.
+      ...(widthPx > 0 && heightPx > 0 ? { widthPx, heightPx } : {}),
+    },
+    home,
+    otherPages: buildHeaderScope(input, defaults.otherPages, otherPosition, false),
+  });
+}
+
+/** Máximo de subcategorias por categoria no blueprint (mesmo teto do extrator). */
+const MAX_CATEGORY_CHILDREN = 8;
+
+/**
+ * Subcategorias (1 nível) de uma categoria extraída. O href segue o padrão âncora das
+ * categorias do preview (`#cat-N-M`); a URL da loja de origem não entra no blueprint.
+ */
+export function buildCategoryChildren(
+  cat: ExtractedStoreData["categories"][number],
+  idx: number
+): StoreBlueprint["sections"]["categories"][number]["children"] {
+  const raw = (cat as ExtractedCategoryWithChildren).children;
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: StoreBlueprint["sections"]["categories"][number]["children"] = [];
+  for (const child of raw) {
+    if (out.length >= MAX_CATEGORY_CHILDREN) break;
+    const label = typeof child?.label === "string" ? child.label.replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    const key = label.toLowerCase();
+    if (!label || seen.has(key) || key === cat.label.toLowerCase()) continue;
+    seen.add(key);
+    out.push({ label, href: `#cat-${idx + 1}-${out.length + 1}` });
+  }
+  return out;
 }
 
 function inferNicheAndTone(extracted: ExtractedStoreData): {
@@ -386,7 +594,7 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
           },
         ];
 
-  const categories =
+  const categories: StoreBlueprint["sections"]["categories"] =
     extracted.categories.length > 0
       ? extracted.categories.slice(0, SECTION_LIMITS.categories).map((cat, idx) => {
           const matchingProd = fallbackProducts.find(
@@ -399,19 +607,22 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
             href: `#cat-${idx + 1}`,
             imageUrl:
               matchingProd?.imageUrl ?? fallbackProducts[idx % fallbackProducts.length]?.imageUrl,
+            children: buildCategoryChildren(cat, idx),
           };
         })
       : [
-          { label: "Novidades", href: "#novidades", imageUrl: fallbackProducts[0]?.imageUrl },
+          { label: "Novidades", href: "#novidades", imageUrl: fallbackProducts[0]?.imageUrl, children: [] },
           {
             label: "Mais Vendidos",
             href: "#mais-vendidos",
             imageUrl: fallbackProducts[1 % fallbackProducts.length]?.imageUrl,
+            children: [],
           },
           {
             label: "Ofertas",
             href: "#ofertas",
             imageUrl: fallbackProducts[2 % fallbackProducts.length]?.imageUrl,
+            children: [],
           },
         ];
 
@@ -503,6 +714,9 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
     bodyFont: fonts.body,
     radius,
     headerLayout: HEADER_DEFAULTS.layout,
+    colorPalette: "custom",
+    typographyPreset: "custom",
+    typography: ThemeTypographySchema.parse({}),
   };
 
   const designInsights = buildDesignInsights(
@@ -523,20 +737,18 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
     theme,
     visualOverrides: {
       announcement: {
+        ...LIME_ANNOUNCEMENT_DEFAULTS,
         background: announcementBackground,
         foreground: announcementForeground,
       },
-      header: {
-        position: extracted.tokens.headerIsOverlay ? "sticky" : "default",
-        expanded: true,
-        gradientTransition: false,
-        background: headerBackground,
-        foreground: headerForeground,
-        backgroundOpacity: HEADER_DEFAULTS.backgroundOpacity,
-        blurPx: HEADER_DEFAULTS.blurPx,
-        highContrastLogoOnHover: false,
-        categoryCase: HEADER_DEFAULTS.categoryCase,
-      },
+      header: buildLimeHeaderOverrides(
+        deriveLimeHeaderInput(extracted, {
+          background: headerBackground,
+          foreground: headerForeground,
+          gradientStart: primaryBackground,
+          gradientEnd: secondaryBackground,
+        })
+      ),
       banner: {
         width: "full",
       },
@@ -651,6 +863,14 @@ export async function buildStoreBlueprint(
   options: { signal?: AbortSignal; ai?: UserTextAi | null } = {}
 ): Promise<ArchitectResult> {
   const baseBlueprint = buildHeuristicBlueprint(extracted);
+  // Cabeçalho opaco (demais páginas): fundo e texto que a heurística resolveu.
+  const baseHeader = baseBlueprint.visualOverrides.header.otherPages;
+  const baseHeaderInput = deriveLimeHeaderInput(extracted, {
+    background: baseHeader.menu.background,
+    foreground: baseHeader.buttons.foreground,
+    gradientStart: baseBlueprint.theme.primaryBackground,
+    gradientEnd: baseBlueprint.theme.secondaryBackground,
+  });
   const userAi = options.ai;
 
   if (!userAi) {
@@ -709,7 +929,7 @@ Dados extraídos do DOM:
     .slice(0, 10)
     .map((p) => `${p.title} (${p.category} - R$ ${p.price.toFixed(2)})`)
     .join(" | ")}
-- Paleta base detectada via CSS: body=${baseBlueprint.theme.bodyBackground}, header=${baseBlueprint.visualOverrides.header.background}, announcement=${baseBlueprint.visualOverrides.announcement.background}, primary=${baseBlueprint.theme.primaryBackground}, secondary=${baseBlueprint.theme.secondaryBackground}, neutral=${baseBlueprint.theme.neutralBackground}
+- Paleta base detectada via CSS: body=${baseBlueprint.theme.bodyBackground}, header=${baseHeaderInput.background}, announcement=${baseBlueprint.visualOverrides.announcement.background}, primary=${baseBlueprint.theme.primaryBackground}, secondary=${baseBlueprint.theme.secondaryBackground}, neutral=${baseBlueprint.theme.neutralBackground}
 
 Diretrizes obrigatórias:
 1. FIDELIDADE VISUAL ACIMA DE TUDO: Observe cuidadosamente as cores REAIS nos screenshots (barra superior, cabeçalho, fundo principal, faixas de destaque, cor real dos botões de compra e cor real do rodapé). Corrija qualquer erro da extração CSS caso o screenshot mostre outra cor dominante da marca.
@@ -791,9 +1011,9 @@ Retorne APENAS um JSON válido com esta estrutura exata:
 
     const headerBg = normalizeHex(
       typeof aiData.headerBackground === "string" ? aiData.headerBackground : undefined,
-      baseBlueprint.visualOverrides.header.background
+      baseHeaderInput.background
     );
-    const headerFg = ensureReadableForeground(headerBg, baseBlueprint.visualOverrides.header.foreground);
+    const headerFg = ensureReadableForeground(headerBg, baseHeaderInput.foreground);
 
     const announcementBg = normalizeHex(
       typeof aiData.announcementBackground === "string" ? aiData.announcementBackground : undefined,
@@ -926,13 +1146,14 @@ Retorne APENAS um JSON válido com esta estrutura exata:
     const validHeaderPos = ["default", "sticky", "overlay"].includes(
       String(aiData.headerPosition)
     )
-      ? (aiData.headerPosition as "default" | "sticky" | "overlay")
-      : baseBlueprint.visualOverrides.header.position;
-    const validCatCase = ["normal", "uppercase", "lowercase", "capitalize"].includes(
-      String(aiData.categoryCase)
-    )
-      ? (aiData.categoryCase as "normal" | "uppercase" | "lowercase" | "capitalize")
-      : baseBlueprint.visualOverrides.header.categoryCase;
+      ? (aiData.headerPosition as LegacyHeaderPosition)
+      : baseHeaderInput.position;
+    // O text-transform medido no DOM vale mais que o palpite da IA sobre o screenshot.
+    const measuredTransform = toHeaderTransform(
+      (extracted.tokens as ExtractedTokensWithHeaderStyle).navLinkTransform
+    );
+    const validCatTransform =
+      measuredTransform ?? toHeaderTransform(aiData.categoryCase) ?? baseHeaderInput.categoryTransform;
     const validAlign = ["left", "center", "right"].includes(String(aiData.productCardAlign))
       ? (aiData.productCardAlign as "left" | "center" | "right")
       : baseBlueprint.visualOverrides.productCard.titleAlign;
@@ -974,16 +1195,19 @@ Retorne APENAS um JSON válido com esta estrutura exata:
       visualOverrides: {
         ...baseBlueprint.visualOverrides,
         announcement: {
+          ...LIME_ANNOUNCEMENT_DEFAULTS,
           background: announcementBg,
           foreground: announcementFg,
         },
-        header: {
-          ...baseBlueprint.visualOverrides.header,
+        header: buildLimeHeaderOverrides({
+          ...baseHeaderInput,
           background: headerBg,
           foreground: headerFg,
           position: validHeaderPos,
-          categoryCase: validCatCase,
-        },
+          categoryTransform: validCatTransform,
+          gradientStart: primaryBg,
+          gradientEnd: secondaryBg,
+        }),
         productCard: {
           ...baseBlueprint.visualOverrides.productCard,
           titleAlign: validAlign,

@@ -7,7 +7,6 @@ import { buildStorefrontCss } from "./css";
 import { buildStorefrontRuntime } from "./runtime/storefront";
 import { buildStudioInspectorSnippet } from "./runtime/inspector";
 import { renderHomeSections } from "./sections/home";
-import { renderAnnouncementBar } from "./sections/announcement";
 import { renderHeader } from "./sections/header";
 import { renderCategoryView } from "./sections/category-view";
 import { renderProductView } from "./sections/product-view";
@@ -27,6 +26,14 @@ export function compileStorefrontDocument(
   const ctx = buildStorefrontContext(bp);
   const { fontsParam } = ctx;
   const exportPkg = precompiledExport ?? compileIrrobaExport(bp);
+  // Classes do body no LIME: página (a Home é a view inicial; o runtime troca ao mudar de view),
+  // arredondamento e estilo dos botões do tema.
+  const bodyClass = [
+    "page-common-home common-home",
+    `radius-${ctx.header.radius}`,
+    bp.theme.btnSecondaryOutline ? "buttons-outline" : "buttons-solid",
+    "theme-_lime",
+  ].join(" ");
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -42,9 +49,7 @@ export function compileStorefrontDocument(
 ${buildStorefrontCss(bp, ctx)}
   </style>
 </head>
-<body class="page-common-home common-home theme-_lime">
-  ${renderAnnouncementBar(bp, ctx)}
-
+<body class="${bodyClass}" data-irb-page="home">
 ${renderHeader(bp, ctx)}
 
   <main>

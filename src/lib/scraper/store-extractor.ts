@@ -340,7 +340,157 @@ function extractProductsFromJsonLd($: cheerio.CheerioAPI, baseUrl: string): Extr
 
 /** Sublistas de menu (dropdown/megamenu). Exclui o item pai marcado "has-dropdown"/"has-submenu". */
 const NAV_SUBMENU_SELECTOR =
-  "[class*='mega']:not([class*='has-']), [class*='submenu']:not([class*='has-']), [class*='dropdown']:not([class*='has-'])";
+  "[class*='mega']:not([class*='has-']), [class*='submenu']:not([class*='has-']), [class*='dropdown']:not([class*='has-']), .categoriesList--sub";
+
+/** Subcategoria lida do menu da loja de origem (só 1 nível). */
+export interface ExtractedNavChild {
+  label: string;
+  href: string;
+}
+
+/**
+ * Categoria extraída com as subcategorias do menu, quando ele é aninhado.
+ * `children` também é aceito (opcional) pelo ExtractedStoreDataSchema, então sobrevive à reanálise.
+ */
+export type ExtractedCategoryWithChildren = ExtractedStoreData["categories"][number] & {
+  children?: ExtractedNavChild[];
+};
+
+/**
+ * Estilo do cabeçalho de origem. Os mesmos campos existem (opcionais) em
+ * ExtractedStoreDataSchema.tokens, então sobrevivem à reanálise.
+ */
+export interface ExtractedHeaderStyleTokens {
+  /** `position` computado do cabeçalho (static, relative, sticky, fixed, absolute). */
+  headerPosition?: string;
+  /** Cor do texto dos links de 1º nível do menu. */
+  navLinkForeground?: string;
+  /** text-transform computado dos links de 1º nível. */
+  navLinkTransform?: string;
+  /** font-size computado dos links de 1º nível, em px. */
+  navLinkFontSizePx?: number;
+  /** Tamanho renderizado do logo no desktop, em px. */
+  logoWidthPx?: number;
+  logoHeightPx?: number;
+}
+
+export type ExtractedTokensWithHeaderStyle = ExtractedStoreData["tokens"] & ExtractedHeaderStyleTokens;
+
+/** Máximo de subcategorias por categoria. */
+export const MAX_NAV_CHILDREN = 8;
+
+/** Contêineres de submenu dentro do <li> da categoria. */
+const NAV_CHILD_CONTAINER_SELECTOR =
+  "ul, .categoriesList--sub, .dropdown-menu, [class*='submenu'], [class*='mega'], [class*='dropdown-content']";
+
+/** Links "ver todos" de submenu repetem a categoria pai. */
+const NAV_SEE_ALL_REGEX = /^(ver|veja|mostrar)\s+(tod[oa]s?|tudo|mais)\b/i;
+
+/**
+ * Subcategorias (1 nível) de um link de 1º nível do menu. Procura o submenu dentro do <li> do
+ * link (`ul ul`, `.categoriesList--sub`, `.dropdown-menu`, megamenu) ou no elemento apontado por
+ * `aria-controls` de um link `[aria-haspopup]`. Itens de 2º nível ou mais (li dentro de li do
+ * submenu) são ignorados.
+ */
+export function extractNavChildren(
+  $: cheerio.CheerioAPI,
+  anchor: ReturnType<cheerio.CheerioAPI>,
+  sourceUrl: string,
+  parentLabel: string
+): ExtractedNavChild[] {
+  const item = anchor.closest("li");
+  const containers: ReturnType<cheerio.CheerioAPI>[] = [];
+  if (item.length > 0) {
+    const inner = item.find(NAV_CHILD_CONTAINER_SELECTOR).first();
+    if (inner.length > 0) containers.push(inner);
+  }
+  const controls = anchor.attr("aria-controls")?.trim();
+  if (containers.length === 0 && controls && /^[\w-]+$/.test(controls)) {
+    const target = $(`#${controls}`);
+    if (target.length > 0) containers.push(target.first());
+  }
+  if (containers.length === 0 && anchor.attr("aria-haspopup")) {
+    const sibling = anchor.nextAll(NAV_CHILD_CONTAINER_SELECTOR).first();
+    if (sibling.length > 0) containers.push(sibling);
+  }
+
+  const children: ExtractedNavChild[] = [];
+  const seen = new Set<string>([parentLabel.toLowerCase()]);
+  for (const container of containers) {
+    container.find("a[href]").each((_, el) => {
+      if (children.length >= MAX_NAV_CHILDREN) return false;
+      const link = $(el);
+      if (link.is(anchor)) return;
+      // Só o 1º nível do submenu: um <li> que já está dentro de outro <li> do submenu é neto.
+      const liDepth = link.parents("li").length - container.parents("li").length;
+      if (liDepth > 1) return;
+      const label = visibleText(link) || link.attr("title")?.trim() || "";
+      const href = link.attr("href") ?? "#";
+      if (!isUsefulNavLink(label, href) || NAV_SEE_ALL_REGEX.test(label)) return;
+      const key = label.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      children.push({ label, href: resolveAssetUrl(href, sourceUrl) ?? "#" });
+    });
+  }
+  return children;
+}
+
+/**
+ * Link dentro de sublista de dropdown/megamenu. O próprio link (`a.dropdown-toggle`) e o <li>
+ * dele (item pai `li.dropdown`) não contam: são a categoria de 1º nível.
+ */
+function isInsideNavSubmenu(anchor: ReturnType<cheerio.CheerioAPI>): boolean {
+  const ownItem = anchor.closest("li").get(0);
+  return anchor.parents(NAV_SUBMENU_SELECTOR).filter((_, node) => node !== ownItem).length > 0;
+}
+
+/** Um link num <li> que está dentro de outro <li> é item de submenu, não categoria de 1º nível. */
+function isNestedNavItem(anchor: ReturnType<cheerio.CheerioAPI>): boolean {
+  const item = anchor.closest("li");
+  return item.length > 0 && item.parent().closest("li").length > 0;
+}
+
+/** Cor do style inline (`color: #xxx`) de um link do menu, se houver. */
+function inlineColor(anchor: ReturnType<cheerio.CheerioAPI>): string | undefined {
+  const style = anchor.attr("style") ?? "";
+  const match = style.match(/(?:^|;)\s*color\s*:\s*([^;!]+)/i);
+  return match?.[1]?.trim() || undefined;
+}
+
+/** Valor mais frequente (empate: o primeiro visto). */
+function mostFrequent(values: string[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best: string | undefined;
+  let bestCount = 0;
+  for (const [v, c] of counts) {
+    if (c > bestCount) {
+      best = v;
+      bestCount = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * Junta as subcategorias da leitura estática (cheerio) às categorias lidas no DOM vivo,
+ * casando pelo rótulo.
+ */
+export function mergeNavChildren(
+  target: ExtractedCategoryWithChildren[],
+  source: ExtractedCategoryWithChildren[]
+): ExtractedCategoryWithChildren[] {
+  const byLabel = new Map(
+    source
+      .filter((c) => c.children && c.children.length > 0)
+      .map((c) => [c.label.toLowerCase(), c.children as ExtractedNavChild[]])
+  );
+  return target.map((c) => {
+    const children = byLabel.get(c.label.toLowerCase());
+    return children && !(c.children && c.children.length > 0) ? { ...c, children } : c;
+  });
+}
 
 function isUsefulNavLink(label: string, href: string): boolean {
   if (label.length < 2 || label.length > 34) return false;
@@ -471,8 +621,20 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
   }
 
   // Categories from nav (supports classic nav, modern Nuvemshop, and Loja Integrada)
-  const categories: ExtractedStoreData["categories"] = [];
+  const categories: ExtractedCategoryWithChildren[] = [];
   const seenCats = new Set<string>();
+  const navLinkColors: string[] = [];
+  const pushCategory = (a: ReturnType<cheerio.CheerioAPI>, label: string, href: string) => {
+    seenCats.add(label.toLowerCase());
+    const children = extractNavChildren($, a, sourceUrl, label);
+    categories.push({
+      label,
+      href: resolveAssetUrl(href, sourceUrl) ?? "#",
+      ...(children.length > 0 ? { children } : {}),
+    });
+    const color = inlineColor(a);
+    if (color) navLinkColors.push(color);
+  };
   const navSelectors = [
     ".header_nav_link",
     ".header [class*='nav_link']",
@@ -496,8 +658,7 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     const label = (a.text().replace(/\s+/g, " ").trim() || a.attr("title")?.trim() || "").trim();
     const href = a.attr("href") ?? "#";
     if (isUsefulNavLink(label, href) && !seenCats.has(label.toLowerCase())) {
-      seenCats.add(label.toLowerCase());
-      categories.push({ label, href: resolveAssetUrl(href, sourceUrl) ?? "#" });
+      pushCategory(a, label, href);
     }
   });
   for (const sel of categories.length >= 4 ? [] : navSelectors) {
@@ -505,21 +666,22 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
       if (categories.length >= 9) return;
       // Skip links inside dropdown megamenu sublists when primary links exist
       // (o <li> pai "has-dropdown"/"has-submenu" é o item principal, não a sublista)
-      if ($(el).closest(NAV_SUBMENU_SELECTOR).length > 0) {
+      if (isInsideNavSubmenu($(el))) {
         return;
       }
+      // Menu aninhado sem classe de submenu (`ul ul`): o item de dentro vira subcategoria
+      if (isNestedNavItem($(el))) return;
       const label = visibleText($(el));
       const href = $(el).attr("href") ?? "#";
       if (isUsefulNavLink(label, href) && !seenCats.has(label.toLowerCase())) {
-        seenCats.add(label.toLowerCase());
-        categories.push({
-          label,
-          href: resolveAssetUrl(href, sourceUrl) ?? "#",
-        });
+        pushCategory($(el), label, href);
       }
     });
     if (categories.length >= 4) break;
   }
+
+  // Cor dos links do menu: a mais comum no style inline dos links de 1º nível
+  const navLinkForeground = mostFrequent(navLinkColors);
 
   // Announcement bar text
   const announcementText =
@@ -898,7 +1060,8 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     faviconUrl,
     tokens: {
       headerIsOverlay: false,
-    },
+      ...(navLinkForeground ? { navLinkForeground } : {}),
+    } as ExtractedTokensWithHeaderStyle,
     announcementText,
     sectionHeadings,
     categories,
@@ -1411,12 +1574,24 @@ export async function extractStoreFromUrl(
           ".header_nav_link, .header [class*='nav_link'], header [class*='nav_link'], header nav a, .header nav a, .js-nav-list-link, .site-nav__link--main, header a[href], .header a[href]"
         )
       )
-        .filter(
-          (a) =>
-            !a.closest(
-              "[class*='mega']:not([class*='has-']), [class*='submenu']:not([class*='has-']), [class*='dropdown']:not([class*='has-'])"
-            )
-        )
+        .filter((a) => {
+          // Sublista de dropdown/megamenu; o próprio link e o <li> dele (item pai "dropdown") não contam
+          const ownItem = a.closest("li");
+          let node = a.parentElement;
+          while (node) {
+            if (
+              node !== ownItem &&
+              node.matches(
+                "[class*='mega']:not([class*='has-']), [class*='submenu']:not([class*='has-']), [class*='dropdown']:not([class*='has-']), .categoriesList--sub"
+              )
+            ) {
+              return false;
+            }
+            node = node.parentElement;
+          }
+          // Menu aninhado sem classe (`ul ul`): item de submenu
+          return !(ownItem && ownItem.parentElement?.closest("li"));
+        })
         .map((a) => {
           // Sem o texto de svg/style embutidos no link (ícone de seta com <style>)
           const clone = a.cloneNode(true) as HTMLElement;
@@ -1429,6 +1604,19 @@ export async function extractStoreFromUrl(
         .filter((item) => item.label.length >= 2 && item.label.length <= 34);
       const liveNavLinks = irrobaNavLinks.length >= 3 ? irrobaNavLinks : headerNavLinks;
 
+      // Estilo do 1º link visível do menu (cor, caixa e tamanho do texto)
+      const navAnchors = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>(
+          "nav#menu ul.navbar-nav > li.li-category > a, .header_nav_link, header nav a, .header nav a, .js-nav-list-link, .site-nav__link--main"
+        )
+      );
+      const firstVisibleNav = navAnchors.find((a) => {
+        const r = a.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && (a.textContent || "").trim().length >= 2;
+      });
+      const navStyle = firstVisibleNav ? getComputedStyle(firstVisibleNav) : null;
+      const navLinkFontSize = navStyle ? Number.parseFloat(navStyle.fontSize) : NaN;
+
       return {
         bodyBackground,
         bodyForeground: bodyStyle.color,
@@ -1440,6 +1628,7 @@ export async function extractStoreFromUrl(
         headerBackground: pickVisibleBg(headerEl),
         headerForeground: headerStyle?.color,
         headerIsOverlay,
+        headerPosition: headerStyle?.position,
         footerBackground,
         footerForeground,
         primaryButtonBg,
@@ -1451,6 +1640,11 @@ export async function extractStoreFromUrl(
         bodyFont,
         classifiedBanners,
         headerLogoUrl: headerLogo?.src,
+        logoWidthPx: headerLogo ? Math.round(headerLogo.width) : undefined,
+        logoHeightPx: headerLogo ? Math.round(headerLogo.height) : undefined,
+        navLinkForeground: navStyle?.color,
+        navLinkTransform: navStyle?.textTransform,
+        navLinkFontSizePx: Number.isFinite(navLinkFontSize) ? navLinkFontSize : undefined,
         liveNavLinks,
       };
     }));
@@ -1478,7 +1672,8 @@ export async function extractStoreFromUrl(
         }
       }
       if (cleanNav.length >= 3) {
-        parsed.categories = cleanNav;
+        // Subcategorias vêm da leitura estática do HTML renderizado (submenus ocultos continuam no DOM)
+        parsed.categories = mergeNavChildren(cleanNav, parsed.categories);
       }
     }
 
@@ -1513,7 +1708,7 @@ export async function extractStoreFromUrl(
 
     parsed.screenshotPath = screenshotPublicPath;
     parsed.fullScreenshotPath = fullScreenshotPublicPath;
-    parsed.tokens = {
+    const liveTokens: ExtractedTokensWithHeaderStyle = {
       bodyBackground: domInspection.bodyBackground,
       bodyForeground: domInspection.bodyForeground,
       surfaceBackground: domInspection.surfaceBackground,
@@ -1523,6 +1718,7 @@ export async function extractStoreFromUrl(
       headerBackground: domInspection.headerBackground,
       headerForeground: domInspection.headerForeground,
       headerIsOverlay: domInspection.headerIsOverlay,
+      headerPosition: domInspection.headerPosition,
       footerBackground: domInspection.footerBackground,
       footerForeground: domInspection.footerForeground,
       primaryButtonBg: domInspection.primaryButtonBg,
@@ -1533,7 +1729,14 @@ export async function extractStoreFromUrl(
       headingFont: domInspection.headingFont,
       bodyFont: domInspection.bodyFont,
       borderRadiusPx: domInspection.borderRadiusPx,
+      navLinkForeground:
+        domInspection.navLinkForeground ?? (parsed.tokens as ExtractedTokensWithHeaderStyle).navLinkForeground,
+      navLinkTransform: domInspection.navLinkTransform,
+      navLinkFontSizePx: domInspection.navLinkFontSizePx,
+      logoWidthPx: domInspection.logoWidthPx,
+      logoHeightPx: domInspection.logoHeightPx,
     };
+    parsed.tokens = liveTokens;
 
     signal?.throwIfAborted();
     await enrichProductsByCategory(parsed, normalizedUrl);

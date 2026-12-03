@@ -1,10 +1,10 @@
 "use client";
 
-import { Hand, Monitor, MousePointerClick, Smartphone, X } from "lucide-react";
-import { PREVIEW_IFRAME_SANDBOX } from "@/lib/security/preview-isolation";
+import { Hand, MousePointerClick, X } from "lucide-react";
 import StoreCompareView from "@/components/StoreCompareView";
 import { ExportPanel } from "@/components/studio/ExportPanel";
 import { INSPECTOR_META } from "@/components/studio/inspectorTargets";
+import { ScaledPreviewFrame } from "@/components/studio/ScaledPreviewFrame";
 import type { StudioState } from "@/components/studio/useStudioState";
 
 interface StudioWorkspaceProps {
@@ -108,42 +108,10 @@ export function StudioWorkspace({ studio, sourceUrl, detectedPlatform, screensho
             )}
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setDevice("desktop")}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                device === "desktop" ? "bg-irroba-ink text-white" : "text-zinc-600 hover:text-irroba-ink"
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" />
-              Desktop
-            </button>
-            <button
-              type="button"
-              onClick={() => setDevice("mobile")}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                device === "mobile" ? "bg-irroba-ink text-white" : "text-zinc-600 hover:text-irroba-ink"
-              }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              Mobile
-            </button>
-          </div>
         </div>
 
-        <div className="flex flex-1 items-start justify-center overflow-auto rounded-2xl border border-zinc-200 bg-zinc-200/60 p-3">
-          <iframe
-            ref={previewIframeRef}
-            srcDoc={liveHtml}
-            // Sem allow-same-origin: o HTML gerado não alcança o DOM/cookies do app.
-            // O estado inicial chega por postMessage (irb-studio:ready → set-state).
-            sandbox={PREVIEW_IFRAME_SANDBOX}
-            title="Preview Irroba LIME"
-            className={`h-full rounded-xl bg-white shadow-xl transition-all duration-300 ${
-              device === "mobile" ? "w-[390px] rounded-[28px] border-8 border-irroba-ink" : "w-full"
-            }`}
-          />
+        <div className="flex min-h-0 flex-1 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-200/60 p-3">
+          <ScaledPreviewFrame ref={previewIframeRef} device={device} srcDoc={liveHtml} title="Preview Irroba LIME" />
         </div>
       </main>
     ) : activeTab === "compare" ? (
@@ -158,7 +126,8 @@ export function StudioWorkspace({ studio, sourceUrl, detectedPlatform, screensho
           screenshotPath={screenshotPath}
           mobileFullScreenshotPath={mobileFullScreenshotPath}
           mobileScreenshotPath={mobileScreenshotPath}
-          device={device}
+          // A comparação só tem desktop e mobile: o tablet usa o desktop
+          device={device === "mobile" ? "mobile" : "desktop"}
           onDeviceChange={setDevice}
           proposalSrcDoc={compareHtml}
         />

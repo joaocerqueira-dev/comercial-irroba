@@ -1,5 +1,20 @@
 import { escapeAttr, escapeHtml, formatBrl, sanitizeUrl } from "../../sanitize";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
+import { PRODUCT_CARD_DEFAULTS } from "@/lib/layout-patterns";
+
+const TITLE_ALIGNS = ["left", "center", "right"] as const;
+
+/**
+ * Atributo `style` do cabeçalho das listas de produtos. O alinhamento padrão vem do tema
+ * (`theme.typography.title.align` / `text.align`, via `--title-text-align` / `--text-text-align`);
+ * o `productCard.titleAlign` da seção só sobrepõe quando difere do default do schema.
+ */
+export function productListHeaderStyle(bp: StoreBlueprint): string {
+  const align = bp.visualOverrides.productCard.titleAlign as string;
+  if (align === PRODUCT_CARD_DEFAULTS.titleAlign) return "";
+  if (!(TITLE_ALIGNS as readonly string[]).includes(align)) return "";
+  return ` style="text-align:${align};--productList-title-align:${align}"`;
+}
 
 export function buildProductCardMarkup(p: StoreBlueprint["products"][number], buyButtonText: string): string {
   const discountPct =
@@ -47,7 +62,7 @@ export function renderShowcases(bp: StoreBlueprint): {
 
     return `<section class="productList" id="showcase-${index + 1}">
   <div class="${bp.visualOverrides.productCard.listWidth === "full" ? "container-full" : "container"}">
-    <div class="productList__header" style="text-align:${bp.visualOverrides.productCard.titleAlign}">
+    <div class="productList__header"${productListHeaderStyle(bp)}>
       <h2 class="productList__title">${escapeHtml(showcase.title)}</h2>
       ${showcase.subtitle ? `<p class="productList__subtitle">${escapeHtml(showcase.subtitle)}</p>` : ""}
     </div>

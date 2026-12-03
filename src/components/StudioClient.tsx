@@ -4,6 +4,8 @@ import { Image as ImageIcon, Palette, SlidersHorizontal, Sparkles } from "lucide
 import type { AiStatus } from "@/lib/ai/status";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 import { ElementInspectorPanel } from "./studio/ElementInspectorPanel";
+import { FloatingThemePanel } from "./studio/FloatingThemePanel";
+import { ThemeSettingsScreen } from "./studio/settings/ThemeSettingsScreen";
 import { AiStatusContext } from "./studio/AiStatusContext";
 import { StudioTopBar } from "./studio/StudioTopBar";
 import { StudioWorkspace } from "./studio/StudioWorkspace";
@@ -56,7 +58,10 @@ export default function StudioClient({
     setMobilePane,
     editorTab,
     setEditorTab,
-    selectedElement,
+    sidebarSelection,
+    floatingSelection,
+    editorMode,
+    editorModeTabs,
     actionError,
     sidebarScrollRef,
     postToPreview,
@@ -67,7 +72,6 @@ export default function StudioClient({
     editorAsideId,
     previewMainId,
     editorPanelId,
-    studioTabs,
     updateBp,
     moveSection,
     toggleSection,
@@ -89,7 +93,13 @@ export default function StudioClient({
       )}
 
       {/* Abaixo de 1024px: alterna entre editar e visualizar */}
-      {activeTab === "preview" && (
+      {activeTab === "preview" && editorMode === "configuracoes" && (
+        <div {...editorModeTabs.getPanelProps("configuracoes", workspacePanelId)} className="flex min-h-0 flex-1 overflow-hidden">
+          <ThemeSettingsScreen studio={studio} />
+        </div>
+      )}
+
+      {activeTab === "preview" && editorMode === "tema" && (
         <div {...mobileTabs.getTabListProps("Painel")} className="grid grid-cols-2 border-b border-zinc-200 bg-white text-xs font-semibold lg:hidden">
           {(["edit", "view"] as const).map((pane) => (
             <button
@@ -105,8 +115,18 @@ export default function StudioClient({
         </div>
       )}
 
-      {/* Main Workspace (painel das abas "Modo do estúdio") */}
-      <div {...studioTabs.getPanelProps(activeTab, workspacePanelId)} className="flex flex-1 overflow-hidden">
+      {/* Área de trabalho: modo Tema (ou Comparar/Exportar, abertos pelo menu "Mais") */}
+      {(activeTab !== "preview" || editorMode === "tema") && (
+      <div
+        {...(activeTab === "preview"
+          ? editorModeTabs.getPanelProps("tema", workspacePanelId)
+          : {
+              id: workspacePanelId,
+              role: "region" as const,
+              "aria-label": activeTab === "compare" ? "Comparar com a loja original" : "Exportar para Irroba",
+            })}
+        className="flex flex-1 overflow-hidden"
+      >
         {/* Left Sidebar: Full Freedom Editor (recolhida em Comparar/Exportar) */}
         <aside
           id={editorAsideId}
@@ -124,7 +144,7 @@ export default function StudioClient({
               }}
               {...editorTabs.getTabProps("insights", editorPanelId)}
               className={`relative flex flex-col items-center gap-1 py-2.5 transition ${
-                !selectedElement && editorTab === "insights"
+                !sidebarSelection && editorTab === "insights"
                   ? "border-b-2 border-brand-500 bg-white text-brand-600"
                   : "text-zinc-500 hover:text-irroba-ink"
               }`}
@@ -149,7 +169,7 @@ export default function StudioClient({
               }}
               {...editorTabs.getTabProps("colors", editorPanelId)}
               className={`flex flex-col items-center gap-1 py-2.5 transition ${
-                !selectedElement && editorTab === "colors"
+                !sidebarSelection && editorTab === "colors"
                   ? "border-b-2 border-brand-500 bg-white text-brand-600"
                   : "text-zinc-500 hover:text-irroba-ink"
               }`}
@@ -165,7 +185,7 @@ export default function StudioClient({
               }}
               {...editorTabs.getTabProps("banners", editorPanelId)}
               className={`flex flex-col items-center gap-1 py-2.5 transition ${
-                !selectedElement && editorTab === "banners"
+                !sidebarSelection && editorTab === "banners"
                   ? "border-b-2 border-brand-500 bg-white text-brand-600"
                   : "text-zinc-500 hover:text-irroba-ink"
               }`}
@@ -181,7 +201,7 @@ export default function StudioClient({
               }}
               {...editorTabs.getTabProps("structure", editorPanelId)}
               className={`flex flex-col items-center gap-1 py-2.5 transition ${
-                !selectedElement && editorTab === "structure"
+                !sidebarSelection && editorTab === "structure"
                   ? "border-b-2 border-brand-500 bg-white text-brand-600"
                   : "text-zinc-500 hover:text-irroba-ink"
               }`}
@@ -193,7 +213,7 @@ export default function StudioClient({
 
           <div
             ref={sidebarScrollRef}
-            {...(selectedElement
+            {...(sidebarSelection
               ? { id: editorPanelId, "aria-label": "Inspetor do elemento selecionado" }
               : editorTabs.getPanelProps(editorTab, editorPanelId))}
             className="flex-1 overflow-y-auto p-4 text-xs"
@@ -207,11 +227,13 @@ export default function StudioClient({
               </div>
             )}
 
-            {selectedElement ? (
+            {sidebarSelection ? (
               <ElementInspectorPanel
                 previewId={id}
                 bp={bp}
-                selection={selectedElement}
+                baselineBp={studio.baselineBp}
+                pageScope={studio.pageScope}
+                selection={sidebarSelection}
                 onUpdateBp={updateBp}
                 onSelect={(next) => selectAndFocusElement(next, Boolean(next))}
                 onToggleSection={toggleSection}
@@ -225,16 +247,16 @@ export default function StudioClient({
 
 
             {/* TAB 1: DIAGNÓSTICO, PALETA FIEL & MARCA */}
-            {!selectedElement && editorTab === "insights" && <InsightsTab studio={studio} />}
+            {!sidebarSelection && editorTab === "insights" && <InsightsTab studio={studio} />}
 
             {/* TAB 2: CORES & BOTÕES (LIBERDADE TOTAL) */}
-            {!selectedElement && editorTab === "colors" && <ColorsTab studio={studio} />}
+            {!sidebarSelection && editorTab === "colors" && <ColorsTab studio={studio} />}
 
             {/* TAB 3: BANNERS (HERO CAROUSEL, SLIM, MOOD, CAMPANHA) */}
-            {!selectedElement && editorTab === "banners" && <BannersTab studio={studio} />}
+            {!sidebarSelection && editorTab === "banners" && <BannersTab studio={studio} />}
 
             {/* TAB 4: MANIPULAÇÃO DE SEÇÕES, LOOKBOOK, TIPOGRAFIA, CATEGORIAS & PRODUTOS */}
-            {!selectedElement && editorTab === "structure" && <StructureTab studio={studio} />}
+            {!sidebarSelection && editorTab === "structure" && <StructureTab studio={studio} />}
           </div>
         </aside>
 
@@ -250,6 +272,14 @@ export default function StudioClient({
           publicAssetBaseUrl={publicAssetBaseUrl}
         />
       </div>
+      )}
+
+      {/* Painéis "Cabeçalho" e "Tarja informativa": flutuam sobre a prévia, como na Irroba */}
+      {activeTab === "preview" && editorMode === "tema" && floatingSelection && (
+        <FloatingThemePanel
+          key={floatingSelection.targetId === "announcement" ? "tarja" : "cabecalho"}
+          studio={studio} selection={floatingSelection} />
+      )}
     </div>
     </AiStatusContext.Provider>
   );

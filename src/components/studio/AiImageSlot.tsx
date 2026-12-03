@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useAiStatus } from "./AiStatusContext";
 import { aiDisabledReason } from "@/lib/ai/status";
@@ -17,6 +17,7 @@ export function AiImageSlot({
   fit = "cover",
   allowAi = true,
   allowClear = false,
+  headerExtra,
   onChange,
 }: {
   previewId: string;
@@ -27,6 +28,8 @@ export function AiImageSlot({
   fit?: "cover" | "contain";
   allowAi?: boolean;
   allowClear?: boolean;
+  /** Algo a mais ao lado do rótulo (ex.: (i) e "desfazer" do editor de tema). */
+  headerExtra?: ReactNode;
   onChange: (nextUrl: string) => void;
 }) {
   const aiStatus = useAiStatus();
@@ -144,7 +147,10 @@ export function AiImageSlot({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-zinc-600">{label}</span>
+        <span className="flex min-w-0 items-center gap-1 text-xs font-medium text-zinc-600">
+          {label}
+          {headerExtra}
+        </span>
         {isMissing ? (
           <span className="rounded-md bg-brand-100 px-1.5 py-0.5 text-xs font-bold text-brand-800">
             Ausente / Sem imagem

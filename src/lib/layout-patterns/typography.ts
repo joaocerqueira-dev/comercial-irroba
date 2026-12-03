@@ -97,9 +97,11 @@ export const ALLOWED_HEADING_FONTS = [
   "Oswald",
   "Anton",
   "Lato",
+  // Par "Quicksand + Fira Sans" da tela Configurações (LIME_TYPOGRAPHY_PRESETS.friendly).
+  "Quicksand",
 ] as const;
 /** Fontes que a IA pode sugerir para o corpo do texto. */
-export const ALLOWED_BODY_FONTS = ["Jost", "Lora", "Poppins", "Cabin", "Roboto", "Manrope"] as const;
+export const ALLOWED_BODY_FONTS = ["Jost", "Lora", "Poppins", "Cabin", "Roboto", "Manrope", "Fira Sans"] as const;
 
 /** Todas as fontes suportadas (IA + seletor do Studio). Única fonte da verdade. */
 export const ALLOWED_FONTS: readonly string[] = Array.from(

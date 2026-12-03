@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <title>Loja Menu Aninhado | Moda</title>
+  <meta property="og:site_name" content="Loja Menu Aninhado" />
+</head>
+<body>
+  <header class="header">
+    <a class="logo" href="/"><img src="/img/logo.png" alt="Loja" /></a>
+    <nav>
+      <ul class="menu">
+        <!-- ul ul simples, com neto (2º nível) que deve ser ignorado -->
+        <li>
+          <a href="/feminino" style="color: #7a1f3d">Feminino</a>
+          <ul>
+            <li><a href="/feminino/vestidos">Vestidos</a></li>
+            <li>
+              <a href="/feminino/blusas">Blusas</a>
+              <ul>
+                <li><a href="/feminino/blusas/regatas">Regatas</a></li>
+              </ul>
+            </li>
+            <li><a href="/feminino/saias">Saias</a></li>
+            <li><a href="/feminino">Ver todos</a></li>
+          </ul>
+        </li>
+        <!-- dropdown-menu (Bootstrap / Irroba clássico) com mais de 8 filhos -->
+        <li class="dropdown">
+          <a href="/masculino" class="dropdown-toggle" style="color: #7a1f3d">Masculino</a>
+          <div class="dropdown-menu">
+            <div class="dropdown-inner">
+              <ul class="list-unstyled">
+                <li><a href="/masculino/camisas">Camisas</a></li>
+                <li><a href="/masculino/calcas">Calças</a></li>
+                <li><a href="/masculino/bermudas">Bermudas</a></li>
+                <li><a href="/masculino/jaquetas">Jaquetas</a></li>
+                <li><a href="/masculino/polos">Polos</a></li>
+                <li><a href="/masculino/moletons">Moletons</a></li>
+                <li><a href="/masculino/cuecas">Cuecas</a></li>
+                <li><a href="/masculino/meias">Meias</a></li>
+                <li><a href="/masculino/bones">Bonés</a></li>
+                <li><a href="/masculino/cintos">Cintos</a></li>
+              </ul>
+            </div>
+          </div>
+        </li>
+        <!-- categoriesList--sub (Tema LIME) -->
+        <li class="categoriesList_item">
+          <a href="/infantil" style="color: #7a1f3d">Infantil</a>
+          <ul class="categoriesList categoriesList--sub">
+            <li><a href="/infantil/menina">Menina</a></li>
+            <li><a href="/infantil/menino">Menino</a></li>
+            <li><a href="/infantil/bebe">Bebê</a></li>
+          </ul>
+        </li>
+        <!-- aria-haspopup + aria-controls apontando para um painel fora do li -->
+        <li>
+          <a href="/acessorios" aria-haspopup="true" aria-controls="painel-acessorios" style="color: #222222">Acessórios</a>
+        </li>
+        <!-- sem submenu -->
+        <li><a href="/promocoes">Promoções</a></li>
+        <li><a href="/login">Entrar</a></li>
+      </ul>
+    </nav>
+  </header>
+  <div id="painel-acessorios" class="painel">
+    <a href="/acessorios/bolsas">Bolsas</a>
+    <a href="/acessorios/oculos">Óculos</a>
+    <a href="/carrinho">Carrinho</a>
+  </div>
+  <main>
+    <section><h2>Lançamentos</h2></section>
+  </main>
+</body>
+</html>

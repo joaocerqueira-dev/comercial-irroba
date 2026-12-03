@@ -3,6 +3,7 @@ import type { StorefrontContext } from "../context";
 import { cssBase } from "./base";
 import { cssHeader } from "./header";
 import { cssHeaderMenus } from "./header-menus";
+import { cssHeaderLime } from "./header-lime";
 import { cssPages } from "./pages";
 import { cssBanners } from "./banners";
 import { cssProducts } from "./products";
@@ -14,7 +15,8 @@ export function buildStorefrontCss(bp: StoreBlueprint, ctx: StorefrontContext): 
   return [
     cssBase(ctx),
     cssHeader(ctx),
-    cssHeaderMenus(bp, ctx),
+    cssHeaderMenus(),
+    cssHeaderLime(),
     cssPages(bp),
     cssBanners(bp, ctx),
     cssProducts(),

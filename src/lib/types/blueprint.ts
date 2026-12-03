@@ -1,4 +1,5 @@
 import { DEFAULT_COPY } from "@/lib/layout-patterns/copy";
+import { LIME_ANNOUNCEMENT_DEFAULTS, LIME_HEADER_DEFAULTS } from "@/lib/layout-patterns/lime-presets";
 import { z } from "zod";
 
 /** Teto de URL de imagem no blueprint (URLs reais ficam bem abaixo disso). */
@@ -106,6 +107,13 @@ export const ExtractedStoreDataSchema = z.object({
     headingFont: z.string().max(5000).optional(),
     bodyFont: z.string().max(5000).optional(),
     borderRadiusPx: z.number().optional(),
+    // Estilo do cabeçalho de origem (editor LIME, Entrega D); opcionais para dados antigos.
+    headerPosition: z.string().max(50).optional(),
+    navLinkForeground: z.string().max(5000).optional(),
+    navLinkTransform: z.string().max(50).optional(),
+    navLinkFontSizePx: z.number().optional(),
+    logoWidthPx: z.number().optional(),
+    logoHeightPx: z.number().optional(),
   }),
   announcementText: z.string().max(5000).optional(),
   sectionHeadings: z.array(z.string().max(5000)).default([]),
@@ -114,6 +122,10 @@ export const ExtractedStoreDataSchema = z.object({
       label: z.string().max(5000),
       href: z.string().max(5000),
       imageUrl: z.string().max(4000000).optional(),
+      // Subcategorias do menu de origem (1 nível).
+      children: z
+        .array(z.object({ label: z.string().max(5000), href: z.string().max(5000) }))
+        .optional(),
     })
   ),
   banners: z.array(ExtractedBannerSchema),
@@ -436,6 +448,322 @@ export function getNormalizedSectionLayout(
   return normalized;
 }
 
+// ---------------------------------------------------------------------------
+// Tema LIME (Fase 1): cabeçalho por escopo, tarja, paleta/tipografia.
+// Contrato: .claude/skills/editor-tema-lime/referencia/contrato.md, seção A.
+// ---------------------------------------------------------------------------
+
+/** "#rrggbb" ou "" quando o campo aceita vazio. Validado no compilador com sanitizeCssColor. */
+const LimeColorSchema = z.string().max(5000);
+const OpacitySchema = z.number().min(0).max(1);
+const BlurPxSchema = z.number().min(0).max(100);
+const TextTransformSchema = z.enum(["none", "uppercase", "lowercase", "capitalize"]);
+const DecorationSchema = z.enum(["none", "underline"]);
+const FlexAlignSchema = z.enum(["flex-start", "center", "flex-end"]);
+const FontSize12to18Schema = z.union([z.literal(12), z.literal(14), z.literal(16), z.literal(18)]);
+const LogoSizePxSchema = z.number().min(0).max(2000);
+
+export const HeaderScopeStyleSchema = z.object({
+  position: z.enum(["relative", "sticky", "fixed"]),
+  hideOnScroll: z.boolean(),
+  gradientEnabled: z.boolean(),
+  menu: z.object({
+    background: LimeColorSchema,
+    backgroundSecondary: LimeColorSchema,
+    gradientStart: LimeColorSchema,
+    gradientEnd: LimeColorSchema,
+    opacity: OpacitySchema,
+    blurPx: BlurPxSchema,
+  }),
+  menuHover: z.object({ background: LimeColorSchema, opacity: OpacitySchema }),
+  buttons: z.object({
+    background: LimeColorSchema,
+    opacity: OpacitySchema,
+    foreground: LimeColorSchema,
+    searchForeground: LimeColorSchema,
+  }),
+  buttonsHover: z.object({
+    background: LimeColorSchema,
+    opacity: OpacitySchema,
+    foreground: LimeColorSchema,
+    searchForeground: LimeColorSchema,
+  }),
+  mobileIcons: z.object({
+    background: LimeColorSchema,
+    opacity: OpacitySchema,
+    foreground: LimeColorSchema,
+    backgroundHover: LimeColorSchema,
+    opacityHover: OpacitySchema,
+    foregroundHover: LimeColorSchema,
+  }),
+  categoryLink: z.object({
+    foreground: LimeColorSchema,
+    foregroundHover: LimeColorSchema,
+    fontSize: FontSize12to18Schema,
+    decoration: DecorationSchema,
+    transform: TextTransformSchema,
+    align: FlexAlignSchema,
+  }),
+  subcategory: z.object({
+    background: LimeColorSchema,
+    opacity: OpacitySchema,
+    blurPx: BlurPxSchema,
+    foreground: LimeColorSchema,
+    fontSize: FontSize12to18Schema,
+    decoration: DecorationSchema,
+    transform: TextTransformSchema,
+    align: FlexAlignSchema,
+    bold: z.boolean(),
+    italic: z.boolean(),
+  }),
+  logo: z.object({
+    /** "" = usa brand.logoUrl. */
+    url: BlueprintImageUrlSchema,
+    /** "" = não renderiza #hover_logo. */
+    hoverUrl: BlueprintImageUrlSchema,
+    hoverFilter: z.enum(["none", "grayscale(100%) invert(1)"]),
+  }),
+});
+
+export type HeaderScopeStyle = z.infer<typeof HeaderScopeStyleSchema>;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Mescla `patch` sobre `base` em profundidade (só objetos simples); `undefined` não sobrescreve. */
+function deepMergeDefined(base: unknown, patch: unknown): unknown {
+  if (patch === undefined) return structuredCloneJson(base);
+  if (!isPlainObject(base) || !isPlainObject(patch)) return structuredCloneJson(patch);
+  const out: Record<string, unknown> = { ...(structuredCloneJson(base) as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    out[key] = deepMergeDefined(out[key], value);
+  }
+  return out;
+}
+
+function structuredCloneJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(structuredCloneJson);
+  if (!isPlainObject(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) out[key] = structuredCloneJson(child);
+  return out;
+}
+
+/**
+ * Posição antiga -> [Home, demais páginas]. `overlay` só faz sentido sobre o banner da Home;
+ * nas demais páginas vira `sticky`. `sticky` e `default` valem para os dois escopos.
+ */
+const LEGACY_POSITION_MAP: Record<
+  string,
+  readonly [HeaderScopeStyle["position"], HeaderScopeStyle["position"]]
+> = {
+  overlay: ["fixed", "sticky"],
+  sticky: ["sticky", "sticky"],
+  default: ["relative", "relative"],
+};
+
+const LEGACY_CATEGORY_CASE_MAP: Record<string, HeaderScopeStyle["categoryLink"]["transform"]> = {
+  normal: "none",
+  uppercase: "uppercase",
+  lowercase: "lowercase",
+  capitalize: "capitalize",
+};
+
+/** Defaults que o schema antigo aplicava a background/foreground do header. */
+const LEGACY_HEADER_BACKGROUND = "#FFFFFF";
+const LEGACY_HEADER_FOREGROUND = "#111827";
+
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const bool = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
+
+/**
+ * Converte os campos do header antigo (sem `home`) em um escopo parcial do formato novo.
+ * A posição não entra aqui: depende do escopo (ver LEGACY_POSITION_MAP).
+ * Botões e ícones do mobile herdam o fundo e a opacidade antigos, para um header escuro não
+ * ganhar fundos brancos sob ícones claros. Opacidade 0 (header transparente) zera o blur.
+ */
+function migrateLegacyHeaderScope(legacy: Record<string, unknown>): Record<string, unknown> {
+  const background = str(legacy.background) ?? LEGACY_HEADER_BACKGROUND;
+  const foreground = str(legacy.foreground) ?? LEGACY_HEADER_FOREGROUND;
+  const opacity = num(legacy.backgroundOpacity);
+  const blurPx = opacity === 0 ? 0 : num(legacy.blurPx);
+  const categoryCase = str(legacy.categoryCase);
+  return {
+    gradientEnabled: bool(legacy.gradientTransition),
+    menu: { background, opacity, blurPx },
+    menuHover: { background },
+    buttons: { background, opacity, foreground, searchForeground: foreground },
+    buttonsHover: { background, opacity, foreground, searchForeground: foreground },
+    mobileIcons: {
+      background,
+      opacity,
+      foreground,
+      backgroundHover: background,
+      opacityHover: opacity,
+      foregroundHover: foreground,
+    },
+    categoryLink: {
+      foreground,
+      foregroundHover: str(legacy.linkHoverColor) ?? foreground,
+      transform:
+        categoryCase && Object.hasOwn(LEGACY_CATEGORY_CASE_MAP, categoryCase)
+          ? LEGACY_CATEGORY_CASE_MAP[categoryCase]
+          : undefined,
+    },
+    logo: legacy.highContrastLogoOnHover === true ? { hoverFilter: "grayscale(100%) invert(1)" } : undefined,
+  };
+}
+
+/**
+ * Normaliza `visualOverrides.header` para o formato LIME (usada no z.preprocess do schema).
+ * - Header antigo (sem `home`): migra os campos legados para `filled`, `logoSize`, `home` e
+ *   `otherPages` (cópia de `home`, com a posição do escopo). Os campos legados continuam no
+ *   objeto: só a migração os lê.
+ * - Header novo: completa o que faltar com LIME_HEADER_DEFAULTS. Sem `otherPages`, copia `home`
+ *   com a posição padrão das demais páginas.
+ * Função pura e idempotente; valores que não são objeto passam direto (o schema reporta o erro).
+ */
+export function normalizeHeaderOverrides(raw: unknown): unknown {
+  if (!isPlainObject(raw)) return raw;
+  const defaults = LIME_HEADER_DEFAULTS;
+
+  if (raw.home === undefined) {
+    const scope = migrateLegacyHeaderScope(raw);
+    const legacyPosition = str(raw.position);
+    // Sem posição antiga (ou com valor desconhecido), cada escopo usa a sua padrão.
+    const [homePosition, otherPagesPosition] = (legacyPosition && Object.hasOwn(LEGACY_POSITION_MAP, legacyPosition)
+      ? LEGACY_POSITION_MAP[legacyPosition]
+      : undefined) || [
+      defaults.home.position,
+      defaults.otherPages.position,
+    ];
+    const home = deepMergeDefined(defaults.home, { ...scope, position: homePosition });
+    const otherPages = deepMergeDefined(home, { position: otherPagesPosition });
+    const logoHeightPx = num(raw.logoHeightPx);
+    return {
+      ...raw,
+      filled: bool(raw.expanded) ?? defaults.filled,
+      logoSize: deepMergeDefined(defaults.logoSize, { heightPx: logoHeightPx }),
+      home,
+      otherPages,
+    };
+  }
+
+  const home = deepMergeDefined(defaults.home, raw.home);
+  const otherPages =
+    raw.otherPages === undefined
+      ? deepMergeDefined(home, { position: defaults.otherPages.position })
+      : deepMergeDefined(defaults.otherPages, raw.otherPages);
+  return {
+    ...raw,
+    filled: raw.filled ?? defaults.filled,
+    logoSize: deepMergeDefined(defaults.logoSize, raw.logoSize),
+    home,
+    otherPages,
+  };
+}
+
+export const HeaderOverridesSchema = z.preprocess(
+  normalizeHeaderOverrides,
+  z.object({
+    /** "Expandir cabeçalho": compartilhado entre os escopos. */
+    filled: z.boolean(),
+    /** Compartilhado; 0 = automático. */
+    logoSize: z.object({
+      widthPx: LogoSizePxSchema,
+      heightPx: LogoSizePxSchema,
+      mobileWidthPx: LogoSizePxSchema,
+      mobileHeightPx: LogoSizePxSchema,
+    }),
+    home: HeaderScopeStyleSchema,
+    otherPages: HeaderScopeStyleSchema,
+    // Campos legados: aceitos como opcionais e lidos só pela migração (normalizeHeaderOverrides).
+    position: z.enum(["default", "sticky", "overlay"]).optional(),
+    expanded: z.boolean().optional(),
+    gradientTransition: z.boolean().optional(),
+    background: z.string().max(5000).optional(),
+    foreground: z.string().max(5000).optional(),
+    backgroundOpacity: z.number().min(0).max(1).optional(),
+    blurPx: z.number().min(0).max(100).optional(),
+    highContrastLogoOnHover: z.boolean().optional(),
+    categoryCase: z.enum(["normal", "uppercase", "lowercase", "capitalize"]).optional(),
+    logoHeightPx: z.number().min(20).max(140).optional(),
+    linkHoverColor: z.string().max(5000).optional(),
+    linkHoverStyle: z.enum(["underline", "bottom-bar", "pill", "color-only"]).optional(),
+    linkHoverBackground: z.string().max(5000).optional(),
+  })
+);
+
+export type HeaderOverrides = z.infer<typeof HeaderOverridesSchema>;
+
+export const PaletteIdSchema = z.enum([
+  "default",
+  "orange",
+  "indigo",
+  "emerald",
+  "terracotta",
+  "sand",
+  "custom",
+]);
+export type PaletteId = z.infer<typeof PaletteIdSchema>;
+
+export const TypographyPresetIdSchema = z.enum([
+  "default",
+  "modern",
+  "classic",
+  "clean",
+  "strong",
+  "friendly",
+  "custom",
+]);
+export type TypographyPresetId = z.infer<typeof TypographyPresetIdSchema>;
+
+const TextAlignSchema = z.enum(["left", "center", "right"]);
+
+export const ThemeTypographySchema = z.object({
+  title: z
+    .object({
+      sizePx: z
+        .union([
+          z.literal(14),
+          z.literal(16),
+          z.literal(18),
+          z.literal(20),
+          z.literal(22),
+          z.literal(24),
+          z.literal(32),
+        ])
+        .default(24),
+      transform: TextTransformSchema.default("none"),
+      align: TextAlignSchema.default("center"),
+      bold: z.boolean().default(true),
+      italic: z.boolean().default(false),
+      underline: z.boolean().default(false),
+    })
+    .default({}),
+  text: z
+    .object({
+      sizePx: FontSize12to18Schema.default(14),
+      transform: TextTransformSchema.default("none"),
+      align: TextAlignSchema.default("left"),
+      bold: z.boolean().default(false),
+      italic: z.boolean().default(false),
+      underline: z.boolean().default(false),
+    })
+    .default({}),
+});
+
+export type ThemeTypography = z.infer<typeof ThemeTypographySchema>;
+
+export const CategoryChildSchema = z.object({
+  label: z.string().max(5000),
+  href: z.string().max(5000),
+  imageUrl: BlueprintImageUrlSchema.optional(),
+});
+
 export const StoreBlueprintSchema = z.object({
   brand: z.object({
     name: z.string().max(5000).min(1),
@@ -463,6 +791,10 @@ export const StoreBlueprintSchema = z.object({
     bodyFont: z.string().max(5000),
     radius: z.enum(["none", "small", "medium", "large"]),
     headerLayout: z.enum(["layout-1", "layout-2", "layout-3"]),
+    /** Paleta da tela Configurações; blueprints antigos ficam em "custom" (cores próprias). */
+    colorPalette: PaletteIdSchema.default("custom"),
+    typographyPreset: TypographyPresetIdSchema.default("custom"),
+    typography: ThemeTypographySchema.default({}),
   }),
   visualOverrides: z.object({
     announcement: z
@@ -473,23 +805,17 @@ export const StoreBlueprintSchema = z.object({
         rollingEnabled: z.boolean().optional(),
         intervalSeconds: z.number().min(1).max(30).optional(),
         transitionMode: z.enum(["slide-up", "slide-horizontal", "fade"]).optional(),
+        opacity: OpacitySchema.default(LIME_ANNOUNCEMENT_DEFAULTS.opacity),
+        /** null = segue o arredondamento do tema (0 com header.filled). */
+        radiusPx: z.number().min(0).max(200).nullable().default(LIME_ANNOUNCEMENT_DEFAULTS.radiusPx),
+        fontSizePx: FontSize12to18Schema.default(LIME_ANNOUNCEMENT_DEFAULTS.fontSizePx),
+        transform: TextTransformSchema.default(LIME_ANNOUNCEMENT_DEFAULTS.transform),
+        decoration: DecorationSchema.default(LIME_ANNOUNCEMENT_DEFAULTS.decoration),
+        bold: z.boolean().default(LIME_ANNOUNCEMENT_DEFAULTS.bold),
+        italic: z.boolean().default(LIME_ANNOUNCEMENT_DEFAULTS.italic),
       })
       .default({ background: "#111827", foreground: "#FFFFFF" }),
-    header: z.object({
-      position: z.enum(["default", "sticky", "overlay"]),
-      expanded: z.boolean(),
-      gradientTransition: z.boolean(),
-      background: z.string().max(5000).default("#FFFFFF"),
-      foreground: z.string().max(5000).default("#111827"),
-      backgroundOpacity: z.number().min(0).max(1),
-      blurPx: z.number().min(0).max(100),
-      highContrastLogoOnHover: z.boolean(),
-      categoryCase: z.enum(["normal", "uppercase", "lowercase", "capitalize"]),
-      logoHeightPx: z.number().min(20).max(140).optional(),
-      linkHoverColor: z.string().max(5000).optional(),
-      linkHoverStyle: z.enum(["underline", "bottom-bar", "pill", "color-only"]).optional(),
-      linkHoverBackground: z.string().max(5000).optional(),
-    }),
+    header: HeaderOverridesSchema,
     banner: z.object({
       width: z.enum(["full", "container"]),
       customWidthPx: z.number().min(280).max(2560).optional(),
@@ -526,6 +852,8 @@ export const StoreBlueprintSchema = z.object({
         label: z.string().max(5000),
         href: z.string().max(5000),
         imageUrl: BlueprintImageUrlSchema.optional(),
+        /** Subcategorias (só 1 nível na Fase 1). */
+        children: z.array(CategoryChildSchema).default([]),
       })
     ),
     hero: z.object({
@@ -537,9 +865,7 @@ export const StoreBlueprintSchema = z.object({
     heroSlides: z.array(HeroSlideSchema).default([]),
     benefitsBanner: z
       .object({
-        mode: z
-          .enum(["site-images", "custom-image", "generated-art", "cards"])
-          .default("generated-art"),
+        mode: z.enum(["site-images", "custom-image", "generated-art", "cards"]).default("generated-art"),
         backgroundColor: z.string().max(5000).default("#F4F4F5"),
         textColor: z.string().max(5000).default("#111827"),
         siteImageUrls: z.array(BlueprintImageUrlSchema).default([]),

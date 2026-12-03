@@ -1,5 +1,5 @@
 import type { StoreBlueprint } from "@/lib/types/blueprint";
-import type { InspectorSelection } from "../inspectorTargets";
+import type { InspectorSelection, PageScope } from "../inspectorTargets";
 
 /** Props recebidas por todo editor de alvo do Inspector (mesmas do ElementInspectorPanel). */
 export interface InspectorTargetProps {
@@ -17,6 +17,10 @@ export interface InspectorTargetProps {
   /** Rascunho do "adicionar categoria" (fica no despachante para sobreviver à troca de alvo). */
   categoryDraft: string;
   onCategoryDraftChange: (next: string) => void;
+  /** Último blueprint salvo: base do "desfazer" dos painéis do tema. */
+  baselineBp?: StoreBlueprint;
+  /** Página do seletor da barra (Página Inicial/Produto): escolhe o escopo do Cabeçalho. */
+  pageScope?: PageScope;
 }
 
 /** Produto apontado pela seleção "product-item" (null se não houver ou se foi removido). */

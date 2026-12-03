@@ -39,6 +39,7 @@ export function cssBase(ctx: StorefrontContext): string {
     legalFg,
     navHoverColor,
     navHoverBg,
+    typographyVars,
   } = ctx;
   return `    :root {
       --primary-background: ${primaryBg};
@@ -63,6 +64,7 @@ export function cssBase(ctx: StorefrontContext): string {
       --header-link-hover-bg: ${navHoverBg};
       --title-font-family: '${headingFont}', ${fontFallback(headingFont)};
       --text-font-family: '${bodyFont}', ${fontFallback(bodyFont)};
+${typographyVars.map((d) => `      ${d}`).join("\n")}
       --irb-radius: ${radiusCss};
       --productGrid-background: ${cardBg};
       --productGrid-information-padding-x: ${cardPaddingX}px;

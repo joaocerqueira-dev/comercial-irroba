@@ -1,4 +1,5 @@
 import { STOREFRONT_GRAYS as G } from "@/lib/layout-patterns";
+import { LIME_DESKTOP_MIN_PX } from "../css/header";
 
 /** Fim do runtime da vitrine: navegação, busca, carrinho, drawers, conta e rolagem sincronizada. */
 export function storefrontRuntimeUi(): string {
@@ -189,7 +190,12 @@ export function storefrontRuntimeUi(): string {
         if (!searchModal) return;
         searchModal.classList.toggle('open', open);
         searchModal.setAttribute('aria-hidden', open ? 'false' : 'true');
-        if (searchToggleBtn) searchToggleBtn.classList.toggle('is-active', open);
+        if (searchToggleBtn) {
+          searchToggleBtn.classList.toggle('is-active', open);
+          searchToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        const searchMarker = document.querySelector('.headerContent_search .search__content');
+        if (searchMarker) searchMarker.classList.toggle('show', open);
         if (open) {
           renderLiveSearchSuggestions(searchInput ? searchInput.value : '');
           if (searchInput) setTimeout(() => searchInput.focus(), 40);
@@ -227,6 +233,7 @@ export function storefrontRuntimeUi(): string {
           if (cartDrawer) cartDrawer.classList.remove('open');
           if (mobileDrawer) mobileDrawer.classList.remove('open');
           setCatDrawerOpen(false);
+          setHeaderDrawerOpen('categories-content', false);
         }
       });
 
@@ -285,6 +292,7 @@ export function storefrontRuntimeUi(): string {
         const totalQty = cart.reduce((acc, item) => acc + item.qty, 0);
         const totalAmt = cart.reduce((acc, item) => acc + item.product.price * item.qty, 0);
         countEl.textContent = String(totalQty);
+        countEl.classList.toggle('d-none', totalQty === 0);
         totalEl.textContent = formatCurrency(totalAmt);
 
         if (cart.length === 0) {
@@ -344,16 +352,94 @@ export function storefrontRuntimeUi(): string {
       }
 
       // Modals & Drawers
-      document.getElementById('irb-open-cart').addEventListener('click', () => {
+      document.getElementById('irb-open-cart').addEventListener('click', (e) => {
+        e.preventDefault();
         renderCart();
         document.getElementById('irb-cart-drawer').classList.add('open');
       });
       document.getElementById('irb-cart-close').addEventListener('click', () => {
         document.getElementById('irb-cart-drawer').classList.remove('open');
       });
-      document.getElementById('irb-open-mobile-menu').addEventListener('click', () => {
-        document.getElementById('irb-mobile-drawer').classList.add('open');
+      // Drawer de categorias do cabeçalho LIME (#categories-content[open]): botão, fundo, X e Esc.
+      document.querySelectorAll('[data-drawer-open][data-target]').forEach((btn) => {
+        const target = btn.getAttribute('data-target') || '';
+        if (!document.getElementById(target)) return;
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          setHeaderDrawerOpen(target, true);
+        });
       });
+      document.querySelectorAll('[data-drawer-close][data-target]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          setHeaderDrawerOpen(el.getAttribute('data-target') || '', false);
+        });
+      });
+      if (typeof window.matchMedia === 'function') {
+        const desktopMq = window.matchMedia('(min-width: ${LIME_DESKTOP_MIN_PX}px)');
+        const closeOnDesktop = () => {
+          if (desktopMq.matches) setHeaderDrawerOpen('categories-content', false);
+        };
+        if (typeof desktopMq.addEventListener === 'function') desktopMq.addEventListener('change', closeOnDesktop);
+      }
+      // Categorias de 1º nível que não cabem na primeira linha (desktop): o ul quebra linha dentro de
+      // 40px com overflow visível (o dropdown não é cortado); os itens das linhas seguintes ficam
+      // [hidden]. Abaixo de 1024px o mesmo ul é o drawer mobile, então tudo volta a aparecer.
+      (function fitCategoryRow() {
+        const navList = document.querySelector('#categories-content .categoriesList.nav');
+        if (!navList) return;
+        const isDesktop = () =>
+          typeof window.matchMedia === 'function' && window.matchMedia('(min-width: ${LIME_DESKTOP_MIN_PX}px)').matches;
+        function apply() {
+          const items = Array.prototype.filter.call(navList.children, (el) => el.classList.contains('categoriesList__item'));
+          items.forEach((el) => { el.hidden = false; });
+          if (!isDesktop() || items.length === 0) return;
+          const firstTop = items[0].offsetTop;
+          items.forEach((el) => { if (el.offsetTop > firstTop) el.hidden = true; });
+          items.forEach((el) => { if (!el.hidden) fitSubmenu(el); });
+        }
+        // Dropdown centralizado no item (padrão do LIME), mas sem sair da janela: com
+        // --categoryLink-align flex-start/flex-end o 1º/último item ficaria cortado. Mede o item e a
+        // largura do ul (offsetWidth ignora o scale da transição) e grava o deslocamento no li.
+        const SUB_EDGE = 8;
+        function fitSubmenu(li) {
+          const sub = li.querySelector(':scope > .categoriesList--sub');
+          if (!sub) return;
+          li.style.removeProperty('--sub-shift');
+          if (!isDesktop()) return;
+          const w = sub.offsetWidth;
+          if (!w) return;
+          const r = li.getBoundingClientRect();
+          const viewW = document.documentElement.clientWidth || window.innerWidth;
+          const left = r.left + r.width / 2 - w / 2;
+          const min = SUB_EDGE;
+          const max = Math.max(min, viewW - SUB_EDGE - w);
+          const target = Math.min(Math.max(left, min), max);
+          const diff = target - left;
+          const shift = diff > 0 ? Math.ceil(diff) : Math.floor(diff);
+          if (shift !== 0) li.style.setProperty('--sub-shift', shift + 'px');
+        }
+        Array.prototype.forEach.call(navList.children, (li) => {
+          if (!li.classList.contains('categoriesList__item')) return;
+          li.addEventListener('mouseenter', () => fitSubmenu(li));
+          li.addEventListener('focusin', () => fitSubmenu(li));
+        });
+        let timer = 0;
+        function schedule() {
+          clearTimeout(timer);
+          timer = setTimeout(apply, 120);
+        }
+        apply();
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', apply);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(apply).catch(() => {});
+        // Largura do ul e dos itens (fonte carregada, variáveis trocadas pelo Studio): o mesmo debounce.
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(schedule);
+          ro.observe(navList);
+          Array.prototype.forEach.call(navList.children, (el) => ro.observe(el));
+        }
+      })();
       document.getElementById('irb-mobile-close').addEventListener('click', () => {
         document.getElementById('irb-mobile-drawer').classList.remove('open');
       });
@@ -369,6 +455,7 @@ export function storefrontRuntimeUi(): string {
           accountBackdropEl.classList.toggle('open', open);
           accountBackdropEl.setAttribute('aria-hidden', open ? 'false' : 'true');
         }
+        if (accountWrapEl) accountWrapEl.classList.toggle('dropdown-active', open);
         if (accountToggleBtn) {
           accountToggleBtn.classList.toggle('is-active', open);
           accountToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -427,6 +514,7 @@ export function storefrontRuntimeUi(): string {
       document.querySelectorAll('[data-account-action]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.preventDefault();
+          setHeaderDrawerOpen('categories-content', false);
           openAccountModalInMode(btn.getAttribute('data-account-action') || 'login');
         });
       });
@@ -436,6 +524,22 @@ export function storefrontRuntimeUi(): string {
       if (accountModalEl) {
         accountModalEl.addEventListener('click', (e) => {
           if (e.target === accountModalEl) accountModalEl.classList.remove('open');
+        });
+      }
+
+      // Studio -> preview: troca a view para a Home ou para o primeiro produto
+      // ({ type: 'irb-studio:set-page', page: 'home' | 'product' }), só vindo de window.parent.
+      if (window.parent && window.parent !== window) {
+        window.addEventListener('message', (e) => {
+          if (e.source !== window.parent) return;
+          const msg = e.data;
+          if (!msg || typeof msg !== 'object' || msg.type !== 'irb-studio:set-page') return;
+          if (msg.page === 'home') {
+            goHome();
+          } else if (msg.page === 'product') {
+            if (PRODUCTS.length > 0) openProductPage(PRODUCTS[0].id);
+            else switchView('product');
+          }
         });
       }
 
