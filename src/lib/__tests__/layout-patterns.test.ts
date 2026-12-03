@@ -27,7 +27,8 @@ describe("layout patterns", () => {
     expect(matchAllowedFont("playfair display")).toBe("Playfair Display");
     expect(matchAllowedFont("Comic Sans MS")).toBeUndefined();
     expect(matchAllowedFont(42)).toBeUndefined();
-    expect(FONT_OPTIONS).toEqual([...ALLOWED_FONTS]);
+    // O seletor do Studio tem as fontes da lista única mais as dos pares do Tema LIME
+    expect(FONT_OPTIONS).toEqual(expect.arrayContaining([...ALLOWED_FONTS, "Quicksand", "Fira Sans"]));
   });
 
   it("mantém o foreground conhecido quando ainda é legível", () => {

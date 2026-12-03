@@ -14,20 +14,16 @@ import {
   X,
 } from "lucide-react";
 import { AiImageSlot } from "@/components/studio/AiImageSlot";
-import { AnnouncementBarControls } from "@/components/studio/AnnouncementBarControls";
-import { FONT_OPTIONS } from "@/components/studio/fontOptions";
 import { Field } from "@/components/ui/Field";
 import {
   CUSTOM_SECTION_MODULE_LABELS,
   CUSTOM_SECTION_TYPE_LABELS,
   CustomSectionKindSchema,
   isBuiltinSectionKey,
-  type StoreBlueprint,
 } from "@/lib/types/blueprint";
 import type { StudioState } from "@/components/studio/useStudioState";
-import { CategoryMenuPanel } from "./CategoryMenuPanel";
 
-/** Aba Seções: topo/rodapé, ordem das seções, lookbook, aviso, categorias e vitrines. */
+/** Aba Seções: atalhos de topo/rodapé, ordem das seções, lookbook e vitrines. */
 export function StructureTab({ studio }: { studio: StudioState }) {
   const {
     id,
@@ -65,10 +61,10 @@ export function StructureTab({ studio }: { studio: StudioState }) {
         <div className="grid grid-cols-2 gap-1.5">
           {(
             [
-              { id: "announcement", label: "Barra de Aviso", sub: "#overlineEditor" },
-              { id: "header", label: "Cabeçalho", sub: "#headerEditor" },
-              { id: "header-logo", label: "Logotipo", sub: "Upload / Marca" },
-              { id: "header-nav", label: "Menu Categorias", sub: "Navegação" },
+              { id: "announcement", label: "Tarja informativa", sub: "Painel do tema" },
+              { id: "header", label: "Cabeçalho", sub: "Painel do tema" },
+              { id: "header-logo", label: "Logotipo", sub: "Cabeçalho" },
+              { id: "header-nav", label: "Links das categorias", sub: "Itens do menu" },
               { id: "footer", label: "Rodapé Geral", sub: "#footerInformation" },
               { id: "footer-legal", label: "Faixa Legal", sub: "#footerLegalEditor" },
             ] as const
@@ -424,134 +420,9 @@ export function StructureTab({ studio }: { studio: StudioState }) {
         />
       </div>
 
-      {/* 3. Barra de Aviso Superior */}
-      <div className="space-y-2 rounded-xl border border-zinc-200 p-3">
-        <div className="font-bold text-zinc-800">Barra de Aviso do Topo</div>
-        <AnnouncementBarControls bp={bp} onUpdateBp={updateBp} />
-      </div>
-
       <div className="space-y-2.5 rounded-xl border border-zinc-200 p-3">
-        <div className="font-bold text-zinc-800">Tipografia &amp; Arredondamento</div>
+        <div className="font-bold text-zinc-800">Vitrines</div>
         <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Field label="Fonte Títulos" labelClassName="mb-1 block text-zinc-500">
-              <select
-                value={bp.theme.headingFont}
-                onChange={(e) =>
-                  updateBp((prev) => ({
-                    ...prev,
-                    theme: { ...prev.theme, headingFont: e.target.value },
-                  }))
-                }
-                className="w-full rounded-lg border border-zinc-200 px-2 py-1.5"
-              >
-                {!FONT_OPTIONS.includes(bp.theme.headingFont) && (
-                  <option value={bp.theme.headingFont}>{bp.theme.headingFont}</option>
-                )}
-                {FONT_OPTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <div>
-            <Field label="Fonte Corpo" labelClassName="mb-1 block text-zinc-500">
-              <select
-                value={bp.theme.bodyFont}
-                onChange={(e) =>
-                  updateBp((prev) => ({
-                    ...prev,
-                    theme: { ...prev.theme, bodyFont: e.target.value },
-                  }))
-                }
-                className="w-full rounded-lg border border-zinc-200 px-2 py-1.5"
-              >
-                {!FONT_OPTIONS.includes(bp.theme.bodyFont) && (
-                  <option value={bp.theme.bodyFont}>{bp.theme.bodyFont}</option>
-                )}
-                {FONT_OPTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Field label="Arredondamento" labelClassName="mb-1 block text-zinc-500">
-              <select
-                value={bp.theme.radius}
-                onChange={(e) =>
-                  updateBp((prev) => ({
-                    ...prev,
-                    theme: {
-                      ...prev.theme,
-                      radius: e.target.value as StoreBlueprint["theme"]["radius"],
-                    },
-                  }))
-                }
-                className="w-full rounded-lg border border-zinc-200 px-2 py-1.5"
-              >
-                <option value="none">Sem arredondamento</option>
-                <option value="small">Pequeno (6px)</option>
-                <option value="medium">Médio (12px)</option>
-                <option value="large">Grande (24px)</option>
-              </select>
-            </Field>
-          </div>
-          <div>
-            <Field label="Cabeçalho Layout" labelClassName="mb-1 block text-zinc-500">
-              <select
-                value={bp.theme.headerLayout}
-                onChange={(e) =>
-                  updateBp((prev) => ({
-                    ...prev,
-                    theme: {
-                      ...prev.theme,
-                      headerLayout: e.target.value as StoreBlueprint["theme"]["headerLayout"],
-                    },
-                  }))
-                }
-                className="w-full rounded-lg border border-zinc-200 px-2 py-1.5"
-              >
-                <option value="layout-1">Layout 1 (Linha)</option>
-                <option value="layout-2">Layout 2 (Centralizado)</option>
-                <option value="layout-3">Layout 3 (Compacto)</option>
-              </select>
-            </Field>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Field label="Cabeçalho Posição" labelClassName="mb-1 block text-zinc-500">
-              <select
-                value={bp.visualOverrides.header.position}
-                onChange={(e) =>
-                  updateBp((prev) => ({
-                    ...prev,
-                    visualOverrides: {
-                      ...prev.visualOverrides,
-                      header: {
-                        ...prev.visualOverrides.header,
-                        position: e.target.value as "default" | "sticky" | "overlay",
-                      },
-                    },
-                  }))
-                }
-                className="w-full rounded-lg border border-zinc-200 px-2 py-1.5"
-              >
-                <option value="default">Padrão (Rola com a página)</option>
-                <option value="sticky">Fixo ao rolar</option>
-                <option value="overlay">Sobreposto ao Banner (Fixo)</option>
-              </select>
-            </Field>
-          </div>
           <div>
             <Field label="Alinhamento Vitrines" labelClassName="mb-1 block text-zinc-500">
               <select
@@ -578,9 +449,6 @@ export function StructureTab({ studio }: { studio: StudioState }) {
           </div>
         </div>
       </div>
-
-      {/* Menu de Categorias */}
-      <CategoryMenuPanel studio={studio} />
 
       {/* Vitrines & Produtos */}
       <div className="space-y-2 rounded-xl border border-zinc-200 p-3">

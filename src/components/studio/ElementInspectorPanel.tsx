@@ -3,7 +3,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, EyeOff, Trash2 } from "lucide-react";
 import { CUSTOM_SECTION_MODULE_LABELS, getNormalizedSectionLayout, type StoreBlueprint } from "@/lib/types/blueprint";
-import { INSPECTOR_META, type InspectorSelection, type InspectorTargetId } from "./inspectorTargets";
+import { INSPECTOR_META, type InspectorSelection, type InspectorTargetId, type PageScope } from "./inspectorTargets";
 import { useLatest } from "@/lib/client/useLatest";
 import { findActiveCustomSection, findSelectedProduct, type InspectorTargetProps } from "./inspector/types";
 import { CustomSectionInspector } from "./inspector/CustomSectionInspector";
@@ -14,8 +14,6 @@ import { EditorialLookbookInspector } from "./inspector/EditorialLookbookInspect
 import { FooterInspector } from "./inspector/FooterInspector";
 import { FooterLegalInspector } from "./inspector/FooterLegalInspector";
 import { HeaderInspector } from "./inspector/HeaderInspector";
-import { HeaderLogoInspector } from "./inspector/HeaderLogoInspector";
-import { HeaderNavInspector } from "./inspector/HeaderNavInspector";
 import { HeroInspector } from "./inspector/HeroInspector";
 import { NewsletterInspector } from "./inspector/NewsletterInspector";
 import { PdpInspector } from "./inspector/PdpInspector";
@@ -38,13 +36,20 @@ interface ElementInspectorPanelProps {
   onDeleteCustomSection?: (customSectionId: string) => void;
   onDownloadBenefitsPng: () => void;
   onShowSlide?: (slideIdx: number) => void;
+  /** Último blueprint salvo (base do "desfazer" dos painéis do tema). */
+  baselineBp?: StoreBlueprint;
+  /** Página do seletor da barra (escopo do Cabeçalho). */
+  pageScope?: PageScope;
 }
 
 /** Editor de cada alvo do Inspector. Vitrine principal e adicionais compartilham o mesmo. */
 const INSPECTOR_EDITORS: Record<InspectorTargetId, ComponentType<InspectorTargetProps>> = {
   announcement: AnnouncementInspector,
-  "header-logo": HeaderLogoInspector,
-  "header-nav": HeaderNavInspector,
+  // Cabeçalho: um painel só; o alvo escolhe o acordeão aberto
+  "header-logo": HeaderInspector,
+  "header-nav": HeaderInspector,
+  "header-subcategories": HeaderInspector,
+  "header-buttons": HeaderInspector,
   header: HeaderInspector,
   hero: HeroInspector,
   tarja: TarjaInspector,

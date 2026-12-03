@@ -160,10 +160,29 @@ describe("acessibilidade do Inspector", () => {
     }
   );
 
-  it("rótulos do Inspector apontam para o campo (getByLabelText)", () => {
-    renderInspector("header-logo");
-    expect(screen.getByLabelText("Nome da Loja").tagName).toBe("INPUT");
-    expect(screen.getByLabelText("Posição da Logo no Cabeçalho").tagName).toBe("SELECT");
+  it("rótulos do painel Cabeçalho apontam para o campo (getByLabelText)", () => {
+    renderInspector("header");
+    expect(screen.getByLabelText("Posicionamento").tagName).toBe("SELECT");
+    cleanup();
+    renderInspector("header-nav");
+    expect(screen.getByLabelText("Tamanho da Fonte").tagName).toBe("SELECT");
+    expect(screen.getByLabelText("Nova categoria do menu").tagName).toBe("INPUT");
+  });
+
+  it.each([
+    ["header", "Layout"],
+    ["header-nav", "Links das categorias"],
+    ["header-subcategories", "Subcategorias"],
+    ["header-buttons", "Aparência padrão dos botões"],
+    ["header-logo", "Logotipo"],
+  ] as const)("o alvo %s abre o acordeão %s (button[aria-expanded])", (target, accordion) => {
+    renderInspector(target);
+    const expanded = screen
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-expanded") === "true" && b.hasAttribute("aria-controls") && !b.getAttribute("aria-label"));
+    expect(expanded.map((b) => b.textContent)).toEqual([accordion]);
+    const region = document.getElementById(expanded[0]!.getAttribute("aria-controls")!);
+    expect(region?.hidden).toBe(false);
   });
 
   it("botões só-ícone da barra de anúncios têm aria-label", () => {

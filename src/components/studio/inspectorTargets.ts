@@ -7,6 +7,8 @@ export type InspectorTargetId =
   | "header"
   | "header-logo"
   | "header-nav"
+  | "header-subcategories"
+  | "header-buttons"
   | "product-item"
   | "buy-button"
   | "footer"
@@ -32,8 +34,8 @@ export interface InspectorMeta {
 export const INSPECTOR_META: Record<InspectorTargetId, InspectorMeta> = {
   announcement: {
     id: "announcement",
-    title: "Barra de Aviso (Overline)",
-    irrobaRef: "Topo · #overlineEditor",
+    title: "Tarja informativa",
+    irrobaRef: "Tema LIME · #overlineEditor",
   },
   header: {
     id: "header",
@@ -42,13 +44,23 @@ export const INSPECTOR_META: Record<InspectorTargetId, InspectorMeta> = {
   },
   "header-logo": {
     id: "header-logo",
-    title: "Logotipo da Loja",
-    irrobaRef: "Cabeçalho · Identidade",
+    title: "Logotipo",
+    irrobaRef: "Cabeçalho · Logotipo",
   },
   "header-nav": {
     id: "header-nav",
-    title: "Menu de Categorias",
-    irrobaRef: "Cabeçalho · Navegação",
+    title: "Links das categorias",
+    irrobaRef: "Cabeçalho · Links das categorias",
+  },
+  "header-subcategories": {
+    id: "header-subcategories",
+    title: "Subcategorias",
+    irrobaRef: "Cabeçalho · Subcategorias",
+  },
+  "header-buttons": {
+    id: "header-buttons",
+    title: "Botões do cabeçalho",
+    irrobaRef: "Cabeçalho · Aparência padrão dos botões",
   },
   hero: {
     id: "hero",
@@ -58,7 +70,7 @@ export const INSPECTOR_META: Record<InspectorTargetId, InspectorMeta> = {
   },
   tarja: {
     id: "tarja",
-    title: "Tarja Informativa",
+    title: "Faixa de Benefícios",
     irrobaRef: "Benefícios · #bannerTarjaEditor",
     sectionKey: "tarja",
   },
@@ -141,3 +153,26 @@ export const INSPECTOR_META: Record<InspectorTargetId, InspectorMeta> = {
     irrobaRef: "Construtor Dinâmico · HomePage",
   },
 };
+
+/** Página escolhida no seletor da barra: a Home usa `header.home`; Produto, `header.otherPages`. */
+export type PageScope = "home" | "product";
+
+/** Alvos editados no painel flutuante "Cabeçalho" (um painel só, com o acordeão da área clicada). */
+export const HEADER_PANEL_TARGETS = [
+  "header",
+  "header-logo",
+  "header-nav",
+  "header-subcategories",
+  "header-buttons",
+] as const satisfies readonly InspectorTargetId[];
+
+export type HeaderPanelTarget = (typeof HEADER_PANEL_TARGETS)[number];
+
+export function isHeaderPanelTarget(id: InspectorTargetId): id is HeaderPanelTarget {
+  return (HEADER_PANEL_TARGETS as readonly string[]).includes(id);
+}
+
+/** Alvos que abrem um painel flutuante sobre a prévia em vez do inspetor da barra lateral. */
+export function isFloatingPanelTarget(id: InspectorTargetId): boolean {
+  return id === "announcement" || isHeaderPanelTarget(id);
+}
