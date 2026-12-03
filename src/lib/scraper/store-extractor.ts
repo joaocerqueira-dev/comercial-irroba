@@ -1,7 +1,7 @@
 import { BROWSER_USER_AGENT } from "@/lib/net/constants";
 import crypto from "node:crypto";
 import { getSharedBrowser } from "./browser";
-import { isPublicHttpUrl } from "@/lib/net/safe-url";
+import { isPublicHttpUrl, UnsafeUrlError } from "@/lib/net/safe-url";
 import { mirrorFilePrefix } from "@/lib/files/captures";
 import { fetchPublic, followPublicRedirects, readBufferCapped, readTextCapped } from "@/lib/net/safe-fetch";
 import { gotoPublic, installSsrfGuard, withPageTimeout } from "./page-guard";
@@ -10,6 +10,7 @@ import path from "node:path";
 import * as cheerio from "cheerio";
 import type { APIRequestContext } from "playwright";
 import { detectPlatform } from "./platform-detector";
+import { buildBlockedWarning, detectAccessBlock } from "./block-detector";
 import type {
   ExtractedBanner,
   ExtractedProduct,
@@ -19,6 +20,9 @@ import { MAX_IMAGE_URL_LENGTH } from "@/lib/types/blueprint";
 
 /** Teto por imagem espelhada (memória por job). */
 const MAX_MIRROR_IMAGE_BYTES = 8_000_000;
+
+/** Tamanho pedido ao CDN da Loja Integrada para foto de produto (a vitrine usa 300x300). */
+const AWSLI_PRODUCT_SIZE = "800x800";
 
 function valueIsNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -136,6 +140,13 @@ export function resolveAssetUrl(rawUrl: string | undefined | null, baseUrl: stri
     if (/mitiendanube\.com/i.test(resolved)) {
       resolved = resolved.replace(/-(?:240|320|480)-0\.(webp|jpg|jpeg|png)(\?.*)?$/i, "-1024-1024.$1$2");
     }
+    // Loja Integrada: a vitrine usa miniatura /300x300/ de produto; o CDN serve o tamanho pedido
+    if (/^https:\/\/cdn\.awsli\.com\.br\//i.test(resolved)) {
+      resolved = resolved.replace(
+        /^(https:\/\/cdn\.awsli\.com\.br)\/(?:[1-4]\d{2}|\d{2})x(?:[1-4]\d{2}|\d{2})\/(\d+\/\d+\/produto\/)/i,
+        `$1/${AWSLI_PRODUCT_SIZE}/$2`
+      );
+    }
     return resolved;
   } catch {
     return undefined;
@@ -216,6 +227,41 @@ function extractBestImgUrl(
   return undefined;
 }
 
+/** Texto visível do elemento, sem o conteúdo de svg/style/script (ícones com <style> embutido sujam o rótulo). */
+function visibleText(el: ReturnType<cheerio.CheerioAPI>): string {
+  const clone = el.clone();
+  clone.find("svg, style, script, noscript, template").remove();
+  return clone.text().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Melhor imagem de fundo (style inline) dentro do elemento. Temas usam o mesmo bloco em
+ * vários tamanhos (ex.: /400x400/ e /1024x1024/): fica o de maior dimensão na URL.
+ */
+function extractBestBackgroundUrl(
+  $: cheerio.CheerioAPI,
+  container: ReturnType<cheerio.CheerioAPI>,
+  baseUrl: string
+): string | undefined {
+  const best = { url: undefined as string | undefined, score: 0 };
+  container
+    .find("[style*='background']")
+    .addBack("[style*='background']")
+    .each((_, el) => {
+      const style = $(el).attr("style") ?? "";
+      const match = style.match(/url\(\s*["']?([^"')]+)["']?\s*\)/i);
+      const url = resolveAssetUrl(match?.[1], baseUrl);
+      if (!url || isNonContentAssetUrl(url)) return;
+      const dims = url.match(/\/(\d{2,4})x(\d{0,4})\//);
+      const score = dims ? Number(dims[1]) * Math.max(Number(dims[2]) || Number(dims[1]), 1) : 1;
+      if (score > best.score) {
+        best.url = url;
+        best.score = score;
+      }
+    });
+  return best.url;
+}
+
 function extractProductsFromJsonLd($: cheerio.CheerioAPI, baseUrl: string): ExtractedProduct[] {
   const products: ExtractedProduct[] = [];
   const seen = new Set<string>();
@@ -292,6 +338,10 @@ function extractProductsFromJsonLd($: cheerio.CheerioAPI, baseUrl: string): Extr
   return products;
 }
 
+/** Sublistas de menu (dropdown/megamenu). Exclui o item pai marcado "has-dropdown"/"has-submenu". */
+const NAV_SUBMENU_SELECTOR =
+  "[class*='mega']:not([class*='has-']), [class*='submenu']:not([class*='has-']), [class*='dropdown']:not([class*='has-'])";
+
 function isUsefulNavLink(label: string, href: string): boolean {
   if (label.length < 2 || label.length > 34) return false;
   if (/login|entrar|cadastr|minha conta|carrinho|sacola|rastrear|buscar|pesquisar|whatsapp/i.test(label)) {
@@ -342,6 +392,33 @@ function collectBannersFromSelector(
   });
   return result;
 }
+
+/** Preço atual do card, em ordem de prioridade. */
+const CARD_PRICE_SELECTORS = [
+  ".js-price-display",
+  ".product_card_price_now",
+  ".preco-promocional",
+  ".preco-venda",
+  ".price",
+  ".product-price",
+  "[class*='price_now']",
+  "[class*='price-current']",
+  "[class*='sale-price']",
+  "[class*='price']:not([class*='compare']):not([class*='old'])",
+] as const;
+
+/** Preço "de" (riscado) do card, em ordem de prioridade. */
+const CARD_COMPARE_PRICE_SELECTORS = [
+  ".js-compare-price-display",
+  ".product_card_price_old",
+  ".preco-cheio",
+  ".compare-price",
+  ".old-price",
+  "del",
+  "s",
+  "[class*='compare']",
+  "[class*='old']",
+] as const;
 
 export function extractStoreFromHtml(html: string, sourceUrl: string): ExtractedStoreData {
   const $ = cheerio.load(html);
@@ -403,6 +480,7 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     "header nav a",
     ".header nav a",
     ".js-nav-list-link",
+    ".site-nav__link--main",
     ".nav-desktop a",
     ".menu > li > a",
     ".menu.superior .nivel-um > li > a",
@@ -426,10 +504,11 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     $(sel).each((_, el) => {
       if (categories.length >= 9) return;
       // Skip links inside dropdown megamenu sublists when primary links exist
-      if ($(el).closest("[class*='mega'], [class*='submenu'], [class*='dropdown']").length > 0) {
+      // (o <li> pai "has-dropdown"/"has-submenu" é o item principal, não a sublista)
+      if ($(el).closest(NAV_SUBMENU_SELECTOR).length > 0) {
         return;
       }
-      const label = $(el).text().replace(/\s+/g, " ").trim();
+      const label = visibleText($(el));
       const href = $(el).attr("href") ?? "#";
       if (isUsefulNavLink(label, href) && !seenCats.has(label.toLowerCase())) {
         seenCats.add(label.toLowerCase());
@@ -546,6 +625,25 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     seenBanners,
     4
   );
+
+  // Shopify/CartPanda (tema Debut): blocos de coleção com a foto em background-image inline
+  $(".collection-grid-item").each((_, el) => {
+    if (moodBanners.length >= 4) return;
+    const tile = $(el);
+    if (tile.closest("template, script, header, nav, footer").length > 0) return;
+    const imageUrl = extractBestBackgroundUrl($, tile, sourceUrl) ?? extractBestImgUrl($, tile, sourceUrl);
+    if (!imageUrl || seenBanners.has(imageUrl) || imageUrl === logoUrl || isNonContentAssetUrl(imageUrl)) return;
+    seenBanners.add(imageUrl);
+    const link = tile.is("a") ? tile : tile.find("a[href]").first();
+    const label = visibleText(tile.find("[class*='title']").first()) || link.attr("title")?.trim() || undefined;
+    moodBanners.push({
+      imageUrl,
+      alt: label,
+      href: resolveAssetUrl(link.attr("href"), sourceUrl),
+      slot: "mood",
+      label: label && label.length <= 48 ? label : undefined,
+    });
+  });
 
   const secondaryBanners = collectBannersFromSelector(
     $,
@@ -676,6 +774,22 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     });
   });
 
+  const firstTextBySelector = (
+    card: ReturnType<cheerio.CheerioAPI>,
+    selectors: readonly string[],
+    skipStruck: boolean
+  ): string => {
+    for (const sel of selectors) {
+      const hit = card
+        .find(sel)
+        .filter((_, el) => !skipStruck || $(el).closest("s, del, strike").length === 0)
+        .filter((_, el) => parseBrlPrice($(el).text()) !== undefined)
+        .first();
+      if (hit.length) return hit.text();
+    }
+    return "";
+  };
+
   const cardSelectors = [
     ".js-item-product",
     ".product_card",
@@ -686,6 +800,8 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
     ".listagem-item",
     "li.product",
     ".grid-item",
+    // Shopify (tema Debut) e CartPanda
+    ".grid-view-item",
     "[class*='product-card']",
     "[class*='product_card']",
     "[class*='product-item']",
@@ -705,24 +821,22 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
           .replace(/\s+/g, " ")
           .trim() || card.find("a").attr("title")?.trim();
 
-      const priceText = card
-        .find(
-          ".js-price-display, .product_card_price_now, .preco-promocional, .preco-venda, .price, .product-price, [class*='price_now'], [class*='price-current'], [class*='sale-price'], [class*='price']:not([class*='compare']):not([class*='old'])"
-        )
-        .first()
-        .text();
-      const compareText = card
-        .find(
-          ".js-compare-price-display, .product_card_price_old, .preco-cheio, .compare-price, .old-price, del, s, [class*='compare'], [class*='old']"
-        )
-        .first()
-        .text();
+      // Por prioridade de seletor (não pela ordem no HTML): na Loja Integrada o preço antigo
+      // riscado (<s class="preco-venda">) vem antes do promocional
+      const priceText = firstTextBySelector(card, CARD_PRICE_SELECTORS, true);
+      const compareText = firstTextBySelector(card, CARD_COMPARE_PRICE_SELECTORS, false);
 
       const price = parseBrlPrice(priceText) ?? parseBrlPrice(card.text());
       const compareAtPrice = parseBrlPrice(compareText);
 
-      const imgEl = card.find("img").first();
-      const imageUrl = extractBestImgUrl($, imgEl, sourceUrl);
+      const cardImgs = card.find("img");
+      const imageUrl = extractBestImgUrl($, cardImgs.first(), sourceUrl);
+      // Segunda foto do card (troca no hover), quando houver
+      const hoverUrl = cardImgs
+        .slice(1, 4)
+        .toArray()
+        .map((img) => extractBestImgUrl($, $(img), sourceUrl))
+        .find((u) => u && u !== imageUrl && !isNonContentAssetUrl(u));
       const productUrl = resolveAssetUrl(card.find("a").first().attr("href"), sourceUrl);
 
       if (title && title.length > 2 && imageUrl && price && !seenProducts.has(title.toLowerCase())) {
@@ -737,7 +851,7 @@ export function extractStoreFromHtml(html: string, sourceUrl: string): Extracted
           price,
           compareAtPrice: compareAtPrice && compareAtPrice > price ? compareAtPrice : undefined,
           imageUrl,
-          images: [imageUrl],
+          images: hoverUrl ? [imageUrl, hoverUrl] : [imageUrl],
           productUrl,
           category: primaryCat,
           categories: matchedCats.length > 0 ? matchedCats : [primaryCat],
@@ -861,10 +975,11 @@ export async function tryShopifyProductsProbe(sourceUrl: string): Promise<Extrac
 /**
  * Leitura rápida do HTML (sem navegador). SSRF: fetchPublic valida cada redirect;
  * o corpo é cortado em 5 MB. Retorna html vazio em qualquer falha.
+ * Página de bloqueio (WAF/anti-bot) não vira "loja": html vazio e `blockedReason` com o motivo.
  */
 export async function fetchStoreHtml(
   url: string
-): Promise<{ html: string; headers: Record<string, string> }> {
+): Promise<{ html: string; headers: Record<string, string>; status?: number; blockedReason?: string }> {
   const headers: Record<string, string> = {};
   try {
     const res = await fetchPublic(url, {
@@ -879,11 +994,41 @@ export async function fetchStoreHtml(
     res.headers.forEach((v, k) => {
       headers[k.toLowerCase()] = v;
     });
-    return { html, headers };
+    const blockedReason = detectAccessBlock(html, res.status) ?? undefined;
+    if (blockedReason) return { html: "", headers, status: res.status, blockedReason };
+    return { html, headers, status: res.status };
   } catch {
     // Playwright tenta o carregamento direto
     return { html: "", headers };
   }
+}
+
+/** A página aberta no navegador era de bloqueio (WAF/anti-bot), não a loja. */
+export class StoreBlockedError extends Error {
+  constructor(readonly reason: string) {
+    super(`Acesso bloqueado pela loja: ${reason}`);
+    this.name = "StoreBlockedError";
+  }
+}
+
+/**
+ * Resultado quando a loja bloqueou o HTTP e o navegador: sem produtos/imagens, com o motivo
+ * em extractionWarnings. A geração segue (a proposta usa imagens de exemplo) em vez de
+ * montar a proposta em cima da página de bloqueio.
+ */
+export function buildBlockedStoreData(sourceUrl: string, reason: string): ExtractedStoreData {
+  return {
+    sourceUrl,
+    detectedPlatform: "Plataforma Não Identificada",
+    storeName: new URL(sourceUrl).hostname.replace(/^www\./, ""),
+    tokens: { headerIsOverlay: false },
+    sectionHeadings: [],
+    categories: [],
+    banners: [],
+    products: [],
+    contacts: {},
+    extractionWarnings: [buildBlockedWarning(reason, false)],
+  };
 }
 
 export interface ExtractProgress {
@@ -923,7 +1068,11 @@ export async function extractStoreFromUrl(
   const fullScreenshotPublicPath = `/api/captures/${fullScreenshotFile}`;
 
   // Layer 1: Fast HTTP probe
-  const { html: fastHtml, headers: fastHeaders } = await fetchStoreHtml(normalizedUrl);
+  const {
+    html: fastHtml,
+    headers: fastHeaders,
+    blockedReason: fastBlockedReason,
+  } = await fetchStoreHtml(normalizedUrl);
 
   const fastPlatform = fastHtml ? detectPlatform(fastHtml, fastHeaders) : "Desconhecida";
 
@@ -972,7 +1121,7 @@ export async function extractStoreFromUrl(
     });
 
     await installSsrfGuard(page);
-    await gotoPublic(page, normalizedUrl, { waitUntil: "domcontentloaded", timeout: 22000 });
+    const navResponse = await gotoPublic(page, normalizedUrl, { waitUntil: "domcontentloaded", timeout: 22000 });
     await page.waitForTimeout(2000);
 
     // Full-page progressive scroll to trigger all lazy-loaded banners, shelves, and footer
@@ -985,6 +1134,10 @@ export async function extractStoreFromUrl(
       window.scrollTo(0, 0);
     }));
     await page.waitForTimeout(900);
+
+    // Página de bloqueio (WAF/anti-bot) não vira proposta nem screenshot de referência
+    const browserBlockedReason = detectAccessBlock(await page.content(), navResponse?.status());
+    if (browserBlockedReason) throw new StoreBlockedError(browserBlockedReason);
 
     await page.screenshot({ path: screenshotDiskPath, fullPage: false });
     await page
@@ -1255,14 +1408,24 @@ export async function extractStoreFromUrl(
       // Visible header nav links directly from live DOM
       const headerNavLinks = Array.from(
         document.querySelectorAll<HTMLAnchorElement>(
-          ".header_nav_link, .header [class*='nav_link'], header [class*='nav_link'], header nav a, .header nav a, .js-nav-list-link, header a[href], .header a[href]"
+          ".header_nav_link, .header [class*='nav_link'], header [class*='nav_link'], header nav a, .header nav a, .js-nav-list-link, .site-nav__link--main, header a[href], .header a[href]"
         )
       )
-        .filter((a) => !a.closest("[class*='mega'], [class*='submenu'], [class*='dropdown']"))
-        .map((a) => ({
-          label: (a.textContent || "").replace(/\s+/g, " ").trim(),
-          href: a.href,
-        }))
+        .filter(
+          (a) =>
+            !a.closest(
+              "[class*='mega']:not([class*='has-']), [class*='submenu']:not([class*='has-']), [class*='dropdown']:not([class*='has-'])"
+            )
+        )
+        .map((a) => {
+          // Sem o texto de svg/style embutidos no link (ícone de seta com <style>)
+          const clone = a.cloneNode(true) as HTMLElement;
+          clone.querySelectorAll("svg, style, script, noscript, template").forEach((n) => n.remove());
+          return {
+            label: (clone.textContent || "").replace(/\s+/g, " ").trim(),
+            href: a.href,
+          };
+        })
         .filter((item) => item.label.length >= 2 && item.label.length <= 34);
       const liveNavLinks = irrobaNavLinks.length >= 3 ? irrobaNavLinks : headerNavLinks;
 
@@ -1404,9 +1567,19 @@ export async function extractStoreFromUrl(
       }
       await enrichProductsByCategory(fallback, normalizedUrl);
       report({ step: "fallback", message: "Navegador falhou; usando leitura rápida do HTML...", fraction: 0.5 });
+      if (error instanceof StoreBlockedError) {
+        fallback.extractionWarnings = [buildBlockedWarning(error.reason, true)];
+      }
       normalizeExtractedImageUrls(fallback, normalizedUrl);
       await mirrorCriticalImages(fallback, normalizedUrl, capturesDir, slug);
       return fallback;
+    }
+    // Loja bloqueou o HTTP e o navegador: segue sem dados, com o motivo claro (nunca para SSRF)
+    const blockedReason =
+      error instanceof StoreBlockedError ? error.reason : !(error instanceof UnsafeUrlError) ? fastBlockedReason : undefined;
+    if (blockedReason && !signal?.aborted) {
+      console.warn(`[extract] ${normalizedUrl} bloqueou a leitura: ${blockedReason}`);
+      return buildBlockedStoreData(normalizedUrl, blockedReason);
     }
     throw error;
   } finally {
@@ -1572,6 +1745,11 @@ export async function mirrorCriticalImages(
         downloaded =
           (await tryDownload(rawUrl.replace(/-1024-1024\./i, "-640-0."))) ??
           (await tryDownload(rawUrl.replace(/-1024-1024\./i, "-480-0.")));
+      }
+      // Idem para a foto ampliada da Loja Integrada: volta ao tamanho da vitrine
+      const awsliSize = `/${AWSLI_PRODUCT_SIZE}/`;
+      if (!downloaded && rawUrl.startsWith("https://cdn.awsli.com.br/") && rawUrl.includes(awsliSize)) {
+        downloaded = await tryDownload(rawUrl.replace(awsliSize, "/300x300/"));
       }
     }
 

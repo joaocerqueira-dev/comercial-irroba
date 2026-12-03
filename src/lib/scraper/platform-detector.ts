@@ -34,6 +34,11 @@ export function detectPlatform(html: string, headers: Record<string, string> = {
     return "Loja Integrada";
   }
 
+  // CartPanda copia o tema Debut da Shopify (inclusive `window.Shopify = {}`): testar antes da Shopify
+  if (lower.includes("cartpanda.com") || lower.includes("mycartpanda.com")) {
+    return "CartPanda";
+  }
+
   if (
     lower.includes("cdn.shopify.com") ||
     lower.includes("shopify.theme") ||
