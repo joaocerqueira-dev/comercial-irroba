@@ -597,11 +597,21 @@ function migrateLegacyHeaderScope(legacy: Record<string, unknown>): Record<strin
     menuHover: { background },
     buttons: { background, opacity, foreground, searchForeground: foreground },
     buttonsHover: { background, opacity, foreground, searchForeground: foreground },
-    mobileIcons: { background, opacity, foreground, backgroundHover: background, opacityHover: opacity },
+    mobileIcons: {
+      background,
+      opacity,
+      foreground,
+      backgroundHover: background,
+      opacityHover: opacity,
+      foregroundHover: foreground,
+    },
     categoryLink: {
       foreground,
       foregroundHover: str(legacy.linkHoverColor) ?? foreground,
-      transform: categoryCase ? LEGACY_CATEGORY_CASE_MAP[categoryCase] : undefined,
+      transform:
+        categoryCase && Object.hasOwn(LEGACY_CATEGORY_CASE_MAP, categoryCase)
+          ? LEGACY_CATEGORY_CASE_MAP[categoryCase]
+          : undefined,
     },
     logo: legacy.highContrastLogoOnHover === true ? { hoverFilter: "grayscale(100%) invert(1)" } : undefined,
   };
@@ -624,7 +634,9 @@ export function normalizeHeaderOverrides(raw: unknown): unknown {
     const scope = migrateLegacyHeaderScope(raw);
     const legacyPosition = str(raw.position);
     // Sem posição antiga (ou com valor desconhecido), cada escopo usa a sua padrão.
-    const [homePosition, otherPagesPosition] = (legacyPosition && LEGACY_POSITION_MAP[legacyPosition]) || [
+    const [homePosition, otherPagesPosition] = (legacyPosition && Object.hasOwn(LEGACY_POSITION_MAP, legacyPosition)
+      ? LEGACY_POSITION_MAP[legacyPosition]
+      : undefined) || [
       defaults.home.position,
       defaults.otherPages.position,
     ];

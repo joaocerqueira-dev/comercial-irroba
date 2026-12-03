@@ -302,3 +302,20 @@ describe("presets LIME", () => {
     expect(LIME_HEADER_DEFAULTS.filled).toBe(false);
   });
 });
+
+describe("normalizeHeaderOverrides — robustez (2º code-review)", () => {
+  it("ícones do mobile de header antigo escuro mantêm a cor clara ao tocar", () => {
+    const out = HeaderOverridesSchema.parse({ background: "#111111", foreground: "#ffffff" });
+    for (const scope of [out.home, out.otherPages]) {
+      expect(scope.mobileIcons.backgroundHover).toBe("#111111");
+      expect(scope.mobileIcons.foregroundHover).toBe("#ffffff");
+    }
+  });
+
+  it("posição ou caixa legada com nome de propriedade do Object não derruba o parse", () => {
+    expect(() => HeaderOverridesSchema.safeParse({ position: "constructor" })).not.toThrow();
+    expect(() => HeaderOverridesSchema.safeParse({ categoryCase: "toString" })).not.toThrow();
+    const out = HeaderOverridesSchema.safeParse({ categoryCase: "toString" });
+    if (out.success) expect(out.data.home.categoryLink.transform).not.toBeTypeOf("function");
+  });
+});
