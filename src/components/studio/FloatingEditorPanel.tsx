@@ -23,10 +23,40 @@ function clampToViewport(p: Point, width: number, height: number): Point {
   };
 }
 
+/** Altura reservada ao cabeçalho da loja no topo da área da prévia: o painel abre abaixo dela. */
+export const PREVIEW_HEADER_CLEARANCE = 140;
+
+/**
+ * Posição inicial: encostado à direita da área da prévia e abaixo do cabeçalho da loja, para não
+ * cobrir busca, conta e sacola. Sem a área da prévia na página, cai no canto superior direito.
+ */
+export function initialPanelPosition(
+  viewport: { width: number; height: number },
+  previewArea: { top: number; right: number } | null
+): Point {
+  const width = Math.min(PANEL_WIDTH, viewport.width - 2 * MARGIN);
+  const right = previewArea ? Math.min(previewArea.right, viewport.width) - 16 : viewport.width - 24;
+  const y = previewArea ? Math.max(112, previewArea.top + PREVIEW_HEADER_CLEARANCE) : 112;
+  const maxX = Math.max(MARGIN, viewport.width - width - MARGIN);
+  const maxY = Math.max(MARGIN, viewport.height - 160 - MARGIN);
+  return { x: Math.min(Math.max(MARGIN, right - width), maxX), y: Math.min(Math.max(MARGIN, y), maxY) };
+}
+
 function initialPosition(): Point {
   if (typeof window === "undefined") return { x: MARGIN, y: 96 };
-  const width = Math.min(PANEL_WIDTH, window.innerWidth - 2 * MARGIN);
-  return clampToViewport({ x: window.innerWidth - width - 24, y: 112 }, width, 400);
+  const area = document.querySelector("[data-preview-area]")?.getBoundingClientRect() ?? null;
+  return initialPanelPosition(
+    { width: window.innerWidth, height: window.innerHeight },
+    area && area.width > 0 ? { top: area.top, right: area.right } : null
+  );
+}
+
+/** Campo onde Esc tem outro sentido (descartar/limpar o texto): não fecha o painel. */
+function isTextEntry(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+  if (!(el instanceof HTMLInputElement)) return false;
+  return !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(el.type);
 }
 
 interface FloatingEditorPanelProps {
@@ -42,7 +72,7 @@ interface FloatingEditorPanelProps {
 /**
  * Painel flutuante e arrastável do editor de tema (modelo Irroba): título, selo de escopo,
  * acordeões e rodapé. Move-se arrastando o cabeçalho ou, pelo teclado, com as setas no botão
- * "Mover painel". Esc fecha.
+ * "Mover painel". Esc fecha, exceto com o foco num campo de texto.
  */
 export function FloatingEditorPanel({
   title,
@@ -110,6 +140,7 @@ export function FloatingEditorPanel({
 
   const onPanelKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
+      if (isTextEntry(e.target)) return;
       e.stopPropagation();
       onClose();
     }
@@ -122,8 +153,13 @@ export function FloatingEditorPanel({
       aria-modal="false"
       aria-labelledby={titleId}
       onKeyDown={onPanelKeyDown}
-      style={{ left: pos.x, top: pos.y, width: `min(${PANEL_WIDTH}px, calc(100vw - ${2 * MARGIN}px))` }}
-      className="fixed z-40 flex max-h-[calc(100vh-120px)] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-xs shadow-2xl"
+      style={{
+        left: pos.x,
+        top: pos.y,
+        width: `min(${PANEL_WIDTH}px, calc(100vw - ${2 * MARGIN}px))`,
+        maxHeight: `max(160px, calc(100vh - ${pos.y + MARGIN}px))`,
+      }}
+      className="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-xs shadow-2xl"
       data-floating-editor-panel
     >
       <div

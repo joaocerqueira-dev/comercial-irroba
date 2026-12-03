@@ -86,6 +86,70 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
     }
   }, 30_000);
 
+  it("prévia escalada (Desktop 1280 em scale 0.75): hover e clique acertam o alvo; hover no selecionado não duplica o rótulo", async () => {
+    const bp = buildHeuristicBlueprint(makeSampleExtracted());
+    const studioHtml = compileStorefrontDocument(bp, undefined, { studioInspector: true });
+    const browser = await chromium.launch(chromiumLaunchOptions());
+    try {
+      const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+      await page.route("**/*", (r) => (r.request().url().startsWith("data:") ? r.continue() : r.abort()));
+      // Igual ao ScaledPreviewFrame: largura lógica 1280, reduzida com transform.
+      await page.setContent(
+        `<div style="width:960px;height:675px;overflow:hidden"><div style="transform:scale(0.75);transform-origin:top left;width:1280px;height:900px"><iframe id="f" sandbox="${PREVIEW_IFRAME_SANDBOX}" style="width:1280px;height:900px;border:0;display:block"></iframe></div></div>`
+      );
+      await page.evaluate((html) => {
+        (window as unknown as { __selectedMsgs: unknown[] }).__selectedMsgs = [];
+        const f = document.getElementById("f") as HTMLIFrameElement;
+        window.addEventListener("message", (e) => {
+          if (e.source === f.contentWindow && e.data && e.data.type === "irb-studio:select") {
+            (window as unknown as { __selectedMsgs: unknown[] }).__selectedMsgs.push(e.data);
+          }
+        });
+        f.srcdoc = html;
+      }, studioHtml);
+      const frameHandle = await page.waitForSelector("#f");
+      let frame = await frameHandle.contentFrame();
+      for (let i = 0; i < 50 && !(await frame?.$("#irb-studio-hover-title")); i++) {
+        await page.waitForTimeout(20);
+        frame = await frameHandle.contentFrame();
+      }
+      if (!frame) throw new Error("iframe sem conteúdo");
+      const studio = frame;
+      await studio.waitForLoadState("load");
+
+      // O layout dentro do iframe é o desktop (1280 lógicos), mesmo com 960 px na página.
+      expect(await studio.evaluate(() => window.innerWidth)).toBe(1280);
+
+      // Clique pelo mouse da página (coordenadas escaladas) no centro do logo.
+      const box = await studio.locator(".headerContent_logo").boundingBox();
+      if (!box) throw new Error("logo sem caixa");
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      expect(await studio.locator("#irb-studio-hover-title").textContent()).toContain("Logotipo");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(100);
+      const msgs = await page.evaluate(
+        () => (window as unknown as { __selectedMsgs: Array<{ targetId: string }> }).__selectedMsgs
+      );
+      expect(msgs.some((m) => m.targetId === "header-logo")).toBe(true);
+
+      // Seleção vem do pai (como o Studio faz) e o cursor continua sobre o mesmo alvo.
+      await page.evaluate(() => {
+        const f = document.getElementById("f") as HTMLIFrameElement;
+        f.contentWindow!.postMessage(
+          { type: "irb-studio:set-active", selection: { targetId: "header-logo", label: "Logotipo" } },
+          "*"
+        );
+      });
+      await page.waitForTimeout(50);
+      await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2);
+      await page.waitForTimeout(50);
+      expect(await studio.locator("#irb-studio-active-badge").isVisible()).toBe(true);
+      expect(await studio.locator("#irb-studio-hover-badge").isVisible()).toBe(false);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+
   it("mantém logo 100% opaca com navbar transparente em overlay, abre dropdown Entrar/Criar conta com blur e rola mensagens da barra superior", async () => {
     const bp = buildHeuristicBlueprint(makeSampleExtracted());
     bp.visualOverrides.header.home.position = "fixed";
