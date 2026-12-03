@@ -551,10 +551,17 @@ function structuredCloneJson(value: unknown): unknown {
   return out;
 }
 
-const LEGACY_POSITION_MAP: Record<string, HeaderScopeStyle["position"]> = {
-  overlay: "fixed",
-  sticky: "sticky",
-  default: "relative",
+/**
+ * Posição antiga -> [Home, demais páginas]. `overlay` só faz sentido sobre o banner da Home;
+ * nas demais páginas vira `sticky`. `sticky` e `default` valem para os dois escopos.
+ */
+const LEGACY_POSITION_MAP: Record<
+  string,
+  readonly [HeaderScopeStyle["position"], HeaderScopeStyle["position"]]
+> = {
+  overlay: ["fixed", "sticky"],
+  sticky: ["sticky", "sticky"],
+  default: ["relative", "relative"],
 };
 
 const LEGACY_CATEGORY_CASE_MAP: Record<string, HeaderScopeStyle["categoryLink"]["transform"]> = {
@@ -572,23 +579,28 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const bool = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
 
-/** Converte os campos do header antigo (sem `home`) em um escopo parcial do formato novo. */
+/**
+ * Converte os campos do header antigo (sem `home`) em um escopo parcial do formato novo.
+ * A posição não entra aqui: depende do escopo (ver LEGACY_POSITION_MAP).
+ * Botões e ícones do mobile herdam o fundo e a opacidade antigos, para um header escuro não
+ * ganhar fundos brancos sob ícones claros. Opacidade 0 (header transparente) zera o blur.
+ */
 function migrateLegacyHeaderScope(legacy: Record<string, unknown>): Record<string, unknown> {
   const background = str(legacy.background) ?? LEGACY_HEADER_BACKGROUND;
   const foreground = str(legacy.foreground) ?? LEGACY_HEADER_FOREGROUND;
-  const position = str(legacy.position);
+  const opacity = num(legacy.backgroundOpacity);
+  const blurPx = opacity === 0 ? 0 : num(legacy.blurPx);
   const categoryCase = str(legacy.categoryCase);
   return {
-    position: position ? LEGACY_POSITION_MAP[position] : undefined,
     gradientEnabled: bool(legacy.gradientTransition),
-    menu: { background, opacity: num(legacy.backgroundOpacity), blurPx: num(legacy.blurPx) },
+    menu: { background, opacity, blurPx },
     menuHover: { background },
-    buttons: { foreground, searchForeground: foreground },
-    buttonsHover: { foreground, searchForeground: foreground },
-    mobileIcons: { foreground },
+    buttons: { background, opacity, foreground, searchForeground: foreground },
+    buttonsHover: { background, opacity, foreground, searchForeground: foreground },
+    mobileIcons: { background, opacity, foreground, backgroundHover: background, opacityHover: opacity },
     categoryLink: {
       foreground,
-      foregroundHover: str(legacy.linkHoverColor),
+      foregroundHover: str(legacy.linkHoverColor) ?? foreground,
       transform: categoryCase ? LEGACY_CATEGORY_CASE_MAP[categoryCase] : undefined,
     },
     logo: legacy.highContrastLogoOnHover === true ? { hoverFilter: "grayscale(100%) invert(1)" } : undefined,
@@ -598,7 +610,8 @@ function migrateLegacyHeaderScope(legacy: Record<string, unknown>): Record<strin
 /**
  * Normaliza `visualOverrides.header` para o formato LIME (usada no z.preprocess do schema).
  * - Header antigo (sem `home`): migra os campos legados para `filled`, `logoSize`, `home` e
- *   `otherPages` (cópia de `home`). Os campos legados continuam no objeto: só a migração os lê.
+ *   `otherPages` (cópia de `home`, com a posição do escopo). Os campos legados continuam no
+ *   objeto: só a migração os lê.
  * - Header novo: completa o que faltar com LIME_HEADER_DEFAULTS. Sem `otherPages`, copia `home`
  *   com a posição padrão das demais páginas.
  * Função pura e idempotente; valores que não são objeto passam direto (o schema reporta o erro).
@@ -609,9 +622,14 @@ export function normalizeHeaderOverrides(raw: unknown): unknown {
 
   if (raw.home === undefined) {
     const scope = migrateLegacyHeaderScope(raw);
-    const home = deepMergeDefined(defaults.home, scope);
-    // A posição migrada vale para os dois escopos; sem posição antiga, cada escopo usa a sua padrão.
-    const otherPages = deepMergeDefined(home, { position: scope.position ?? defaults.otherPages.position });
+    const legacyPosition = str(raw.position);
+    // Sem posição antiga (ou com valor desconhecido), cada escopo usa a sua padrão.
+    const [homePosition, otherPagesPosition] = (legacyPosition && LEGACY_POSITION_MAP[legacyPosition]) || [
+      defaults.home.position,
+      defaults.otherPages.position,
+    ];
+    const home = deepMergeDefined(defaults.home, { ...scope, position: homePosition });
+    const otherPages = deepMergeDefined(home, { position: otherPagesPosition });
     const logoHeightPx = num(raw.logoHeightPx);
     return {
       ...raw,
@@ -669,10 +687,26 @@ export const HeaderOverridesSchema = z.preprocess(
 
 export type HeaderOverrides = z.infer<typeof HeaderOverridesSchema>;
 
-export const PaletteIdSchema = z.enum(["default", "orange", "indigo", "emerald", "terracotta", "sand", "custom"]);
+export const PaletteIdSchema = z.enum([
+  "default",
+  "orange",
+  "indigo",
+  "emerald",
+  "terracotta",
+  "sand",
+  "custom",
+]);
 export type PaletteId = z.infer<typeof PaletteIdSchema>;
 
-export const TypographyPresetIdSchema = z.enum(["default", "modern", "classic", "clean", "strong", "friendly", "custom"]);
+export const TypographyPresetIdSchema = z.enum([
+  "default",
+  "modern",
+  "classic",
+  "clean",
+  "strong",
+  "friendly",
+  "custom",
+]);
 export type TypographyPresetId = z.infer<typeof TypographyPresetIdSchema>;
 
 const TextAlignSchema = z.enum(["left", "center", "right"]);
@@ -681,7 +715,15 @@ export const ThemeTypographySchema = z.object({
   title: z
     .object({
       sizePx: z
-        .union([z.literal(14), z.literal(16), z.literal(18), z.literal(20), z.literal(22), z.literal(24), z.literal(32)])
+        .union([
+          z.literal(14),
+          z.literal(16),
+          z.literal(18),
+          z.literal(20),
+          z.literal(22),
+          z.literal(24),
+          z.literal(32),
+        ])
         .default(24),
       transform: TextTransformSchema.default("none"),
       align: TextAlignSchema.default("left"),
@@ -811,9 +853,7 @@ export const StoreBlueprintSchema = z.object({
     heroSlides: z.array(HeroSlideSchema).default([]),
     benefitsBanner: z
       .object({
-        mode: z
-          .enum(["site-images", "custom-image", "generated-art", "cards"])
-          .default("generated-art"),
+        mode: z.enum(["site-images", "custom-image", "generated-art", "cards"]).default("generated-art"),
         backgroundColor: z.string().max(5000).default("#F4F4F5"),
         textColor: z.string().max(5000).default("#111827"),
         siteImageUrls: z.array(BlueprintImageUrlSchema).default([]),

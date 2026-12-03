@@ -49,18 +49,18 @@ function makeLegacyBlueprint(): Record<string, unknown> {
 describe("migração do header antigo (normalizeHeaderOverrides)", () => {
   const parsed = HeaderOverridesSchema.parse(LEGACY_HEADER);
 
-  it("mapeia position para os dois escopos", () => {
+  it("mapeia position por escopo (overlay só fixa a Home)", () => {
     expect(parsed.home.position).toBe("fixed");
-    expect(parsed.otherPages.position).toBe("fixed");
+    expect(parsed.otherPages.position).toBe("sticky");
     const cases = [
-      ["overlay", "fixed"],
-      ["sticky", "sticky"],
-      ["default", "relative"],
+      ["overlay", "fixed", "sticky"],
+      ["sticky", "sticky", "sticky"],
+      ["default", "relative", "relative"],
     ] as const;
-    for (const [legacy, expected] of cases) {
+    for (const [legacy, home, otherPages] of cases) {
       const h = HeaderOverridesSchema.parse({ ...LEGACY_HEADER, position: legacy });
-      expect(h.home.position).toBe(expected);
-      expect(h.otherPages.position).toBe(expected);
+      expect(h.home.position).toBe(home);
+      expect(h.otherPages.position).toBe(otherPages);
     }
   });
 
@@ -102,11 +102,62 @@ describe("migração do header antigo (normalizeHeaderOverrides)", () => {
     expect(parsed.home.categoryLink.foregroundHover).toBe("#ff0000");
   });
 
+  it("botões e ícones do mobile herdam o fundo e a opacidade antigos", () => {
+    const s = parsed.home;
+    for (const bg of [
+      s.buttons.background,
+      s.buttonsHover.background,
+      s.mobileIcons.background,
+      s.mobileIcons.backgroundHover,
+    ]) {
+      expect(bg).toBe("#123456");
+    }
+    for (const op of [
+      s.buttons.opacity,
+      s.buttonsHover.opacity,
+      s.mobileIcons.opacity,
+      s.mobileIcons.opacityHover,
+    ]) {
+      expect(op).toBe(0.4);
+    }
+  });
+
+  it("header antigo escuro não ganha ícones claros sobre fundo branco nem links pretos no hover", () => {
+    const h = HeaderOverridesSchema.parse({
+      background: "#111827",
+      foreground: "#FFFFFF",
+      backgroundOpacity: 1,
+      blurPx: 0,
+    });
+    for (const scope of [h.home, h.otherPages]) {
+      expect(scope.menu.background).toBe("#111827");
+      expect(scope.buttons.background).toBe("#111827");
+      expect(scope.buttonsHover.background).toBe("#111827");
+      expect(scope.mobileIcons.background).toBe("#111827");
+      expect(scope.mobileIcons.backgroundHover).toBe("#111827");
+      expect(scope.buttons.foreground).toBe("#FFFFFF");
+      expect(scope.mobileIcons.foreground).toBe("#FFFFFF");
+      expect(scope.categoryLink.foreground).toBe("#FFFFFF");
+      // Sem linkHoverColor, o hover do link usa o foreground antigo (não o #000000 do default).
+      expect(scope.categoryLink.foregroundHover).toBe("#FFFFFF");
+    }
+  });
+
+  it("header antigo transparente (opacidade 0) tem blur 0 e botões transparentes", () => {
+    const h = HeaderOverridesSchema.parse({ ...LEGACY_HEADER, backgroundOpacity: 0, blurPx: 12 });
+    expect(h.home.menu.opacity).toBe(0);
+    expect(h.home.menu.blurPx).toBe(0);
+    expect(h.otherPages.menu.blurPx).toBe(0);
+    expect(h.home.buttons.opacity).toBe(0);
+    expect(h.home.mobileIcons.opacityHover).toBe(0);
+  });
+
   it("categoryCase vira categoryLink.transform (normal -> none)", () => {
     expect(parsed.home.categoryLink.transform).toBe("none");
-    expect(HeaderOverridesSchema.parse({ ...LEGACY_HEADER, categoryCase: "capitalize" }).home.categoryLink.transform).toBe(
-      "capitalize"
-    );
+    expect(
+      HeaderOverridesSchema.parse({ ...LEGACY_HEADER, categoryCase: "capitalize" }).home.categoryLink
+        .transform
+    ).toBe("capitalize");
   });
 
   it("highContrastLogoOnHover vira logo.hoverFilter", () => {
