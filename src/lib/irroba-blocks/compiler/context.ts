@@ -1,8 +1,8 @@
 import { isApparelText, isFootwearText } from "@/lib/catalog/niche";
 import { safeJsonForScript, sanitizeCssColor, sanitizeFontName, sanitizeUrl } from "../sanitize";
-import { FONT_FALLBACKS, PALETTE } from "@/lib/layout-patterns";
-import type { StoreBlueprint } from "@/lib/types/blueprint";
-import { RADIUS_MAP, colorWithAlpha } from "./helpers";
+import { FONT_FALLBACKS, LIME_ANNOUNCEMENT_DEFAULTS, LIME_HEADER_DEFAULTS, PALETTE } from "@/lib/layout-patterns";
+import type { HeaderScopeStyle, StoreBlueprint } from "@/lib/types/blueprint";
+import { RADIUS_MAP } from "./helpers";
 
 /**
  * Valores derivados do blueprint (cores sanitizadas, tipografia, cabeçalho, banner,
@@ -27,8 +27,10 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
 
   const announcementBg = sanitizeCssColor(bp.visualOverrides.announcement?.background, PALETTE.ink);
   const announcementFg = sanitizeCssColor(bp.visualOverrides.announcement?.foreground, PALETTE.white);
-  const headerBg = sanitizeCssColor(bp.visualOverrides.header.background, bodyBg);
-  const headerFg = sanitizeCssColor(bp.visualOverrides.header.foreground, bodyFg);
+  // Cores-resumo do cabeçalho (variáveis legadas de :root): saem do escopo Home do formato LIME.
+  const homeHeader = bp.visualOverrides.header.home ?? LIME_HEADER_DEFAULTS.home;
+  const headerBg = sanitizeCssColor(homeHeader.menu.background, bodyBg);
+  const headerFg = sanitizeCssColor(homeHeader.buttons.foreground, bodyFg);
 
   const headingFont = sanitizeFontName(bp.theme.headingFont, FONT_FALLBACKS.heading);
   const bodyFont = sanitizeFontName(bp.theme.bodyFont, FONT_FALLBACKS.body);
@@ -53,24 +55,8 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
     .map((f) => `family=${encodeURIComponent(f)}:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400`)
     .join("&");
 
-  const headerPosClass =
-    bp.visualOverrides.header.position === "overlay"
-      ? "header--overlay"
-      : bp.visualOverrides.header.position === "sticky"
-        ? "header--sticky"
-        : "";
-
-  const headerOpacity = Math.min(1, Math.max(0, bp.visualOverrides.header.backgroundOpacity ?? 1));
-  const headerBgCss = colorWithAlpha(headerBg, headerOpacity);
-  const effectiveHeaderBlur = headerOpacity <= 0 ? 0 : (bp.visualOverrides.header.blurPx ?? 0);
-  const headerBorderAlpha = Number((0.08 * headerOpacity).toFixed(4));
-  const logoHeightPx = bp.visualOverrides.header.logoHeightPx
-    ? Math.min(140, Math.max(20, Math.round(bp.visualOverrides.header.logoHeightPx)))
-    : 46;
-
-  const navHoverColor = sanitizeCssColor(bp.visualOverrides.header.linkHoverColor, primaryBg);
-  const navHoverStyle = bp.visualOverrides.header.linkHoverStyle ?? "underline";
-  const navHoverBg = sanitizeCssColor(bp.visualOverrides.header.linkHoverBackground, "rgba(0, 0, 0, 0.07)");
+  const navHoverColor = sanitizeCssColor(homeHeader.categoryLink.foregroundHover, primaryBg);
+  const navHoverBg = "rgba(0, 0, 0, 0.07)";
 
   const heroHeightPx = bp.visualOverrides.banner.heightPx
     ? Math.min(1200, Math.max(120, Math.round(bp.visualOverrides.banner.heightPx)))
@@ -127,7 +113,10 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
   const safeProductsJson = safeJsonForScript(sanitizedProducts);
   const safeCategoriesJson = safeJsonForScript(bp.sections.categories.map((c) => c.label));
 
+  const header = buildLimeHeaderContext(bp);
+
   return {
+    header,
     primaryBg,
     primaryFg,
     secondaryBg,
@@ -161,14 +150,7 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
     legalBg,
     legalFg,
     fontsParam,
-    headerPosClass,
-    headerOpacity,
-    headerBgCss,
-    effectiveHeaderBlur,
-    headerBorderAlpha,
-    logoHeightPx,
     navHoverColor,
-    navHoverStyle,
     navHoverBg,
     heroHeightPx,
     heroCustomWidthPx,
@@ -184,3 +166,192 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
 }
 
 export type StorefrontContext = ReturnType<typeof buildStorefrontContext>;
+
+// ---------------------------------------------------------------------------
+// Cabeçalho LIME: variáveis CSS por escopo (Home / demais páginas), tarja e logos.
+// Nomes conforme .claude/skills/editor-tema-lime/referencia/contrato.md (tabela A.5).
+// ---------------------------------------------------------------------------
+
+type HeaderLayout = StoreBlueprint["theme"]["headerLayout"];
+type ThemeRadius = StoreBlueprint["theme"]["radius"];
+
+/** Valor só se estiver na lista; senão o fallback (o compilador não confia no blueprint). */
+function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+}
+
+/** Opacidade 0..1 com até 2 casas, para a declaração `-opacity`. */
+function cssOpacity(value: unknown, fallback = 1): number {
+  return Math.round(clampNumber(value, 0, 1, fallback) * 100) / 100;
+}
+
+/**
+ * Cor no padrão do editor LIME: `--<nome>-hex`, `--<nome>-opacity` e
+ * `--<nome>: color-mix(in srgb, <hex> <opacidade*100>%, transparent)`.
+ */
+function limeColorDecls(name: string, color: unknown, fallback: string, opacity: unknown = 1): string[] {
+  const hex = sanitizeCssColor(typeof color === "string" ? color : undefined, fallback);
+  const op = cssOpacity(opacity);
+  return [
+    `--${name}-hex: ${hex};`,
+    `--${name}-opacity: ${op};`,
+    `--${name}: color-mix(in srgb, ${hex} ${Math.round(op * 100)}%, transparent);`,
+  ];
+}
+
+const TEXT_TRANSFORMS = ["none", "uppercase", "lowercase", "capitalize"] as const;
+const DECORATIONS = ["none", "underline"] as const;
+const FLEX_ALIGNS = ["flex-start", "center", "flex-end"] as const;
+const FONT_SIZES: readonly number[] = [12, 14, 16, 18];
+const HEADER_POSITIONS = ["relative", "sticky", "fixed"] as const;
+const LOGO_FILTERS = ["none", "grayscale(100%) invert(1)"] as const;
+
+function fontSizePx(value: unknown, fallback: number): string {
+  return `${typeof value === "number" && FONT_SIZES.includes(value) ? value : fallback}px`;
+}
+
+/**
+ * Declarações CSS (sem seletor) de um escopo do cabeçalho LIME. O CSS as coloca em
+ * `.common-home` (Home) e `body:not(.common-home)` (demais páginas).
+ */
+export function limeHeaderVars(scope: HeaderScopeStyle | undefined, isHome = true): string[] {
+  const d = isHome ? LIME_HEADER_DEFAULTS.home : LIME_HEADER_DEFAULTS.otherPages;
+  const s = scope ?? d;
+  const menu = s.menu ?? d.menu;
+  const menuHover = s.menuHover ?? d.menuHover;
+  const buttons = s.buttons ?? d.buttons;
+  const buttonsHover = s.buttonsHover ?? d.buttonsHover;
+  const mobile = s.mobileIcons ?? d.mobileIcons;
+  const link = s.categoryLink ?? d.categoryLink;
+  const sub = s.subcategory ?? d.subcategory;
+  const logo = s.logo ?? d.logo;
+
+  const decls: string[] = [
+    `--header-position: ${pickEnum(s.position, HEADER_POSITIONS, d.position)};`,
+    `--header-hide-on-scroll: ${s.hideOnScroll ? 1 : 0};`,
+    `--header-background-blur: ${clampNumber(menu.blurPx, 0, 100, d.menu.blurPx)}px;`,
+    ...limeColorDecls("headerContent-background", menu.background, d.menu.background, menu.opacity),
+  ];
+  const secondary = sanitizeCssColor(menu.backgroundSecondary, "");
+  if (secondary) decls.push(...limeColorDecls("headerContent-before-background", secondary, ""));
+  decls.push(
+    ...limeColorDecls("headerContent-gradient-start", menu.gradientStart, d.menu.gradientStart),
+    ...limeColorDecls("headerContent-gradient-end", menu.gradientEnd, d.menu.gradientEnd),
+    ...limeColorDecls("headerContent-background-hover", menuHover.background, d.menuHover.background, menuHover.opacity),
+    ...limeColorDecls("headerContent-btn-background", buttons.background, d.buttons.background, buttons.opacity),
+    ...limeColorDecls("headerContent-btn-foreground", buttons.foreground, d.buttons.foreground),
+    ...limeColorDecls("search-foreground", buttons.searchForeground, d.buttons.searchForeground),
+    ...limeColorDecls(
+      "headerContent-btn-background-hover",
+      buttonsHover.background,
+      d.buttonsHover.background,
+      buttonsHover.opacity
+    ),
+    ...limeColorDecls("headerContent-btn-foreground-hover", buttonsHover.foreground, d.buttonsHover.foreground),
+    ...limeColorDecls("search-foreground-hover", buttonsHover.searchForeground, d.buttonsHover.searchForeground),
+    ...limeColorDecls("mobileHeaderIcon-background", mobile.background, d.mobileIcons.background, mobile.opacity),
+    ...limeColorDecls("mobileHeaderIcon-foreground", mobile.foreground, d.mobileIcons.foreground),
+    ...limeColorDecls(
+      "mobileHeaderIcon-background-hover",
+      mobile.backgroundHover,
+      d.mobileIcons.backgroundHover,
+      mobile.opacityHover
+    ),
+    ...limeColorDecls("mobileHeaderIcon-foreground-hover", mobile.foregroundHover, d.mobileIcons.foregroundHover),
+    ...limeColorDecls("categoryLink-foreground", link.foreground, d.categoryLink.foreground),
+    ...limeColorDecls("categoryLink-foreground-hover", link.foregroundHover, d.categoryLink.foregroundHover),
+    `--categoryLink-font-size: ${fontSizePx(link.fontSize, d.categoryLink.fontSize)};`,
+    `--categoryLink-text-decoration: ${pickEnum(link.decoration, DECORATIONS, d.categoryLink.decoration)};`,
+    `--categoryLink-text-transform: ${pickEnum(link.transform, TEXT_TRANSFORMS, d.categoryLink.transform)};`,
+    `--categoryLink-align: ${pickEnum(link.align, FLEX_ALIGNS, d.categoryLink.align)};`,
+    ...limeColorDecls("subcategory-background", sub.background, d.subcategory.background, sub.opacity),
+    `--subcategory-background-blur: ${clampNumber(sub.blurPx, 0, 100, d.subcategory.blurPx)}px;`,
+    ...limeColorDecls("subcategory-foreground", sub.foreground, d.subcategory.foreground),
+    `--subcategory-font-size: ${fontSizePx(sub.fontSize, d.subcategory.fontSize)};`,
+    `--subcategory-text-decoration: ${pickEnum(sub.decoration, DECORATIONS, d.subcategory.decoration)};`,
+    `--subcategory-text-transform: ${pickEnum(sub.transform, TEXT_TRANSFORMS, d.subcategory.transform)};`,
+    `--subcategory-align: ${pickEnum(sub.align, FLEX_ALIGNS, d.subcategory.align)};`,
+    `--subcategory-font-weight: ${sub.bold ? 700 : 400};`,
+    `--subcategory-font-style: ${sub.italic ? "italic" : "normal"};`,
+    `--logo-filter: ${pickEnum(logo.hoverFilter, LOGO_FILTERS, d.logo.hoverFilter)};`
+  );
+  return decls;
+}
+
+/** Tamanho do logo (compartilhado). 0 = automático: altura de 40px e largura proporcional. */
+export function limeLogoSizeVars(bp: StoreBlueprint): string[] {
+  const size = bp.visualOverrides.header.logoSize ?? LIME_HEADER_DEFAULTS.logoSize;
+  const px = (v: unknown) => Math.round(clampNumber(v, 0, 2000, 0));
+  const w = px(size.widthPx);
+  const h = px(size.heightPx);
+  const mw = px(size.mobileWidthPx);
+  const mh = px(size.mobileHeightPx);
+  const decls = [`--logo-width: ${w > 0 ? `${w}px` : "auto"};`, `--logo-height: ${h > 0 ? `${h}px` : "40px"};`];
+  if (mw > 0) decls.push(`--logo-mobile-width: ${mw}px;`);
+  if (mh > 0) decls.push(`--logo-mobile-height: ${mh}px;`);
+  return decls;
+}
+
+/** Variáveis `--overline-*` da tarja (sem escopo: valem para todas as páginas). */
+export function limeOverlineVars(bp: StoreBlueprint): string[] {
+  const a = bp.visualOverrides.announcement;
+  const d = LIME_ANNOUNCEMENT_DEFAULTS;
+  const decls = [
+    ...limeColorDecls("overline-background", a?.background, d.background, a?.opacity ?? d.opacity),
+    ...limeColorDecls("overline-foreground", a?.foreground, d.foreground),
+    `--overline-font-size: ${fontSizePx(a?.fontSizePx, d.fontSizePx)};`,
+    `--overline-text-transform: ${pickEnum(a?.transform, TEXT_TRANSFORMS, d.transform)};`,
+    `--overline-text-decoration: ${pickEnum(a?.decoration, DECORATIONS, d.decoration)};`,
+    `--overline-font-weight: ${a?.bold ? 700 : 400};`,
+    `--overline-font-style: ${a?.italic ? "italic" : "normal"};`,
+  ];
+  if (typeof a?.radiusPx === "number" && Number.isFinite(a.radiusPx)) {
+    decls.push(`--overline-radius: ${Math.round(clampNumber(a.radiusPx, 0, 200, 0))}px;`);
+  }
+  return decls;
+}
+
+/**
+ * Raios do LIME por arredondamento do tema. O LIME usa 80px (pílula) como padrão de
+ * --btn-radius/--default-radius e 0 com `radius-none`; os intermediários seguem o RADIUS_CSS.
+ */
+const LIME_RADIUS_TOKENS: Record<ThemeRadius, { btn: string; card: string }> = {
+  none: { btn: "0px", card: "0px" },
+  small: { btn: "6px", card: "6px" },
+  medium: { btn: "12px", card: "12px" },
+  large: { btn: "80px", card: "1rem" },
+};
+
+function buildLimeHeaderContext(bp: StoreBlueprint) {
+  const h = bp.visualOverrides.header;
+  const radius = pickEnum<ThemeRadius>(bp.theme.radius, ["none", "small", "medium", "large"], "medium");
+  const layout = pickEnum<HeaderLayout>(bp.theme.headerLayout, ["layout-1", "layout-2", "layout-3"], "layout-1");
+  const home = h.home ?? LIME_HEADER_DEFAULTS.home;
+  const other = h.otherPages ?? LIME_HEADER_DEFAULTS.otherPages;
+  const brandLogo = sanitizeUrl(bp.brand.logoUrl, "");
+  const logoOf = (scope: HeaderScopeStyle) => ({
+    url: sanitizeUrl(scope.logo?.url, "") || brandLogo,
+    hoverUrl: sanitizeUrl(scope.logo?.hoverUrl, ""),
+  });
+  const logoSize = h.logoSize ?? LIME_HEADER_DEFAULTS.logoSize;
+  return {
+    layout,
+    radius,
+    radiusTokens: LIME_RADIUS_TOKENS[radius],
+    filled: h.filled === true,
+    gradient: { home: home.gradientEnabled === true, otherPages: other.gradientEnabled === true },
+    logo: { home: logoOf(home), otherPages: logoOf(other) },
+    logoAttrSize: {
+      width: Math.round(clampNumber(logoSize.widthPx, 0, 2000, 0)),
+      height: Math.round(clampNumber(logoSize.heightPx, 0, 2000, 0)),
+    },
+    homeVars: limeHeaderVars(home, true),
+    otherPagesVars: limeHeaderVars(other, false),
+    logoSizeVars: limeLogoSizeVars(bp),
+    overlineVars: limeOverlineVars(bp),
+  };
+}

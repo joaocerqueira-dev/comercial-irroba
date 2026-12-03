@@ -94,11 +94,97 @@ export function storefrontRuntimeCore(bp: StoreBlueprint, ctx: StorefrontContext
         }
       }
 
+      // Cabeçalho LIME: classes do body por página (escopo Home x demais páginas), logo e
+      // gradiente do escopo ativo, rolagem (body.scrolled / body.scroll-up) e drawer de categorias.
+      const PAGE_BODY_CLASSES = {
+        home: ['page-common-home', 'common-home'],
+        category: ['page-product-category'],
+        product: ['page-product'],
+      };
+      let currentPage = 'home';
+
+      function applyHeaderScope(isHome) {
+        const logoWrap = document.getElementById('header-desktop-logo');
+        if (logoWrap) {
+          const url = logoWrap.getAttribute(isHome ? 'data-logo-home' : 'data-logo-other') || '';
+          const hoverUrl = logoWrap.getAttribute(isHome ? 'data-hover-logo-home' : 'data-hover-logo-other') || '';
+          const defaultImg = document.getElementById('default_logo');
+          const hoverImg = document.getElementById('hover_logo') || logoWrap.querySelector('[data-irb-hover-logo]');
+          const textLogo = logoWrap.querySelector('.headerContent_logo_text');
+          if (defaultImg) {
+            if (url) defaultImg.setAttribute('src', url);
+            else defaultImg.removeAttribute('src');
+            defaultImg.hidden = !url;
+          }
+          if (textLogo) textLogo.hidden = Boolean(url);
+          if (hoverImg) {
+            hoverImg.setAttribute('data-irb-hover-logo', '');
+            if (hoverUrl) {
+              hoverImg.setAttribute('src', hoverUrl);
+              hoverImg.id = 'hover_logo';
+              hoverImg.hidden = false;
+            } else {
+              hoverImg.removeAttribute('src');
+              hoverImg.removeAttribute('id');
+              hoverImg.hidden = true;
+            }
+          }
+        }
+        const content = document.querySelector('header.irb-header .headerContent');
+        if (content) {
+          const gradientOn = content.getAttribute(isHome ? 'data-gradient-home' : 'data-gradient-other') === '1';
+          content.classList.toggle('headerContent--gradient', gradientOn);
+        }
+      }
+
+      function applyPageClasses(viewName) {
+        const page = PAGE_BODY_CLASSES[viewName] ? viewName : 'home';
+        Object.keys(PAGE_BODY_CLASSES).forEach((key) => {
+          PAGE_BODY_CLASSES[key].forEach((cls) => document.body.classList.remove(cls));
+        });
+        PAGE_BODY_CLASSES[page].forEach((cls) => document.body.classList.add(cls));
+        document.body.setAttribute('data-irb-page', page);
+        applyHeaderScope(page === 'home');
+        if (page !== currentPage) {
+          currentPage = page;
+          try {
+            window.dispatchEvent(new CustomEvent('irb:page-change', { detail: { page } }));
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      function setHeaderDrawerOpen(id, open) {
+        const drawer = document.getElementById(id);
+        if (!drawer) return false;
+        if (open) drawer.setAttribute('open', '');
+        else drawer.removeAttribute('open');
+        document.querySelectorAll('[data-drawer-open][data-target="' + id + '"]').forEach((btn) => {
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        return true;
+      }
+
+      let lastScrollY = window.scrollY || 0;
+      function syncScrollClasses() {
+        const y = window.scrollY || 0;
+        document.body.classList.toggle('scrolled', y > 0);
+        if (y <= 0) document.body.classList.remove('scroll-up');
+        else if (y < lastScrollY) document.body.classList.add('scroll-up');
+        else if (y > lastScrollY) document.body.classList.remove('scroll-up');
+        lastScrollY = y;
+      }
+      syncScrollClasses();
+      window.addEventListener('scroll', syncScrollClasses, { passive: true });
+
       function switchView(viewName) {
         document.getElementById('irb-view-home').classList.toggle('active', viewName === 'home');
         document.getElementById('irb-view-category').classList.toggle('active', viewName === 'category');
         document.getElementById('irb-view-product').classList.toggle('active', viewName === 'product');
         document.body.classList.toggle('irb-subview-active', viewName !== 'home');
+        applyPageClasses(viewName);
+        setHeaderDrawerOpen('categories-content', false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
