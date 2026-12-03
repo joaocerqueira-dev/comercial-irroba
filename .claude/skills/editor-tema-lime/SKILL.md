@@ -25,7 +25,7 @@ Esta referência saiu da análise da loja `tessjbaf.irroba.com.br/aps` (editor `
 ## Regras do projeto (obrigatórias)
 - **Nunca** rode `next dev`, `next build` ou `npm run dev/build` na pasta principal do repo. O usuário usa a porta 3000 e as pastas dividem `.next`. Para ver o app, use uma worktree ou cópia e outra porta.
 - O PC tem pouca RAM (7,6 GB): não abra vários servidores ao mesmo tempo.
-- Valide com `npm run typecheck`, `npm run lint` e `npx vitest run` no diretório em que você está trabalhando.
+- Valide com `npx tsc --noEmit`, `npm run lint` e `npx vitest run` no diretório em que você está trabalhando.
 - Commits só na sua branch, com mensagens no padrão do repo (`feat(escopo): ...`, em português). **Sem push, PR ou merge**: a sessão principal integra.
 - Mexa **só nos arquivos do seu escopo** (definido no seu agente). Se precisar mudar algo fora dele, pare e reporte o que e por quê.
 - Blueprints já salvos no banco precisam continuar abrindo. Campo novo é opcional ou tem `.default()`, e há migração dos campos antigos.

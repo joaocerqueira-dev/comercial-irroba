@@ -33,7 +33,7 @@ Leia também o código atual do compilador antes de mudar: `src/lib/irroba-block
 - O DOM e as classes seguem o LIME. Os IDs `irb-*` listados no contrato B continuam existindo.
 - Nenhum valor do blueprint entra em HTML ou CSS sem sanitizar.
 - Use os tokens do LIME (spacing, raio) como variáveis próprias no CSS do preview. Não dependa do `core.min.css` da Irroba.
-- Rode `npm run typecheck`, `npm run lint` e `npx vitest run`. Não rode `next dev` ou `next build`.
+- Rode `npx tsc --noEmit`, `npm run lint` e `npx vitest run`. Não rode `next dev` ou `next build`.
 - Para conferir o HTML, gere um documento de exemplo pelo próprio compilador num teste ou script em `/tmp` e abra o arquivo, sem servidor.
 - Commits `feat(compilador): ...`. Sem push.
 

@@ -40,7 +40,7 @@ Leia o Studio atual: `src/components/StudioClient.tsx`, `src/components/studio/*
 - Os rótulos e textos de ajuda são exatamente os da Irroba (arquivos de referência), em português.
 - Acessibilidade: o painel funciona por teclado, os acordeões usam `button[aria-expanded]` e os campos têm `label`.
 - Siga o visual atual do Studio (Tailwind, tokens `brand`/`irroba`) e copie a organização da Irroba: painel branco com cantos arredondados, campos com "desfazer" à direita.
-- Rode `npm run typecheck`, `npm run lint` e `npx vitest run`.
+- Rode `npx tsc --noEmit`, `npm run lint` e `npx vitest run`.
 - **Nunca** rode `next dev` ou `next build` na pasta principal. Se precisar ver a tela, use `npx next dev -p 3100` **dentro da sua worktree** e derrube o servidor depois.
 - Commits `feat(studio): ...`. Sem push.
 
