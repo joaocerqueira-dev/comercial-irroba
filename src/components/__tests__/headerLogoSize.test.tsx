@@ -3,12 +3,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ElementInspectorPanel } from "@/components/studio/ElementInspectorPanel";
-import { resizeLogoPair } from "@/components/studio/inspector/HeaderInspector";
+import { isDiscreteStep, resizeLogoPair } from "@/components/studio/inspector/HeaderInspector";
 import { buildHeuristicBlueprint } from "@/lib/ai/architect";
 import { makeSampleExtracted } from "@/lib/__tests__/fixtures";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 
 afterEach(() => cleanup());
+
+describe("isDiscreteStep", () => {
+  it("passo de 1 sem inputType é passo; digitação ou salto maior não é", () => {
+    expect(isDiscreteStep(200, 201, undefined)).toBe(true);
+    expect(isDiscreteStep(200, 199, "")).toBe(true);
+    expect(isDiscreteStep(20, 201, undefined)).toBe(false);
+    expect(isDiscreteStep(20, 21, "insertText")).toBe(false);
+    expect(isDiscreteStep(201, 20, "deleteContentBackward")).toBe(false);
+  });
+});
 
 describe("resizeLogoPair", () => {
   it("mantém a proporção do valor salvo (200×40 → largura 180 = 180×36)", () => {
@@ -81,6 +91,50 @@ describe("Logotipo: Largura / Altura", () => {
     fireEvent.change(width, { target: { value: "180" } });
     fireEvent.keyDown(width, { key: "Enter" });
     expect(size()).toBe("180x36");
+  });
+
+  it("seta do spinner (input sem inputType, ±1) aplica na hora com a proporção", () => {
+    const { width, height, size } = setup();
+    fireEvent.change(width, { target: { value: "201" } });
+    expect(size()).toBe("201x40");
+    expect(height.value).toBe("40");
+    fireEvent.change(width, { target: { value: "200" } });
+    expect(size()).toBe("200x40");
+    fireEvent.change(height, { target: { value: "41" } });
+    expect(size()).toBe("205x41");
+    expect(width.value).toBe("205");
+  });
+
+  it("digitação que muda 1 unidade continua só no rascunho", () => {
+    const { width, size } = setup();
+    // Simula o InputEvent de digitação (com inputType) que leva 200 a 201.
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(width, "201");
+    width.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "1" }));
+    expect(width.value).toBe("201");
+    expect(size()).toBe("200x40");
+    fireEvent.blur(width);
+    expect(size()).toBe("201x40");
+  });
+
+  it("ArrowUp / ArrowDown aplicam na hora, mantendo a proporção salva", () => {
+    const { width, height, size } = setup();
+    for (let i = 0; i < 10; i++) fireEvent.keyDown(width, { key: "ArrowDown" });
+    expect(size()).toBe("190x38");
+    expect(width.value).toBe("190");
+    expect(height.value).toBe("38");
+    for (let i = 0; i < 10; i++) fireEvent.keyDown(width, { key: "ArrowUp" });
+    expect(size()).toBe("200x40");
+    fireEvent.keyDown(height, { key: "ArrowUp" });
+    expect(size()).toBe("205x41");
+  });
+
+  it("seta a partir de um rascunho digitado parte do valor do rascunho", () => {
+    const { width, size } = setup();
+    fireEvent.change(width, { target: { value: "100" } });
+    expect(size()).toBe("200x40");
+    fireEvent.keyDown(width, { key: "ArrowUp" });
+    expect(size()).toBe("101x20");
   });
 
   it("Escape descarta o rascunho", () => {

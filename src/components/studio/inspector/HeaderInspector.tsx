@@ -161,10 +161,25 @@ export function resizeLogoPair(
   return { w: current.w, h: v };
 }
 
+/** Passo dos campos Largura/Altura do logo (igual ao `step` padrão do input number). */
+const LOGO_SIZE_STEP = 1;
+
+/**
+ * Um `onChange` de input number é um passo discreto (setas do spinner, roda do mouse) quando
+ * muda o valor em exatamente um `step` e não veio de digitação. Digitar, colar e apagar geram
+ * `InputEvent` com `inputType` preenchido; o spinner e a roda disparam um `input` sem ele.
+ */
+export function isDiscreteStep(prev: number, next: number, inputType: string | undefined): boolean {
+  if (inputType) return false;
+  if (!Number.isFinite(prev) || !Number.isFinite(next)) return false;
+  return Math.abs(next - prev) === LOGO_SIZE_STEP;
+}
+
 /**
  * Par Largura/Altura do logo (px; 0 = automático). Digitar só muda o rascunho do campo; a
- * proporção é aplicada ao confirmar (sair do campo ou Enter). A proporção vem do valor salvo e
- * é mantida entre edições seguidas, para o arredondamento não acumular erro.
+ * proporção é aplicada ao confirmar (sair do campo ou Enter). Passos discretos (spinner,
+ * ArrowUp/ArrowDown, roda do mouse) confirmam na hora. A proporção vem do valor salvo e é
+ * mantida entre edições seguidas, para o arredondamento não acumular erro.
  */
 function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: string; widthKey: string; heightKey: string }) {
   const base = ["visualOverrides", "header", "logoSize"] as const;
@@ -175,17 +190,32 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
   const [draft, setDraft] = useState<{ w?: string; h?: string }>({});
   const ratioRef = useRef<{ ratio: number; w: number; h: number } | null>(null);
 
-  const commit = (side: "w" | "h") => {
-    const text = draft[side];
-    if (text === undefined) return;
+  const apply = (side: "w" | "h", typed: number) => {
     setDraft((d) => ({ ...d, [side]: undefined }));
-    if (text.trim() === "") return;
+    if (!Number.isFinite(typed)) return;
     const kept = ratioRef.current;
     const ratio = kept && kept.w === w && kept.h === h ? kept.ratio : w > 0 && h > 0 ? w / h : null;
-    const next = resizeLogoPair(side, Number(text), { w, h }, ratio);
+    const next = resizeLogoPair(side, typed, { w, h }, ratio);
     if (next.w !== w) b.set(wPath, next.w);
     if (next.h !== h) b.set(hPath, next.h);
     ratioRef.current = ratio !== null && next.w > 0 && next.h > 0 ? { ratio, w: next.w, h: next.h } : null;
+  };
+
+  const commit = (side: "w" | "h") => {
+    const text = draft[side];
+    if (text === undefined) return;
+    if (text.trim() === "") {
+      setDraft((d) => ({ ...d, [side]: undefined }));
+      return;
+    }
+    apply(side, Number(text));
+  };
+
+  /** Valor que o campo mostra agora (rascunho, se houver, ou o salvo). */
+  const shown = (side: "w" | "h") => {
+    const text = draft[side];
+    if (text !== undefined && text.trim() !== "") return Number(text);
+    return side === "w" ? w : h;
   };
 
   const undoW = b.undo(wPath);
@@ -219,11 +249,22 @@ function LogoSizePair({ b, title, widthKey, heightKey }: { b: Binding; title: st
                 aria-label={`${title}: ${name} (px)`}
                 onChange={(e) => {
                   const text = e.target.value;
+                  const inputType = (e.nativeEvent as Partial<InputEvent>).inputType;
+                  if (text.trim() !== "" && isDiscreteStep(shown(side), Number(text), inputType)) {
+                    apply(side, Number(text));
+                    return;
+                  }
                   setDraft((d) => ({ ...d, [side]: text }));
                 }}
                 onBlur={() => commit(side)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.altKey && !e.metaKey && !e.ctrlKey) {
+                    // Passo pelo teclado: aplicado aqui (com a proporção) em vez de depender do
+                    // evento que o navegador dispararia depois.
+                    e.preventDefault();
+                    const delta = e.key === "ArrowUp" ? LOGO_SIZE_STEP : -LOGO_SIZE_STEP;
+                    apply(side, clampLogoPx(shown(side) + delta));
+                  } else if (e.key === "Enter") {
                     e.preventDefault();
                     commit(side);
                   } else if (e.key === "Escape" && draft[side] !== undefined) {
