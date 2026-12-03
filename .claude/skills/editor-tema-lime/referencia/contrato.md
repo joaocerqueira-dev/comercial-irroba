@@ -144,3 +144,18 @@ Usada pelo compilador (variáveis CSS), pelo export e pelo painel ("desfazer" e 
 Continuam as do `runtime/inspector.ts`. Duas novas:
 - Studio → preview: `{ type: "irb-studio:set-page", page: "home" | "product" }` troca a view para Home ou para o primeiro produto.
 - Preview → Studio: o `irb-studio:state` já existente passa a incluir `page`.
+
+## D. Decisões da Entrega A (commit 043a4bb), em vigor
+- **Migração da posição:** se o header antigo tinha `position`, o valor mapeado vale para **os dois escopos**, para manter o visual da loja. Sem `position`, a Home fica `fixed` e as demais páginas ficam `sticky`.
+- **Defaults sem equivalente no LIME:**
+  - gradiente: #E7D158 → #171716 (paleta Padrão);
+  - `mobileIcons.foregroundHover`: #000000;
+  - `menu.blurPx`: 20;
+  - `categoryLink.foregroundHover`: #000000 (antes era a cor primária);
+  - tarja: fundo #111827 e texto #FFFFFF.
+- **`colorPalette`/`typographyPreset` = "custom":** `apply*` só marca o id e não troca cores nem fontes. O modal "Personalizar Cores" grava as 8 cores e marca `custom`.
+- **Campos legados do header:** continuam opcionais no schema. Compilador, export e Studio **devem parar de lê-los e de escrevê-los**; passam a usar `home`, `otherPages`, `filled` e `logoSize`.
+- **Fontes dos presets:**
+  - Incluir as fontes dos presets que ainda não estão em `ALLOWED_FONTS` (`src/lib/layout-patterns/typography.ts`) — no mínimo Quicksand e Fira Sans — é tarefa do **lime-compilador**.
+  - Incluí-las em `src/components/studio/fontOptions.ts` é tarefa do **lime-studio-ui**.
+- **Typecheck:** não existe script `typecheck`. Use `npx tsc --noEmit -p .`.
