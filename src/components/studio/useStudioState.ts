@@ -22,9 +22,19 @@ import {
 import { useTabs } from "@/components/ui/useTabs";
 import { useCopyToClipboard } from "@/components/ui/useCopyToClipboard";
 import { createCustomSection, newCustomSectionId } from "./customSections";
-import { INSPECTOR_META, type InspectorSelection, type InspectorTargetId } from "./inspectorTargets";
+import {
+  INSPECTOR_META,
+  isFloatingPanelTarget,
+  type InspectorSelection,
+  type InspectorTargetId,
+  type PageScope,
+} from "./inspectorTargets";
 
 export type EditorSubTab = "insights" | "colors" | "banners" | "structure";
+/** Modo da barra no modelo Irroba: editor visual (Tema) ou a tela Configurações. */
+export type EditorMode = "tema" | "configuracoes";
+export type StudioDevice = "desktop" | "tablet" | "mobile";
+const EDITOR_MODES: readonly EditorMode[] = ["tema", "configuracoes"];
 const PREVIEW_DEBOUNCE_MS = 200;
 const STUDIO_TABS = ["preview", "compare", "export"] as const;
 const MOBILE_PANES = ["edit", "view"] as const;
@@ -60,7 +70,9 @@ export function useStudioState({
   const [activeTab, setActiveTab] = useState<"preview" | "compare" | "export">("preview");
   const [mobilePane, setMobilePane] = useState<"edit" | "view">("view");
   const [editorTab, setEditorTab] = useState<EditorSubTab>("insights");
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [device, setDevice] = useState<StudioDevice>("desktop");
+  const [editorMode, setEditorMode] = useState<EditorMode>("tema");
+  const [pageScope, setPageScopeState] = useState<PageScope>("home");
   const [inspectMode, setInspectMode] = useState(true);
   const [selectedElement, setSelectedElement] = useState<InspectorSelection | null>(null);
   const [hoveredPreviewLabel, setHoveredPreviewLabel] = useState<string | null>(null);
@@ -106,7 +118,8 @@ export function useStudioState({
     (next: InspectorSelection | null, scrollIntoView = false) => {
       setSelectedElement(next);
       postToPreview({ type: "irb-studio:set-active", selection: next, scrollIntoView });
-      if (next) {
+      // Cabeçalho e tarja abrem um painel flutuante sobre a prévia: não troca o painel no mobile
+      if (next && !isFloatingPanelTarget(next.targetId)) {
         setMobilePane("edit");
         sidebarScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -114,11 +127,32 @@ export function useStudioState({
     [postToPreview]
   );
 
+  /** Página do seletor da barra: troca a view da prévia (Home ou primeiro produto). */
+  const setPageScope = useCallback(
+    (page: PageScope) => {
+      setPageScopeState(page);
+      postToPreview({ type: "irb-studio:set-page", page });
+    },
+    [postToPreview]
+  );
+
+  // Seleção que vai para a barra lateral (os alvos do tema abrem o painel flutuante)
+  const sidebarSelection = selectedElement && !isFloatingPanelTarget(selectedElement.targetId) ? selectedElement : null;
+  const floatingSelection = selectedElement && isFloatingPanelTarget(selectedElement.targetId) ? selectedElement : null;
+
   const studioTabs = useTabs({ tabs: STUDIO_TABS, selected: activeTab, onSelect: setActiveTab });
+  const editorModeTabs = useTabs({
+    tabs: EDITOR_MODES,
+    selected: activeTab === "preview" ? editorMode : null,
+    onSelect: (mode) => {
+      setEditorMode(mode);
+      setActiveTab("preview");
+    },
+  });
   const mobileTabs = useTabs({ tabs: MOBILE_PANES, selected: mobilePane, onSelect: setMobilePane });
   const editorTabs = useTabs({
     tabs: EDITOR_TABS,
-    selected: selectedElement ? null : editorTab,
+    selected: sidebarSelection ? null : editorTab,
     onSelect: (tab) => {
       selectAndFocusElement(null);
       setEditorTab(tab);
@@ -157,6 +191,7 @@ export function useStudioState({
 
   const inspectModeRef = useLatest(inspectMode);
   const selectedElementRef = useLatest(selectedElement);
+  const pageScopeRef = useLatest(pageScope);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -179,12 +214,14 @@ export function useStudioState({
         customSectionId?: string;
         scrollY?: unknown;
         slideIdx?: unknown;
+        page?: unknown;
       };
       if (msg.type === "irb-studio:ready") {
         postToPreview({
           type: "irb-studio:set-state",
           inspectMode: inspectModeRef.current,
           activeSelection: selectedElementRef.current,
+          page: pageScopeRef.current,
           ...previewViewStateRef.current,
         });
       } else if (msg.type === "irb-studio:state") {
@@ -192,6 +229,8 @@ export function useStudioState({
         if (typeof msg.scrollY === "number" && Number.isFinite(msg.scrollY)) next.scrollY = msg.scrollY;
         if (typeof msg.slideIdx === "number" && Number.isFinite(msg.slideIdx)) next.slideIdx = msg.slideIdx;
         previewViewStateRef.current = next;
+        // A navegação dentro da prévia (ex.: abrir um produto) troca o escopo do Cabeçalho
+        if (msg.page === "home" || msg.page === "product") setPageScopeState(msg.page);
       } else if (msg.type === "irb-studio:hover") {
         setHoveredPreviewLabel(msg.label ?? null);
       } else if (msg.type === "irb-studio:select" && msg.targetId && INSPECTOR_META[msg.targetId]) {
@@ -203,13 +242,15 @@ export function useStudioState({
           subIndex: msg.subIndex,
           customSectionId: msg.customSectionId,
         });
-        setMobilePane("edit");
-        sidebarScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        if (!isFloatingPanelTarget(msg.targetId)) {
+          setMobilePane("edit");
+          sidebarScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        }
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [postToPreview, inspectModeRef, selectedElementRef]);
+  }, [postToPreview, inspectModeRef, selectedElementRef, pageScopeRef]);
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -551,6 +592,7 @@ export function useStudioState({
     router,
     bp,
     baselineTheme,
+    baselineBp,
     pendingReanalysis,
     setPendingReanalysis,
     currentMode,
@@ -564,6 +606,13 @@ export function useStudioState({
     setEditorTab,
     device,
     setDevice,
+    editorMode,
+    setEditorMode,
+    editorModeTabs,
+    pageScope,
+    setPageScope,
+    sidebarSelection,
+    floatingSelection,
     inspectMode,
     setInspectMode,
     selectedElement,

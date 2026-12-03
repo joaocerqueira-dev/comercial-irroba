@@ -7,6 +7,10 @@ export function buildStudioInspectorSnippet(): string {
     body.irb-inspect-mode .headerContent_logo,
     body.irb-inspect-mode .headerContent_navInline,
     body.irb-inspect-mode .headerContent_categories,
+    body.irb-inspect-mode .categoriesList--sub,
+    body.irb-inspect-mode .headerContent_search,
+    body.irb-inspect-mode .headerContent_account,
+    body.irb-inspect-mode .headerContent_cart,
     body.irb-inspect-mode [data-irb-section],
     body.irb-inspect-mode [data-irb-custom-section],
     body.irb-inspect-mode .secondaryBannerSection,
@@ -104,6 +108,51 @@ export function buildStudioInspectorSnippet(): string {
         postToParent(Object.assign({ type: 'irb-studio:state' }, patch));
       }
 
+      // Página atual da prévia: 'home' na view inicial; 'product' em produto ou categoria
+      // (as duas usam os estilos do cabeçalho das demais páginas).
+      function currentPage() {
+        const home = document.getElementById('irb-view-home');
+        return !home || home.classList.contains('active') ? 'home' : 'product';
+      }
+
+      // Cliques que o próprio inspetor dispara para navegar (set-page) não viram seleção
+      let programmaticClick = false;
+      function clickWithoutInspector(el) {
+        if (!el) return false;
+        programmaticClick = true;
+        try {
+          el.click();
+        } finally {
+          programmaticClick = false;
+        }
+        return true;
+      }
+
+      function goToPage(page) {
+        if (page === currentPage()) return;
+        if (page === 'product') {
+          clickWithoutInspector(
+            document.querySelector('#irb-view-home [data-open-pdp]') ||
+              document.querySelector('[data-open-pdp]') ||
+              document.querySelector('article.product .product-image-wrap')
+          );
+        } else if (page === 'home') {
+          clickWithoutInspector(document.getElementById('irb-go-home-logo') || document.querySelector('[data-go-home]'));
+        }
+      }
+
+      let lastReportedPage = currentPage();
+      function reportPageIfChanged() {
+        const page = currentPage();
+        if (page === lastReportedPage) return;
+        lastReportedPage = page;
+        writeSavedState({ page: page });
+      }
+      const homeView = document.getElementById('irb-view-home');
+      if (homeView && typeof MutationObserver === 'function') {
+        new MutationObserver(reportPageIfChanged).observe(homeView, { attributes: true, attributeFilter: ['class'] });
+      }
+
       let inspectMode = true;
       let activeSelection = null;
       let hoveredMatch = null;
@@ -139,7 +188,9 @@ export function buildStudioInspectorSnippet(): string {
         }
         if (t === 'announcement') return document.querySelector('.overlineModule');
         if (t === 'header-logo') return document.querySelector('.headerContent_logo');
-        if (t === 'header-nav') return document.querySelector('.headerContent_navInline, .headerContent_categories') || document.querySelector('header.irb-header');
+        if (t === 'header-nav') return document.querySelector('.headerContent_categories, .headerContent_navInline') || document.querySelector('header.irb-header');
+        if (t === 'header-subcategories') return document.querySelector('.categoriesList--sub') || document.querySelector('.headerContent_categories') || document.querySelector('header.irb-header');
+        if (t === 'header-buttons') return document.querySelector('.headerContent_search, .headerContent_account, .headerContent_cart') || document.querySelector('header.irb-header');
         if (t === 'header') return document.querySelector('header.irb-header');
         if (t === 'hero') return document.querySelector('[data-irb-section="hero"]');
         if (t === 'tarja') return document.querySelector('[data-irb-section="tarja"]');
@@ -171,17 +222,25 @@ export function buildStudioInspectorSnippet(): string {
         if (node.closest('[data-irb-inspector-ui]')) return null;
         if (node.closest('#irb-account-dropdown, #irb-account-backdrop, #irb-account-modal')) return null;
 
-        const logo = node.closest('.headerContent_logo');
-        if (logo) return { targetId: 'header-logo', label: 'Logotipo da Loja', el: logo };
+        // Ordem do contrato B: a tarja fica dentro do header, por isso vem antes;
+        // depois subcategorias, logo, botões, categorias e, por fim, o header inteiro.
+        const overline = node.closest('.overlineModule');
+        if (overline) return { targetId: 'announcement', label: 'Tarja informativa', el: overline };
 
-        const nav = node.closest('.headerContent_navInline, .headerContent_categories');
-        if (nav) return { targetId: 'header-nav', label: 'Menu de Categorias', el: nav };
+        const subcategories = node.closest('.categoriesList--sub');
+        if (subcategories) return { targetId: 'header-subcategories', label: 'Subcategorias', el: subcategories };
+
+        const logo = node.closest('.headerContent_logo');
+        if (logo) return { targetId: 'header-logo', label: 'Logotipo', el: logo };
+
+        const headerButton = node.closest('.headerContent_search, .headerContent_account, .headerContent_cart');
+        if (headerButton) return { targetId: 'header-buttons', label: 'Botões do cabeçalho', el: headerButton };
+
+        const nav = node.closest('.headerContent_categories, .headerContent_navInline');
+        if (nav) return { targetId: 'header-nav', label: 'Links das categorias', el: nav };
 
         const header = node.closest('header.irb-header');
         if (header) return { targetId: 'header', label: 'Cabeçalho', el: header };
-
-        const overline = node.closest('.overlineModule');
-        if (overline) return { targetId: 'announcement', label: 'Barra de Aviso (Overline)', el: overline };
 
         const pdp = node.closest('#irb-view-product.active .pdpGrid');
         if (pdp) return { targetId: 'pdp', label: 'Página de Produto (PDP)', el: pdp };
@@ -213,7 +272,7 @@ export function buildStudioInspectorSnippet(): string {
         }
 
         const tarja = node.closest('[data-irb-section="tarja"]');
-        if (tarja) return { targetId: 'tarja', label: 'Tarja Informativa', el: tarja };
+        if (tarja) return { targetId: 'tarja', label: 'Faixa de Benefícios', el: tarja };
 
         const galleryCard = node.closest('[data-irb-section="editorialGallery"] a[data-irb-cat]:not([data-irb-cat="all"])');
         if (galleryCard) {
@@ -408,7 +467,7 @@ export function buildStudioInspectorSnippet(): string {
       document.addEventListener(
         'click',
         (e) => {
-          if (!inspectMode) return;
+          if (!inspectMode || programmaticClick) return;
           const targetNode = e.target instanceof Element ? e.target : null;
           if (!targetNode) return;
 
@@ -477,6 +536,7 @@ export function buildStudioInspectorSnippet(): string {
           if (typeof msg.inspectMode === 'boolean') inspectMode = msg.inspectMode;
           activeSelection = msg.activeSelection || null;
           syncBodyClass();
+          if (msg.page === 'home' || msg.page === 'product') goToPage(msg.page);
           if (typeof msg.slideIdx === 'number') applySlideIndex(msg.slideIdx);
           restoreScroll(msg.scrollY);
           refreshOverlays();
@@ -503,6 +563,9 @@ export function buildStudioInspectorSnippet(): string {
             });
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
+          refreshOverlays();
+        } else if (msg.type === 'irb-studio:set-page') {
+          if (msg.page === 'home' || msg.page === 'product') goToPage(msg.page);
           refreshOverlays();
         } else if (msg.type === 'irb-studio:show-slide') {
           applySlideIndex(Number(msg.slideIdx || 0));

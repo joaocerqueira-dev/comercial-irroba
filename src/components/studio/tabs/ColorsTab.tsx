@@ -1,11 +1,10 @@
 "use client";
 
 import { ColorField } from "@/components/studio/ColorField";
-import { HeaderLinksHoverControls } from "@/components/studio/HeaderLinksHoverControls";
 import { Field } from "@/components/ui/Field";
 import type { StudioState } from "@/components/studio/useStudioState";
 
-/** Aba Cores/Botões: tokens de cor, botões, cards, tarja, cabeçalho e rodapé. */
+/** Aba Cores: botão Comprar, cards e rodapé (o tema geral fica em Configurações). */
 export function ColorsTab({ studio }: { studio: StudioState }) {
   const {
     bp,
@@ -14,163 +13,16 @@ export function ColorsTab({ studio }: { studio: StudioState }) {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2.5 rounded-xl border border-zinc-200 p-3">
-        <div className="font-bold text-zinc-800">8 Tokens de Cor (Tema LIME)</div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <ColorField
-            label="Cor Primária"
-            value={bp.theme.primaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, primaryBackground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Texto s/ Primária"
-            value={bp.theme.primaryForeground}
-            contrastWith={bp.theme.primaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, primaryForeground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Cor Secundária"
-            value={bp.theme.secondaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, secondaryBackground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Texto s/ Secundária"
-            value={bp.theme.secondaryForeground}
-            contrastWith={bp.theme.secondaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, secondaryForeground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Cor Neutra (Faixas)"
-            value={bp.theme.neutralBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, neutralBackground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Texto s/ Neutra"
-            value={bp.theme.neutralForeground}
-            contrastWith={bp.theme.neutralBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, neutralForeground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Fundo Padrão"
-            value={bp.theme.bodyBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, bodyBackground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Texto s/ Fundo"
-            value={bp.theme.bodyForeground}
-            contrastWith={bp.theme.bodyBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, bodyForeground: v },
-              }))
-            }
-          />
-        </div>
-      </div>
+      <p className="rounded-xl border border-brand-200 bg-brand-50/60 p-3 text-xs text-zinc-700">
+        Paleta, fontes, arredondamento e botões do tema ficam em <strong>Configurações</strong>, na barra superior.
+        Cabeçalho e tarja informativa são editados clicando neles na prévia.
+      </p>
 
       {/* Botões e Cards */}
       <div className="space-y-3 rounded-xl border border-zinc-200 p-3">
-        <div className="font-bold text-zinc-800">Botões (Primário, Secundário &amp; Comprar)</div>
+        <div className="font-bold text-zinc-800">Botão Comprar &amp; Cards</div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <ColorField
-            label="Botão Primário (Fundo)"
-            value={bp.theme.btnPrimaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, btnPrimaryBackground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Botão Primário (Texto)"
-            value={bp.theme.btnPrimaryColor}
-            contrastWith={bp.theme.btnPrimaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, btnPrimaryColor: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Botão Secundário (Fundo)"
-            value={bp.theme.btnSecondaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, btnSecondaryBackground: v },
-              }))
-            }
-          />
-          <ColorField
-            label="Botão Secundário (Texto)"
-            value={bp.theme.btnSecondaryColor}
-            contrastWith={bp.theme.btnSecondaryBackground}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, btnSecondaryColor: v },
-              }))
-            }
-          />
-        </div>
-
-        <label className="flex items-center gap-2 pt-1">
-          <input
-            type="checkbox"
-            checked={bp.theme.btnSecondaryOutline}
-            onChange={(e) =>
-              updateBp((prev) => ({
-                ...prev,
-                theme: { ...prev.theme, btnSecondaryOutline: e.target.checked },
-              }))
-            }
-          />
-          <span className="font-medium text-zinc-700">
-            Botão secundário com contorno (outline)
-          </span>
-        </label>
-
-        <div className="border-t border-zinc-100 pt-2.5">
-          <div className="mb-2 font-semibold text-zinc-700">Botão Comprar dos Produtos</div>
+        <div>
           <div className="mb-2">
             <Field label="Texto do Botão" labelClassName="mb-1 block text-zinc-500">
             <input
@@ -296,62 +148,8 @@ export function ColorsTab({ studio }: { studio: StudioState }) {
 
       {/* Tarja, Cabeçalho & Rodapé */}
       <div className="space-y-2.5 rounded-xl border border-zinc-200 p-3">
-        <div className="font-bold text-zinc-800">Tarja, Cabeçalho &amp; Rodapé</div>
+        <div className="font-bold text-zinc-800">Rodapé</div>
         <div className="grid grid-cols-2 gap-2.5">
-          <ColorField
-            label="Tarja (Fundo)"
-            value={bp.visualOverrides.announcement.background}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                visualOverrides: {
-                  ...prev.visualOverrides,
-                  announcement: { ...prev.visualOverrides.announcement, background: v },
-                },
-              }))
-            }
-          />
-          <ColorField
-            label="Tarja (Texto)"
-            value={bp.visualOverrides.announcement.foreground}
-            contrastWith={bp.visualOverrides.announcement.background}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                visualOverrides: {
-                  ...prev.visualOverrides,
-                  announcement: { ...prev.visualOverrides.announcement, foreground: v },
-                },
-              }))
-            }
-          />
-          <ColorField
-            label="Cabeçalho (Fundo)"
-            value={bp.visualOverrides.header.background ?? "#FFFFFF"}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                visualOverrides: {
-                  ...prev.visualOverrides,
-                  header: { ...prev.visualOverrides.header, background: v },
-                },
-              }))
-            }
-          />
-          <ColorField
-            label="Cabeçalho (Texto)"
-            value={bp.visualOverrides.header.foreground ?? "#111827"}
-            contrastWith={bp.visualOverrides.header.background}
-            onChange={(v) =>
-              updateBp((prev) => ({
-                ...prev,
-                visualOverrides: {
-                  ...prev.visualOverrides,
-                  header: { ...prev.visualOverrides.header, foreground: v },
-                },
-              }))
-            }
-          />
           <ColorField
             label="Rodapé (Fundo)"
             value={bp.visualOverrides.footer.background}
@@ -408,54 +206,6 @@ export function ColorsTab({ studio }: { studio: StudioState }) {
           />
         </div>
 
-        <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-zinc-700">Opacidade do Cabeçalho</span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
-                  updateBp((prev) => ({
-                    ...prev,
-                    visualOverrides: {
-                      ...prev.visualOverrides,
-                      header: { ...prev.visualOverrides.header, backgroundOpacity: 0 },
-                    },
-                  }))
-                }
-                className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-brand-600 hover:bg-brand-50"
-              >
-                100% Transparente
-              </button>
-              <strong className="font-mono text-zinc-900">
-                {Math.round((bp.visualOverrides.header.backgroundOpacity ?? 1) * 100)}%
-              </strong>
-            </div>
-          </div>
-          <input
-            aria-label="Opacidade do fundo do cabeçalho"
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={bp.visualOverrides.header.backgroundOpacity}
-            onChange={(e) =>
-              updateBp((prev) => ({
-                ...prev,
-                visualOverrides: {
-                  ...prev.visualOverrides,
-                  header: {
-                    ...prev.visualOverrides.header,
-                    backgroundOpacity: Number(e.target.value),
-                  },
-                },
-              }))
-            }
-            className="w-full accent-brand-500"
-          />
-        </div>
-
-        <HeaderLinksHoverControls bp={bp} onUpdateBp={updateBp} />
       </div>
     </div>
   );

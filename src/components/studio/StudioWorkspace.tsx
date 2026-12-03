@@ -1,6 +1,6 @@
 "use client";
 
-import { Hand, Monitor, MousePointerClick, Smartphone, X } from "lucide-react";
+import { Hand, MousePointerClick, X } from "lucide-react";
 import { PREVIEW_IFRAME_SANDBOX } from "@/lib/security/preview-isolation";
 import StoreCompareView from "@/components/StoreCompareView";
 import { ExportPanel } from "@/components/studio/ExportPanel";
@@ -108,28 +108,6 @@ export function StudioWorkspace({ studio, sourceUrl, detectedPlatform, screensho
             )}
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setDevice("desktop")}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                device === "desktop" ? "bg-irroba-ink text-white" : "text-zinc-600 hover:text-irroba-ink"
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" />
-              Desktop
-            </button>
-            <button
-              type="button"
-              onClick={() => setDevice("mobile")}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                device === "mobile" ? "bg-irroba-ink text-white" : "text-zinc-600 hover:text-irroba-ink"
-              }`}
-            >
-              <Smartphone className="h-3.5 w-3.5" />
-              Mobile
-            </button>
-          </div>
         </div>
 
         <div className="flex flex-1 items-start justify-center overflow-auto rounded-2xl border border-zinc-200 bg-zinc-200/60 p-3">
@@ -141,7 +119,11 @@ export function StudioWorkspace({ studio, sourceUrl, detectedPlatform, screensho
             sandbox={PREVIEW_IFRAME_SANDBOX}
             title="Preview Irroba LIME"
             className={`h-full rounded-xl bg-white shadow-xl transition-all duration-300 ${
-              device === "mobile" ? "w-[390px] rounded-[28px] border-8 border-irroba-ink" : "w-full"
+              device === "mobile"
+                ? "w-[390px] rounded-[28px] border-8 border-irroba-ink"
+                : device === "tablet"
+                  ? "w-[820px] max-w-full rounded-[22px] border-8 border-irroba-ink"
+                  : "w-full"
             }`}
           />
         </div>
@@ -158,7 +140,8 @@ export function StudioWorkspace({ studio, sourceUrl, detectedPlatform, screensho
           screenshotPath={screenshotPath}
           mobileFullScreenshotPath={mobileFullScreenshotPath}
           mobileScreenshotPath={mobileScreenshotPath}
-          device={device}
+          // A comparação só tem desktop e mobile: o tablet usa o desktop
+          device={device === "mobile" ? "mobile" : "desktop"}
           onDeviceChange={setDevice}
           proposalSrcDoc={compareHtml}
         />

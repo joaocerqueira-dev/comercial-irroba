@@ -66,7 +66,7 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
       await studio.waitForLoadState("load");
 
       await studio.locator(".overlineModule").hover();
-      expect(await studio.locator("#irb-studio-hover-title").textContent()).toContain("Barra de Aviso");
+      expect(await studio.locator("#irb-studio-hover-title").textContent()).toContain("Tarja informativa");
 
       await studio.locator(".headerContent_logo").hover();
       expect(await studio.locator("#irb-studio-hover-title").textContent()).toContain("Logotipo");
