@@ -350,16 +350,15 @@ export interface ExtractedNavChild {
 
 /**
  * Categoria extraída com as subcategorias do menu, quando ele é aninhado.
- * `children` fica fora do ExtractedStoreDataSchema (blueprint.ts): o fluxo de geração passa o
- * objeto direto ao architect, mas um safeParse do schema (reanálise) descarta o campo.
+ * `children` também é aceito (opcional) pelo ExtractedStoreDataSchema, então sobrevive à reanálise.
  */
 export type ExtractedCategoryWithChildren = ExtractedStoreData["categories"][number] & {
   children?: ExtractedNavChild[];
 };
 
 /**
- * Estilo do cabeçalho de origem lido além dos tokens do schema. Mesma ressalva de `children`:
- * some num safeParse do ExtractedStoreDataSchema.
+ * Estilo do cabeçalho de origem. Os mesmos campos existem (opcionais) em
+ * ExtractedStoreDataSchema.tokens, então sobrevivem à reanálise.
  */
 export interface ExtractedHeaderStyleTokens {
   /** `position` computado do cabeçalho (static, relative, sticky, fixed, absolute). */

@@ -107,6 +107,13 @@ export const ExtractedStoreDataSchema = z.object({
     headingFont: z.string().max(5000).optional(),
     bodyFont: z.string().max(5000).optional(),
     borderRadiusPx: z.number().optional(),
+    // Estilo do cabeçalho de origem (editor LIME, Entrega D); opcionais para dados antigos.
+    headerPosition: z.string().max(50).optional(),
+    navLinkForeground: z.string().max(5000).optional(),
+    navLinkTransform: z.string().max(50).optional(),
+    navLinkFontSizePx: z.number().optional(),
+    logoWidthPx: z.number().optional(),
+    logoHeightPx: z.number().optional(),
   }),
   announcementText: z.string().max(5000).optional(),
   sectionHeadings: z.array(z.string().max(5000)).default([]),
@@ -115,6 +122,10 @@ export const ExtractedStoreDataSchema = z.object({
       label: z.string().max(5000),
       href: z.string().max(5000),
       imageUrl: z.string().max(4000000).optional(),
+      // Subcategorias do menu de origem (1 nível).
+      children: z
+        .array(z.object({ label: z.string().max(5000), href: z.string().max(5000) }))
+        .optional(),
     })
   ),
   banners: z.array(ExtractedBannerSchema),
