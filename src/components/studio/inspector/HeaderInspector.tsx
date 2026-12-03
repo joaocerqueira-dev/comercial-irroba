@@ -174,14 +174,19 @@ export function logoPairRatio(current: { w: number; h: number }, natural: LogoNa
  * Tamanho exibido de um lado do logo: o salvo, se > 0; com o lado em 0 (automático), o tamanho
  * natural da imagem, escalado pelo outro lado quando ele estiver definido. Sem imagem, 0.
  */
+/** Altura com que o preview exibe o logo quando largura e altura estão em 0 (automático). */
+export const LOGO_AUTO_HEIGHT_PX = 40;
+
 export function displayedLogoSide(side: "w" | "h", current: { w: number; h: number }, natural: LogoNatural): number {
   const own = side === "w" ? current.w : current.h;
   if (own > 0) return own;
-  if (!natural || natural.w <= 0 || natural.h <= 0) return 0;
   const other = side === "w" ? current.h : current.w;
+  // Com 0x0 o compilador exibe o logo com LOGO_AUTO_HEIGHT_PX de altura (context.ts, --logo-height).
+  if (other <= 0 && side === "h") return LOGO_AUTO_HEIGHT_PX;
+  if (!natural || natural.w <= 0 || natural.h <= 0) return 0;
   const ratio = natural.w / natural.h;
   if (other > 0) return clampLogoPx(side === "w" ? other * ratio : other / ratio);
-  return clampLogoPx(side === "w" ? natural.w : natural.h);
+  return clampLogoPx(LOGO_AUTO_HEIGHT_PX * ratio);
 }
 
 /** Tamanho natural da imagem do logo (null enquanto carrega, sem URL ou com erro). */
@@ -280,7 +285,7 @@ function LogoSizePair({
   /** Passo discreto (±1): parte do rascunho, do valor salvo ou, em 0, do tamanho exibido. */
   const step = (side: "w" | "h", delta: number) => {
     const from = draft[side] !== undefined && draft[side]!.trim() !== "" ? shown(side) : displayedLogoSide(side, { w, h }, natural);
-    if (from === 0 && (side === "w" ? w : h) === 0 && !natural) {
+    if (from === 0 && (side === "w" ? w : h) === 0) {
       // Sem imagem carregada não há tamanho exibido conhecido: o lado continua automático.
       setDraft((d) => ({ ...d, [side]: undefined }));
       return;

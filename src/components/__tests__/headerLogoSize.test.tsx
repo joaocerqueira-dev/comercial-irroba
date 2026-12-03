@@ -56,6 +56,13 @@ describe("proporção a partir do automático", () => {
     expect(displayedLogoSide("w", { w: 0, h: 80 }, natural)).toBe(142);
     expect(displayedLogoSide("h", { w: 120, h: 0 }, null)).toBe(0);
     expect(displayedLogoSide("w", { w: 120, h: 0 }, null)).toBe(120);
+    // Imagem grande (1920x1081): com 0x0 o preview exibe 40px de altura, não o tamanho original
+    const big = { w: 1920, h: 1081 };
+    expect(displayedLogoSide("h", { w: 0, h: 0 }, big)).toBe(40);
+    expect(displayedLogoSide("w", { w: 0, h: 0 }, big)).toBe(71);
+    // Sem imagem carregada a altura exibida com 0x0 continua conhecida (40)
+    expect(displayedLogoSide("h", { w: 0, h: 0 }, null)).toBe(40);
+    expect(displayedLogoSide("w", { w: 0, h: 0 }, null)).toBe(0);
   });
 });
 
