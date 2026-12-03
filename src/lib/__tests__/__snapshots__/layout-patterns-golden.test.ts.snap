@@ -778,6 +778,66 @@ exports[`layout patterns golden > fitness > export 1`] = `
       "value": "Lato",
     },
     {
+      "field": "Títulos: Tamanho (typography_data[title-font-size])",
+      "section": "Fonte",
+      "value": "24px",
+    },
+    {
+      "field": "Títulos: Formato (typography_data[title-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Títulos: Alinhamento (typography_data[title-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Títulos: Negrito (typography_data[title-font-weight])",
+      "section": "Fonte",
+      "value": "Sim",
+    },
+    {
+      "field": "Títulos: Itálico (typography_data[title-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Títulos: Sublinhado (typography_data[title-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
+      "field": "Textos: Tamanho (typography_data[text-font-size])",
+      "section": "Fonte",
+      "value": "14px",
+    },
+    {
+      "field": "Textos: Formato (typography_data[text-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Textos: Alinhamento (typography_data[text-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Textos: Negrito (typography_data[text-font-weight])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Itálico (typography_data[text-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Sublinhado (typography_data[text-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
       "field": "Estilo (border-radius)",
       "section": "Arredondamento",
       "value": "Médio",
@@ -1301,6 +1361,18 @@ exports[`layout patterns golden > fitness > html 1`] = `
       --header-link-hover-bg: rgba(0, 0, 0, 0.07);
       --title-font-family: 'Anton', sans-serif;
       --text-font-family: 'Lato', sans-serif;
+      --title-font-size: 24px;
+      --title-text-transform: none;
+      --title-text-align: left;
+      --title-font-weight: 700;
+      --title-font-style: normal;
+      --title-text-decoration: none;
+      --text-font-size: 14px;
+      --text-text-transform: none;
+      --text-text-align: left;
+      --text-font-weight: 400;
+      --text-font-style: normal;
+      --text-text-decoration: none;
       --irb-radius: 12px;
       --productGrid-background: #FFFFFF;
       --productGrid-information-padding-x: 16px;
@@ -1330,8 +1402,8 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .container-full { width: 100%; padding: 0 24px; }
 
     /* ===== Cabeçalho Tema LIME: tokens e variáveis ===== */
-    header { --header-background: initial; }
     header.irb-header {
+      --header-background: initial;
       --spacing-2: .5rem;
       --spacing-4: 1rem;
       --spacing-6: 1.5rem;
@@ -1509,10 +1581,10 @@ exports[`layout patterns golden > fitness > html 1`] = `
     }
 
     /* Regras base (todas as larguras, mobile first) */
-    header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
-    header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
-    header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
-    header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
+    header.irb-header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
+    header.irb-header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
+    header.irb-header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
+    header.irb-header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
 
     .headerContent{align-items:center;display:grid;grid-template-areas:"categories account logo search cart";grid-template-columns:repeat(2,40px) 1fr repeat(2,40px);height:max-content;position:relative;transition:all .6s ease-in-out;width:100%;--headerContent-radius:var(--btn-radius,80px);backdrop-filter:blur(var(--headerContent-background-blur,blur(10.4px)));background-color:var(--headerContent-background,var(--default-headerContent-background));background-image:var(--headerContent-linear-gradient,none);border-radius:var(--headerContent-radius,80px);box-shadow:var(--headerContent-shadow,none);color:var(--headerContent-color,var(--white));font-family:var(--headerContent-font-family,var(--text-font-family));font-size:var(--headerContent-font-size,var(--text-sm));font-weight:var(--headerContent-font-weight,400);gap:var(--headerContent-gap,var(--spacing-2));padding:var(--headerContent-padding-y,var(--spacing-2)) var(--headerContent-padding-x,var(--spacing-2));z-index:var(--headerContent-z-index)}
     .headerContent a{color:var(--headerContent-link-color,var(--link-color));text-decoration:none}
@@ -1535,15 +1607,15 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .headerContent--layout-2{--headerContent-radius:40px;grid-template-areas:"categories logo logo logo . search account cart";grid-template-columns:repeat(4,40px) 1fr repeat(3,40px)}
 
     /* "Expandir cabeçalho" */
-    header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
-    header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
-    header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
-    header.filled .overlineModule>.container{--header-container-size:100%}
+    header.irb-header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
+    header.irb-header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
+    header.irb-header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
+    header.irb-header.filled .overlineModule>.container{--header-container-size:100%}
 
     /* Posição por escopo */
-    .common-home header{position:var(--header-position,fixed);top:var(--header-top,0)}
-    body:not(.common-home) header{position:var(--header-position,sticky);top:var(--header-top,0)}
-    body.page-product-category header{position:var(--header-position,sticky)}
+    .common-home header.irb-header{position:var(--header-position,fixed);top:var(--header-top,0)}
+    body:not(.common-home) header.irb-header{position:var(--header-position,sticky);top:var(--header-top,0)}
+    body.page-product-category header.irb-header{position:var(--header-position,sticky)}
 
     /* Tarja (overline) dentro do header */
     .overlineModule{width:100%}
@@ -1596,32 +1668,32 @@ exports[`layout patterns golden > fitness > html 1`] = `
       transform: translate3d(0, 0, 0);
     }
     /* Componentes genéricos (medidas observadas no core da Irroba) */
-    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
-    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
-    header .btn-icon svg{height:16px;width:16px}
-    header .btn-sm{height:32px;width:32px}
-    header .btn-full{width:100%}
-    header .grid{display:grid;gap:var(--spacing-2)}
-    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    header .d-none{display:none!important}
-    header .categoriesList{margin:0}
-    header details>summary{cursor:pointer;list-style:none}
-    header details>summary::-webkit-details-marker{display:none}
-    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
-    header .search__content{display:none}
+    header.irb-header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header.irb-header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header.irb-header .btn-icon svg{height:16px;width:16px}
+    header.irb-header .btn-sm{height:32px;width:32px}
+    header.irb-header .btn-full{width:100%}
+    header.irb-header .grid{display:grid;gap:var(--spacing-2)}
+    header.irb-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.irb-header .d-none{display:none!important}
+    header.irb-header .categoriesList{margin:0}
+    header.irb-header details>summary{cursor:pointer;list-style:none}
+    header.irb-header details>summary::-webkit-details-marker{display:none}
+    header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header.irb-header .search__content{display:none}
 
     /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
-    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
-    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
-    header .drawer__background{inset:0;position:absolute}
-    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
-    header .drawer[open] section{transform:none}
-    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
-    header .drawer__top h3{font-size:1rem;margin:0}
-    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
-    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
-    header .drawer__content{flex:1;overflow-y:auto}
-    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+    header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header.irb-header .drawer__background{inset:0;position:absolute}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer[open] section{transform:none}
+    header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header.irb-header .drawer__top h3{font-size:1rem;margin:0}
+    header.irb-header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header.irb-header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header.irb-header .drawer__content{flex:1;overflow-y:auto}
+    header.irb-header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
 
     /* Drawer de categorias (mobile, abaixo de 1024px) e lista de categorias */
     .headerContent_categories>.categoriesList{display:none}
@@ -1819,8 +1891,8 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
     /* ===== Cabeçalho LIME: desktop ===== */
     @media (min-width: 1024px) {
-    header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
-    header>.container{gap:var(--spacing-4)}
+    header.irb-header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
+    header.irb-header>.container{gap:var(--spacing-4)}
     .headerContent{--headerContent-padding-x:var(--spacing-6);--headerContent-padding-y:var(--spacing-4);grid-template-areas:"logo logo logo categories search account cart";grid-template-columns:repeat(3,40px) 1fr repeat(3,40px)}
     .headerContent_logo{justify-content:flex-start}
     .headerContent_logo img{height:var(--logo-height,auto);width:var(--logo-width,100%)}
@@ -1833,14 +1905,18 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{position:relative;width:max-content}
+    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
+       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
     /* Dropdown de subcategorias */
     .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList__item:hover>.categoriesList,.headerContent_categories #categories-content.drawer section .categoriesList__item>[open]+.categoriesList{opacity:1;transform:translateX(-50%) scale(1);visibility:visible}
 
@@ -1853,7 +1929,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .headerContent--layout-3 .categoriesList.nav{justify-content:center}
     .headerContent--layout-3 .headerContent_logo{justify-content:center}
     .headerContent--layout-3 .headerContent_logo img{max-width:150px}
-    header.filled .headerContent{--headerContent-radius:0}
+    header.irb-header.filled .headerContent{--headerContent-radius:0}
 
     /* Estado de interação (só desktop) */
     .headerContent:hover,.headerContent:has(.drawer[open]),.headerContent:has(.dropdown-active),.headerContent:has(.search__content.show){background-color:var(--headerContent-background-hover,var(--headerContent-background,var(--default-headerContent-background)))}
@@ -1862,10 +1938,10 @@ exports[`layout patterns golden > fitness > html 1`] = `
     .headerContent:hover .headerContent_logo img,.headerContent:has(.drawer[open]) .headerContent_logo img,.headerContent:has(.dropdown-active) .headerContent_logo img,.headerContent:has(.search__content.show) .headerContent_logo img{filter:var(--logo-filter,none)}
     .headerContent:hover:has(#hover_logo) #default_logo{display:none}
     .headerContent:hover:has(#hover_logo) #hover_logo{display:block}
-    header.filled:has(.dropdown-active),header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    header.irb-header.filled:has(.dropdown-active),header.irb-header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 
     /* Ocultar ao rolar */
-    body.scrolled header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
+    body.scrolled header.irb-header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
     }
 
     /* ===== Rolagem (todas as larguras) ===== */
@@ -1873,13 +1949,13 @@ exports[`layout patterns golden > fitness > html 1`] = `
     body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item a,body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item:not(.categoriesList__item--all) svg{color:var(--categoryLink-foreground-hover,var(--categoryLink-foreground,currentColor))}
     body.scrolled .headerContent .btn{background-color:var(--headerContent-btn-background-hover,var(--headerContent-btn-background,transparent))!important;color:var(--headerContent-btn-foreground-hover,var(--headerContent-btn-foreground,var(--primary)))!important}
     body.scrolled .headerContent .headerContent_logo img{filter:var(--logo-filter,none)}
-    body.scrolled header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    body.scrolled header.irb-header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
     body.scrolled .headerContent:has(#hover_logo) #default_logo{display:none}
     body.scrolled .headerContent:has(#hover_logo) #hover_logo{display:block}
     /* drawer, dropdown e busca abertos também trocam o logo, em qualquer largura */
     .headerContent:has(.drawer[open]):has(#hover_logo) #default_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #default_logo,.headerContent:has(.search__content.show):has(#hover_logo) #default_logo{display:none}
     .headerContent:has(.drawer[open]):has(#hover_logo) #hover_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #hover_logo,.headerContent:has(.search__content.show):has(#hover_logo) #hover_logo{display:block}
-    body.scrolled.scroll-up header{transform:translateY(0)}
+    body.scrolled.scroll-up header.irb-header{transform:translateY(0)}
 
     /* Views Control */
     .storeView { display: none; }
@@ -2454,8 +2530,10 @@ exports[`layout patterns golden > fitness > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    .productList__title { font-size: 28px; margin: 0 0 6px; font-weight: 700; }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: 14px; }
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
+       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -2923,7 +3001,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -3064,7 +3142,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -3152,7 +3230,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
 </section>
       <section class="reviewModule" data-irb-section="testimonials">
         <div class="container">
-          <div class="productList__header" style="text-align:center;">
+          <div class="productList__header" style="text-align:center;--productList-title-align:center;">
             <h2 class="productList__title">Quem compra recomenda</h2>
             <p class="productList__subtitle">Depoimentos ilustrativos — substitua pelas avaliações reais da sua loja.</p>
           </div>
@@ -3390,7 +3468,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
         </div>
 
         <section style="border-top:1px solid rgba(0,0,0,0.08);padding:38px 0 56px;">
-          <h2 class="productList__title" style="font-size:24px;margin-bottom:20px;">Produtos Relacionados</h2>
+          <h2 class="productList__title" style="margin-bottom:20px;">Produtos Relacionados</h2>
           <div class="productList__grid" id="irb-pdp-related"></div>
         </section>
       </div>
@@ -5224,6 +5302,66 @@ exports[`layout patterns golden > generic > export 1`] = `
       "value": "Poppins",
     },
     {
+      "field": "Títulos: Tamanho (typography_data[title-font-size])",
+      "section": "Fonte",
+      "value": "24px",
+    },
+    {
+      "field": "Títulos: Formato (typography_data[title-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Títulos: Alinhamento (typography_data[title-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Títulos: Negrito (typography_data[title-font-weight])",
+      "section": "Fonte",
+      "value": "Sim",
+    },
+    {
+      "field": "Títulos: Itálico (typography_data[title-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Títulos: Sublinhado (typography_data[title-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
+      "field": "Textos: Tamanho (typography_data[text-font-size])",
+      "section": "Fonte",
+      "value": "14px",
+    },
+    {
+      "field": "Textos: Formato (typography_data[text-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Textos: Alinhamento (typography_data[text-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Textos: Negrito (typography_data[text-font-weight])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Itálico (typography_data[text-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Sublinhado (typography_data[text-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
       "field": "Estilo (border-radius)",
       "section": "Arredondamento",
       "value": "Sem arredondamento",
@@ -5738,6 +5876,18 @@ exports[`layout patterns golden > generic > html 1`] = `
       --header-link-hover-bg: rgba(0, 0, 0, 0.07);
       --title-font-family: 'Montserrat', sans-serif;
       --text-font-family: 'Poppins', sans-serif;
+      --title-font-size: 24px;
+      --title-text-transform: none;
+      --title-text-align: left;
+      --title-font-weight: 700;
+      --title-font-style: normal;
+      --title-text-decoration: none;
+      --text-font-size: 14px;
+      --text-text-transform: none;
+      --text-text-align: left;
+      --text-font-weight: 400;
+      --text-font-style: normal;
+      --text-text-decoration: none;
       --irb-radius: 0px;
       --productGrid-background: #FFFFFF;
       --productGrid-information-padding-x: 16px;
@@ -5767,8 +5917,8 @@ exports[`layout patterns golden > generic > html 1`] = `
     .container-full { width: 100%; padding: 0 24px; }
 
     /* ===== Cabeçalho Tema LIME: tokens e variáveis ===== */
-    header { --header-background: initial; }
     header.irb-header {
+      --header-background: initial;
       --spacing-2: .5rem;
       --spacing-4: 1rem;
       --spacing-6: 1.5rem;
@@ -5946,10 +6096,10 @@ exports[`layout patterns golden > generic > html 1`] = `
     }
 
     /* Regras base (todas as larguras, mobile first) */
-    header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
-    header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
-    header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
-    header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
+    header.irb-header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
+    header.irb-header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
+    header.irb-header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
+    header.irb-header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
 
     .headerContent{align-items:center;display:grid;grid-template-areas:"categories account logo search cart";grid-template-columns:repeat(2,40px) 1fr repeat(2,40px);height:max-content;position:relative;transition:all .6s ease-in-out;width:100%;--headerContent-radius:var(--btn-radius,80px);backdrop-filter:blur(var(--headerContent-background-blur,blur(10.4px)));background-color:var(--headerContent-background,var(--default-headerContent-background));background-image:var(--headerContent-linear-gradient,none);border-radius:var(--headerContent-radius,80px);box-shadow:var(--headerContent-shadow,none);color:var(--headerContent-color,var(--white));font-family:var(--headerContent-font-family,var(--text-font-family));font-size:var(--headerContent-font-size,var(--text-sm));font-weight:var(--headerContent-font-weight,400);gap:var(--headerContent-gap,var(--spacing-2));padding:var(--headerContent-padding-y,var(--spacing-2)) var(--headerContent-padding-x,var(--spacing-2));z-index:var(--headerContent-z-index)}
     .headerContent a{color:var(--headerContent-link-color,var(--link-color));text-decoration:none}
@@ -5972,15 +6122,15 @@ exports[`layout patterns golden > generic > html 1`] = `
     .headerContent--layout-2{--headerContent-radius:40px;grid-template-areas:"categories logo logo logo . search account cart";grid-template-columns:repeat(4,40px) 1fr repeat(3,40px)}
 
     /* "Expandir cabeçalho" */
-    header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
-    header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
-    header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
-    header.filled .overlineModule>.container{--header-container-size:100%}
+    header.irb-header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
+    header.irb-header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
+    header.irb-header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
+    header.irb-header.filled .overlineModule>.container{--header-container-size:100%}
 
     /* Posição por escopo */
-    .common-home header{position:var(--header-position,fixed);top:var(--header-top,0)}
-    body:not(.common-home) header{position:var(--header-position,sticky);top:var(--header-top,0)}
-    body.page-product-category header{position:var(--header-position,sticky)}
+    .common-home header.irb-header{position:var(--header-position,fixed);top:var(--header-top,0)}
+    body:not(.common-home) header.irb-header{position:var(--header-position,sticky);top:var(--header-top,0)}
+    body.page-product-category header.irb-header{position:var(--header-position,sticky)}
 
     /* Tarja (overline) dentro do header */
     .overlineModule{width:100%}
@@ -6033,32 +6183,32 @@ exports[`layout patterns golden > generic > html 1`] = `
       transform: translate3d(0, 0, 0);
     }
     /* Componentes genéricos (medidas observadas no core da Irroba) */
-    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
-    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
-    header .btn-icon svg{height:16px;width:16px}
-    header .btn-sm{height:32px;width:32px}
-    header .btn-full{width:100%}
-    header .grid{display:grid;gap:var(--spacing-2)}
-    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    header .d-none{display:none!important}
-    header .categoriesList{margin:0}
-    header details>summary{cursor:pointer;list-style:none}
-    header details>summary::-webkit-details-marker{display:none}
-    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
-    header .search__content{display:none}
+    header.irb-header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header.irb-header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header.irb-header .btn-icon svg{height:16px;width:16px}
+    header.irb-header .btn-sm{height:32px;width:32px}
+    header.irb-header .btn-full{width:100%}
+    header.irb-header .grid{display:grid;gap:var(--spacing-2)}
+    header.irb-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.irb-header .d-none{display:none!important}
+    header.irb-header .categoriesList{margin:0}
+    header.irb-header details>summary{cursor:pointer;list-style:none}
+    header.irb-header details>summary::-webkit-details-marker{display:none}
+    header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header.irb-header .search__content{display:none}
 
     /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
-    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
-    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
-    header .drawer__background{inset:0;position:absolute}
-    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
-    header .drawer[open] section{transform:none}
-    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
-    header .drawer__top h3{font-size:1rem;margin:0}
-    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
-    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
-    header .drawer__content{flex:1;overflow-y:auto}
-    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+    header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header.irb-header .drawer__background{inset:0;position:absolute}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer[open] section{transform:none}
+    header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header.irb-header .drawer__top h3{font-size:1rem;margin:0}
+    header.irb-header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header.irb-header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header.irb-header .drawer__content{flex:1;overflow-y:auto}
+    header.irb-header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
 
     /* Drawer de categorias (mobile, abaixo de 1024px) e lista de categorias */
     .headerContent_categories>.categoriesList{display:none}
@@ -6256,8 +6406,8 @@ exports[`layout patterns golden > generic > html 1`] = `
     .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
     /* ===== Cabeçalho LIME: desktop ===== */
     @media (min-width: 1024px) {
-    header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
-    header>.container{gap:var(--spacing-4)}
+    header.irb-header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
+    header.irb-header>.container{gap:var(--spacing-4)}
     .headerContent{--headerContent-padding-x:var(--spacing-6);--headerContent-padding-y:var(--spacing-4);grid-template-areas:"logo logo logo categories search account cart";grid-template-columns:repeat(3,40px) 1fr repeat(3,40px)}
     .headerContent_logo{justify-content:flex-start}
     .headerContent_logo img{height:var(--logo-height,auto);width:var(--logo-width,100%)}
@@ -6270,14 +6420,18 @@ exports[`layout patterns golden > generic > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{position:relative;width:max-content}
+    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
+       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
     /* Dropdown de subcategorias */
     .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList__item:hover>.categoriesList,.headerContent_categories #categories-content.drawer section .categoriesList__item>[open]+.categoriesList{opacity:1;transform:translateX(-50%) scale(1);visibility:visible}
 
@@ -6290,7 +6444,7 @@ exports[`layout patterns golden > generic > html 1`] = `
     .headerContent--layout-3 .categoriesList.nav{justify-content:center}
     .headerContent--layout-3 .headerContent_logo{justify-content:center}
     .headerContent--layout-3 .headerContent_logo img{max-width:150px}
-    header.filled .headerContent{--headerContent-radius:0}
+    header.irb-header.filled .headerContent{--headerContent-radius:0}
 
     /* Estado de interação (só desktop) */
     .headerContent:hover,.headerContent:has(.drawer[open]),.headerContent:has(.dropdown-active),.headerContent:has(.search__content.show){background-color:var(--headerContent-background-hover,var(--headerContent-background,var(--default-headerContent-background)))}
@@ -6299,10 +6453,10 @@ exports[`layout patterns golden > generic > html 1`] = `
     .headerContent:hover .headerContent_logo img,.headerContent:has(.drawer[open]) .headerContent_logo img,.headerContent:has(.dropdown-active) .headerContent_logo img,.headerContent:has(.search__content.show) .headerContent_logo img{filter:var(--logo-filter,none)}
     .headerContent:hover:has(#hover_logo) #default_logo{display:none}
     .headerContent:hover:has(#hover_logo) #hover_logo{display:block}
-    header.filled:has(.dropdown-active),header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    header.irb-header.filled:has(.dropdown-active),header.irb-header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 
     /* Ocultar ao rolar */
-    body.scrolled header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
+    body.scrolled header.irb-header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
     }
 
     /* ===== Rolagem (todas as larguras) ===== */
@@ -6310,13 +6464,13 @@ exports[`layout patterns golden > generic > html 1`] = `
     body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item a,body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item:not(.categoriesList__item--all) svg{color:var(--categoryLink-foreground-hover,var(--categoryLink-foreground,currentColor))}
     body.scrolled .headerContent .btn{background-color:var(--headerContent-btn-background-hover,var(--headerContent-btn-background,transparent))!important;color:var(--headerContent-btn-foreground-hover,var(--headerContent-btn-foreground,var(--primary)))!important}
     body.scrolled .headerContent .headerContent_logo img{filter:var(--logo-filter,none)}
-    body.scrolled header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    body.scrolled header.irb-header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
     body.scrolled .headerContent:has(#hover_logo) #default_logo{display:none}
     body.scrolled .headerContent:has(#hover_logo) #hover_logo{display:block}
     /* drawer, dropdown e busca abertos também trocam o logo, em qualquer largura */
     .headerContent:has(.drawer[open]):has(#hover_logo) #default_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #default_logo,.headerContent:has(.search__content.show):has(#hover_logo) #default_logo{display:none}
     .headerContent:has(.drawer[open]):has(#hover_logo) #hover_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #hover_logo,.headerContent:has(.search__content.show):has(#hover_logo) #hover_logo{display:block}
-    body.scrolled.scroll-up header{transform:translateY(0)}
+    body.scrolled.scroll-up header.irb-header{transform:translateY(0)}
 
     /* Views Control */
     .storeView { display: none; }
@@ -6891,8 +7045,10 @@ exports[`layout patterns golden > generic > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    .productList__title { font-size: 28px; margin: 0 0 6px; font-weight: 700; }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: 14px; }
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
+       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -7367,7 +7523,7 @@ exports[`layout patterns golden > generic > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -7445,7 +7601,7 @@ exports[`layout patterns golden > generic > html 1`] = `
       
       <section class="reviewModule" data-irb-section="testimonials">
         <div class="container">
-          <div class="productList__header" style="text-align:center;">
+          <div class="productList__header" style="text-align:center;--productList-title-align:center;">
             <h2 class="productList__title">Quem compra recomenda</h2>
             <p class="productList__subtitle">Depoimentos ilustrativos — substitua pelas avaliações reais da sua loja.</p>
           </div>
@@ -7683,7 +7839,7 @@ exports[`layout patterns golden > generic > html 1`] = `
         </div>
 
         <section style="border-top:1px solid rgba(0,0,0,0.08);padding:38px 0 56px;">
-          <h2 class="productList__title" style="font-size:24px;margin-bottom:20px;">Produtos Relacionados</h2>
+          <h2 class="productList__title" style="margin-bottom:20px;">Produtos Relacionados</h2>
           <div class="productList__grid" id="irb-pdp-related"></div>
         </section>
       </div>
@@ -9694,6 +9850,66 @@ exports[`layout patterns golden > luxury > export 1`] = `
       "value": "Jost",
     },
     {
+      "field": "Títulos: Tamanho (typography_data[title-font-size])",
+      "section": "Fonte",
+      "value": "24px",
+    },
+    {
+      "field": "Títulos: Formato (typography_data[title-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Títulos: Alinhamento (typography_data[title-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Títulos: Negrito (typography_data[title-font-weight])",
+      "section": "Fonte",
+      "value": "Sim",
+    },
+    {
+      "field": "Títulos: Itálico (typography_data[title-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Títulos: Sublinhado (typography_data[title-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
+      "field": "Textos: Tamanho (typography_data[text-font-size])",
+      "section": "Fonte",
+      "value": "14px",
+    },
+    {
+      "field": "Textos: Formato (typography_data[text-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Textos: Alinhamento (typography_data[text-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Textos: Negrito (typography_data[text-font-weight])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Itálico (typography_data[text-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Sublinhado (typography_data[text-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
       "field": "Estilo (border-radius)",
       "section": "Arredondamento",
       "value": "Sem arredondamento",
@@ -10217,6 +10433,18 @@ exports[`layout patterns golden > luxury > html 1`] = `
       --header-link-hover-bg: rgba(0, 0, 0, 0.07);
       --title-font-family: 'Cormorant Garamond', serif;
       --text-font-family: 'Jost', sans-serif;
+      --title-font-size: 24px;
+      --title-text-transform: none;
+      --title-text-align: left;
+      --title-font-weight: 700;
+      --title-font-style: normal;
+      --title-text-decoration: none;
+      --text-font-size: 14px;
+      --text-text-transform: none;
+      --text-text-align: left;
+      --text-font-weight: 400;
+      --text-font-style: normal;
+      --text-text-decoration: none;
       --irb-radius: 0px;
       --productGrid-background: #FAF7F2;
       --productGrid-information-padding-x: 16px;
@@ -10246,8 +10474,8 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .container-full { width: 100%; padding: 0 24px; }
 
     /* ===== Cabeçalho Tema LIME: tokens e variáveis ===== */
-    header { --header-background: initial; }
     header.irb-header {
+      --header-background: initial;
       --spacing-2: .5rem;
       --spacing-4: 1rem;
       --spacing-6: 1.5rem;
@@ -10425,10 +10653,10 @@ exports[`layout patterns golden > luxury > html 1`] = `
     }
 
     /* Regras base (todas as larguras, mobile first) */
-    header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
-    header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
-    header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
-    header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
+    header.irb-header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
+    header.irb-header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
+    header.irb-header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
+    header.irb-header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
 
     .headerContent{align-items:center;display:grid;grid-template-areas:"categories account logo search cart";grid-template-columns:repeat(2,40px) 1fr repeat(2,40px);height:max-content;position:relative;transition:all .6s ease-in-out;width:100%;--headerContent-radius:var(--btn-radius,80px);backdrop-filter:blur(var(--headerContent-background-blur,blur(10.4px)));background-color:var(--headerContent-background,var(--default-headerContent-background));background-image:var(--headerContent-linear-gradient,none);border-radius:var(--headerContent-radius,80px);box-shadow:var(--headerContent-shadow,none);color:var(--headerContent-color,var(--white));font-family:var(--headerContent-font-family,var(--text-font-family));font-size:var(--headerContent-font-size,var(--text-sm));font-weight:var(--headerContent-font-weight,400);gap:var(--headerContent-gap,var(--spacing-2));padding:var(--headerContent-padding-y,var(--spacing-2)) var(--headerContent-padding-x,var(--spacing-2));z-index:var(--headerContent-z-index)}
     .headerContent a{color:var(--headerContent-link-color,var(--link-color));text-decoration:none}
@@ -10451,15 +10679,15 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .headerContent--layout-2{--headerContent-radius:40px;grid-template-areas:"categories logo logo logo . search account cart";grid-template-columns:repeat(4,40px) 1fr repeat(3,40px)}
 
     /* "Expandir cabeçalho" */
-    header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
-    header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
-    header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
-    header.filled .overlineModule>.container{--header-container-size:100%}
+    header.irb-header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
+    header.irb-header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
+    header.irb-header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
+    header.irb-header.filled .overlineModule>.container{--header-container-size:100%}
 
     /* Posição por escopo */
-    .common-home header{position:var(--header-position,fixed);top:var(--header-top,0)}
-    body:not(.common-home) header{position:var(--header-position,sticky);top:var(--header-top,0)}
-    body.page-product-category header{position:var(--header-position,sticky)}
+    .common-home header.irb-header{position:var(--header-position,fixed);top:var(--header-top,0)}
+    body:not(.common-home) header.irb-header{position:var(--header-position,sticky);top:var(--header-top,0)}
+    body.page-product-category header.irb-header{position:var(--header-position,sticky)}
 
     /* Tarja (overline) dentro do header */
     .overlineModule{width:100%}
@@ -10512,32 +10740,32 @@ exports[`layout patterns golden > luxury > html 1`] = `
       transform: translate3d(0, 0, 0);
     }
     /* Componentes genéricos (medidas observadas no core da Irroba) */
-    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
-    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
-    header .btn-icon svg{height:16px;width:16px}
-    header .btn-sm{height:32px;width:32px}
-    header .btn-full{width:100%}
-    header .grid{display:grid;gap:var(--spacing-2)}
-    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    header .d-none{display:none!important}
-    header .categoriesList{margin:0}
-    header details>summary{cursor:pointer;list-style:none}
-    header details>summary::-webkit-details-marker{display:none}
-    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
-    header .search__content{display:none}
+    header.irb-header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header.irb-header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header.irb-header .btn-icon svg{height:16px;width:16px}
+    header.irb-header .btn-sm{height:32px;width:32px}
+    header.irb-header .btn-full{width:100%}
+    header.irb-header .grid{display:grid;gap:var(--spacing-2)}
+    header.irb-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.irb-header .d-none{display:none!important}
+    header.irb-header .categoriesList{margin:0}
+    header.irb-header details>summary{cursor:pointer;list-style:none}
+    header.irb-header details>summary::-webkit-details-marker{display:none}
+    header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header.irb-header .search__content{display:none}
 
     /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
-    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
-    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
-    header .drawer__background{inset:0;position:absolute}
-    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
-    header .drawer[open] section{transform:none}
-    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
-    header .drawer__top h3{font-size:1rem;margin:0}
-    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
-    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
-    header .drawer__content{flex:1;overflow-y:auto}
-    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+    header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header.irb-header .drawer__background{inset:0;position:absolute}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer[open] section{transform:none}
+    header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header.irb-header .drawer__top h3{font-size:1rem;margin:0}
+    header.irb-header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header.irb-header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header.irb-header .drawer__content{flex:1;overflow-y:auto}
+    header.irb-header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
 
     /* Drawer de categorias (mobile, abaixo de 1024px) e lista de categorias */
     .headerContent_categories>.categoriesList{display:none}
@@ -10735,8 +10963,8 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
     /* ===== Cabeçalho LIME: desktop ===== */
     @media (min-width: 1024px) {
-    header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
-    header>.container{gap:var(--spacing-4)}
+    header.irb-header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
+    header.irb-header>.container{gap:var(--spacing-4)}
     .headerContent{--headerContent-padding-x:var(--spacing-6);--headerContent-padding-y:var(--spacing-4);grid-template-areas:"logo logo logo categories search account cart";grid-template-columns:repeat(3,40px) 1fr repeat(3,40px)}
     .headerContent_logo{justify-content:flex-start}
     .headerContent_logo img{height:var(--logo-height,auto);width:var(--logo-width,100%)}
@@ -10749,14 +10977,18 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{position:relative;width:max-content}
+    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
+       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
     /* Dropdown de subcategorias */
     .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList__item:hover>.categoriesList,.headerContent_categories #categories-content.drawer section .categoriesList__item>[open]+.categoriesList{opacity:1;transform:translateX(-50%) scale(1);visibility:visible}
 
@@ -10769,7 +11001,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .headerContent--layout-3 .categoriesList.nav{justify-content:center}
     .headerContent--layout-3 .headerContent_logo{justify-content:center}
     .headerContent--layout-3 .headerContent_logo img{max-width:150px}
-    header.filled .headerContent{--headerContent-radius:0}
+    header.irb-header.filled .headerContent{--headerContent-radius:0}
 
     /* Estado de interação (só desktop) */
     .headerContent:hover,.headerContent:has(.drawer[open]),.headerContent:has(.dropdown-active),.headerContent:has(.search__content.show){background-color:var(--headerContent-background-hover,var(--headerContent-background,var(--default-headerContent-background)))}
@@ -10778,10 +11010,10 @@ exports[`layout patterns golden > luxury > html 1`] = `
     .headerContent:hover .headerContent_logo img,.headerContent:has(.drawer[open]) .headerContent_logo img,.headerContent:has(.dropdown-active) .headerContent_logo img,.headerContent:has(.search__content.show) .headerContent_logo img{filter:var(--logo-filter,none)}
     .headerContent:hover:has(#hover_logo) #default_logo{display:none}
     .headerContent:hover:has(#hover_logo) #hover_logo{display:block}
-    header.filled:has(.dropdown-active),header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    header.irb-header.filled:has(.dropdown-active),header.irb-header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 
     /* Ocultar ao rolar */
-    body.scrolled header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
+    body.scrolled header.irb-header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
     }
 
     /* ===== Rolagem (todas as larguras) ===== */
@@ -10789,13 +11021,13 @@ exports[`layout patterns golden > luxury > html 1`] = `
     body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item a,body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item:not(.categoriesList__item--all) svg{color:var(--categoryLink-foreground-hover,var(--categoryLink-foreground,currentColor))}
     body.scrolled .headerContent .btn{background-color:var(--headerContent-btn-background-hover,var(--headerContent-btn-background,transparent))!important;color:var(--headerContent-btn-foreground-hover,var(--headerContent-btn-foreground,var(--primary)))!important}
     body.scrolled .headerContent .headerContent_logo img{filter:var(--logo-filter,none)}
-    body.scrolled header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    body.scrolled header.irb-header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
     body.scrolled .headerContent:has(#hover_logo) #default_logo{display:none}
     body.scrolled .headerContent:has(#hover_logo) #hover_logo{display:block}
     /* drawer, dropdown e busca abertos também trocam o logo, em qualquer largura */
     .headerContent:has(.drawer[open]):has(#hover_logo) #default_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #default_logo,.headerContent:has(.search__content.show):has(#hover_logo) #default_logo{display:none}
     .headerContent:has(.drawer[open]):has(#hover_logo) #hover_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #hover_logo,.headerContent:has(.search__content.show):has(#hover_logo) #hover_logo{display:block}
-    body.scrolled.scroll-up header{transform:translateY(0)}
+    body.scrolled.scroll-up header.irb-header{transform:translateY(0)}
 
     /* Views Control */
     .storeView { display: none; }
@@ -11370,8 +11602,10 @@ exports[`layout patterns golden > luxury > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    .productList__title { font-size: 28px; margin: 0 0 6px; font-weight: 700; }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: 14px; }
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
+       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -11839,7 +12073,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -11980,7 +12214,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -12068,7 +12302,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
 </section>
       <section class="reviewModule" data-irb-section="testimonials">
         <div class="container">
-          <div class="productList__header" style="text-align:center;">
+          <div class="productList__header" style="text-align:center;--productList-title-align:center;">
             <h2 class="productList__title">Quem compra recomenda</h2>
             <p class="productList__subtitle">Depoimentos ilustrativos — substitua pelas avaliações reais da sua loja.</p>
           </div>
@@ -12306,7 +12540,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
         </div>
 
         <section style="border-top:1px solid rgba(0,0,0,0.08);padding:38px 0 56px;">
-          <h2 class="productList__title" style="font-size:24px;margin-bottom:20px;">Produtos Relacionados</h2>
+          <h2 class="productList__title" style="margin-bottom:20px;">Produtos Relacionados</h2>
           <div class="productList__grid" id="irb-pdp-related"></div>
         </section>
       </div>
@@ -14317,6 +14551,66 @@ exports[`layout patterns golden > tech > export 1`] = `
       "value": "Cabin",
     },
     {
+      "field": "Títulos: Tamanho (typography_data[title-font-size])",
+      "section": "Fonte",
+      "value": "24px",
+    },
+    {
+      "field": "Títulos: Formato (typography_data[title-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Títulos: Alinhamento (typography_data[title-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Títulos: Negrito (typography_data[title-font-weight])",
+      "section": "Fonte",
+      "value": "Sim",
+    },
+    {
+      "field": "Títulos: Itálico (typography_data[title-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Títulos: Sublinhado (typography_data[title-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
+      "field": "Textos: Tamanho (typography_data[text-font-size])",
+      "section": "Fonte",
+      "value": "14px",
+    },
+    {
+      "field": "Textos: Formato (typography_data[text-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Textos: Alinhamento (typography_data[text-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Textos: Negrito (typography_data[text-font-weight])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Itálico (typography_data[text-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Sublinhado (typography_data[text-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
       "field": "Estilo (border-radius)",
       "section": "Arredondamento",
       "value": "Grande",
@@ -14840,6 +15134,18 @@ exports[`layout patterns golden > tech > html 1`] = `
       --header-link-hover-bg: rgba(0, 0, 0, 0.07);
       --title-font-family: 'Oswald', sans-serif;
       --text-font-family: 'Cabin', sans-serif;
+      --title-font-size: 24px;
+      --title-text-transform: none;
+      --title-text-align: left;
+      --title-font-weight: 700;
+      --title-font-style: normal;
+      --title-text-decoration: none;
+      --text-font-size: 14px;
+      --text-text-transform: none;
+      --text-text-align: left;
+      --text-font-weight: 400;
+      --text-font-style: normal;
+      --text-text-decoration: none;
       --irb-radius: 24px;
       --productGrid-background: #0B0B0F;
       --productGrid-information-padding-x: 16px;
@@ -14869,8 +15175,8 @@ exports[`layout patterns golden > tech > html 1`] = `
     .container-full { width: 100%; padding: 0 24px; }
 
     /* ===== Cabeçalho Tema LIME: tokens e variáveis ===== */
-    header { --header-background: initial; }
     header.irb-header {
+      --header-background: initial;
       --spacing-2: .5rem;
       --spacing-4: 1rem;
       --spacing-6: 1.5rem;
@@ -14907,7 +15213,7 @@ exports[`layout patterns golden > tech > html 1`] = `
     .common-home {
       --header-position: fixed;
       --header-hide-on-scroll: 0;
-      --header-background-blur: 20px;
+      --header-background-blur: 0px;
       --headerContent-background-hex: #0B0B0F;
       --headerContent-background-opacity: 0;
       --headerContent-background: color-mix(in srgb, #0B0B0F 0%, transparent);
@@ -15048,10 +15354,10 @@ exports[`layout patterns golden > tech > html 1`] = `
     }
 
     /* Regras base (todas as larguras, mobile first) */
-    header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
-    header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
-    header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
-    header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
+    header.irb-header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
+    header.irb-header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
+    header.irb-header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
+    header.irb-header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
 
     .headerContent{align-items:center;display:grid;grid-template-areas:"categories account logo search cart";grid-template-columns:repeat(2,40px) 1fr repeat(2,40px);height:max-content;position:relative;transition:all .6s ease-in-out;width:100%;--headerContent-radius:var(--btn-radius,80px);backdrop-filter:blur(var(--headerContent-background-blur,blur(10.4px)));background-color:var(--headerContent-background,var(--default-headerContent-background));background-image:var(--headerContent-linear-gradient,none);border-radius:var(--headerContent-radius,80px);box-shadow:var(--headerContent-shadow,none);color:var(--headerContent-color,var(--white));font-family:var(--headerContent-font-family,var(--text-font-family));font-size:var(--headerContent-font-size,var(--text-sm));font-weight:var(--headerContent-font-weight,400);gap:var(--headerContent-gap,var(--spacing-2));padding:var(--headerContent-padding-y,var(--spacing-2)) var(--headerContent-padding-x,var(--spacing-2));z-index:var(--headerContent-z-index)}
     .headerContent a{color:var(--headerContent-link-color,var(--link-color));text-decoration:none}
@@ -15074,15 +15380,15 @@ exports[`layout patterns golden > tech > html 1`] = `
     .headerContent--layout-2{--headerContent-radius:40px;grid-template-areas:"categories logo logo logo . search account cart";grid-template-columns:repeat(4,40px) 1fr repeat(3,40px)}
 
     /* "Expandir cabeçalho" */
-    header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
-    header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
-    header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
-    header.filled .overlineModule>.container{--header-container-size:100%}
+    header.irb-header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
+    header.irb-header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
+    header.irb-header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
+    header.irb-header.filled .overlineModule>.container{--header-container-size:100%}
 
     /* Posição por escopo */
-    .common-home header{position:var(--header-position,fixed);top:var(--header-top,0)}
-    body:not(.common-home) header{position:var(--header-position,sticky);top:var(--header-top,0)}
-    body.page-product-category header{position:var(--header-position,sticky)}
+    .common-home header.irb-header{position:var(--header-position,fixed);top:var(--header-top,0)}
+    body:not(.common-home) header.irb-header{position:var(--header-position,sticky);top:var(--header-top,0)}
+    body.page-product-category header.irb-header{position:var(--header-position,sticky)}
 
     /* Tarja (overline) dentro do header */
     .overlineModule{width:100%}
@@ -15135,32 +15441,32 @@ exports[`layout patterns golden > tech > html 1`] = `
       transform: translate3d(0, 0, 0);
     }
     /* Componentes genéricos (medidas observadas no core da Irroba) */
-    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
-    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
-    header .btn-icon svg{height:16px;width:16px}
-    header .btn-sm{height:32px;width:32px}
-    header .btn-full{width:100%}
-    header .grid{display:grid;gap:var(--spacing-2)}
-    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    header .d-none{display:none!important}
-    header .categoriesList{margin:0}
-    header details>summary{cursor:pointer;list-style:none}
-    header details>summary::-webkit-details-marker{display:none}
-    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
-    header .search__content{display:none}
+    header.irb-header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header.irb-header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header.irb-header .btn-icon svg{height:16px;width:16px}
+    header.irb-header .btn-sm{height:32px;width:32px}
+    header.irb-header .btn-full{width:100%}
+    header.irb-header .grid{display:grid;gap:var(--spacing-2)}
+    header.irb-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.irb-header .d-none{display:none!important}
+    header.irb-header .categoriesList{margin:0}
+    header.irb-header details>summary{cursor:pointer;list-style:none}
+    header.irb-header details>summary::-webkit-details-marker{display:none}
+    header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header.irb-header .search__content{display:none}
 
     /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
-    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
-    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
-    header .drawer__background{inset:0;position:absolute}
-    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
-    header .drawer[open] section{transform:none}
-    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
-    header .drawer__top h3{font-size:1rem;margin:0}
-    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
-    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
-    header .drawer__content{flex:1;overflow-y:auto}
-    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+    header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header.irb-header .drawer__background{inset:0;position:absolute}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer[open] section{transform:none}
+    header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header.irb-header .drawer__top h3{font-size:1rem;margin:0}
+    header.irb-header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header.irb-header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header.irb-header .drawer__content{flex:1;overflow-y:auto}
+    header.irb-header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
 
     /* Drawer de categorias (mobile, abaixo de 1024px) e lista de categorias */
     .headerContent_categories>.categoriesList{display:none}
@@ -15358,8 +15664,8 @@ exports[`layout patterns golden > tech > html 1`] = `
     .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
     /* ===== Cabeçalho LIME: desktop ===== */
     @media (min-width: 1024px) {
-    header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
-    header>.container{gap:var(--spacing-4)}
+    header.irb-header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
+    header.irb-header>.container{gap:var(--spacing-4)}
     .headerContent{--headerContent-padding-x:var(--spacing-6);--headerContent-padding-y:var(--spacing-4);grid-template-areas:"logo logo logo categories search account cart";grid-template-columns:repeat(3,40px) 1fr repeat(3,40px)}
     .headerContent_logo{justify-content:flex-start}
     .headerContent_logo img{height:var(--logo-height,auto);width:var(--logo-width,100%)}
@@ -15372,14 +15678,18 @@ exports[`layout patterns golden > tech > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{position:relative;width:max-content}
+    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
+       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
     /* Dropdown de subcategorias */
     .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList__item:hover>.categoriesList,.headerContent_categories #categories-content.drawer section .categoriesList__item>[open]+.categoriesList{opacity:1;transform:translateX(-50%) scale(1);visibility:visible}
 
@@ -15392,7 +15702,7 @@ exports[`layout patterns golden > tech > html 1`] = `
     .headerContent--layout-3 .categoriesList.nav{justify-content:center}
     .headerContent--layout-3 .headerContent_logo{justify-content:center}
     .headerContent--layout-3 .headerContent_logo img{max-width:150px}
-    header.filled .headerContent{--headerContent-radius:0}
+    header.irb-header.filled .headerContent{--headerContent-radius:0}
 
     /* Estado de interação (só desktop) */
     .headerContent:hover,.headerContent:has(.drawer[open]),.headerContent:has(.dropdown-active),.headerContent:has(.search__content.show){background-color:var(--headerContent-background-hover,var(--headerContent-background,var(--default-headerContent-background)))}
@@ -15401,10 +15711,10 @@ exports[`layout patterns golden > tech > html 1`] = `
     .headerContent:hover .headerContent_logo img,.headerContent:has(.drawer[open]) .headerContent_logo img,.headerContent:has(.dropdown-active) .headerContent_logo img,.headerContent:has(.search__content.show) .headerContent_logo img{filter:var(--logo-filter,none)}
     .headerContent:hover:has(#hover_logo) #default_logo{display:none}
     .headerContent:hover:has(#hover_logo) #hover_logo{display:block}
-    header.filled:has(.dropdown-active),header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    header.irb-header.filled:has(.dropdown-active),header.irb-header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 
     /* Ocultar ao rolar */
-    body.scrolled header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
+    body.scrolled header.irb-header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
     }
 
     /* ===== Rolagem (todas as larguras) ===== */
@@ -15412,13 +15722,13 @@ exports[`layout patterns golden > tech > html 1`] = `
     body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item a,body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item:not(.categoriesList__item--all) svg{color:var(--categoryLink-foreground-hover,var(--categoryLink-foreground,currentColor))}
     body.scrolled .headerContent .btn{background-color:var(--headerContent-btn-background-hover,var(--headerContent-btn-background,transparent))!important;color:var(--headerContent-btn-foreground-hover,var(--headerContent-btn-foreground,var(--primary)))!important}
     body.scrolled .headerContent .headerContent_logo img{filter:var(--logo-filter,none)}
-    body.scrolled header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    body.scrolled header.irb-header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
     body.scrolled .headerContent:has(#hover_logo) #default_logo{display:none}
     body.scrolled .headerContent:has(#hover_logo) #hover_logo{display:block}
     /* drawer, dropdown e busca abertos também trocam o logo, em qualquer largura */
     .headerContent:has(.drawer[open]):has(#hover_logo) #default_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #default_logo,.headerContent:has(.search__content.show):has(#hover_logo) #default_logo{display:none}
     .headerContent:has(.drawer[open]):has(#hover_logo) #hover_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #hover_logo,.headerContent:has(.search__content.show):has(#hover_logo) #hover_logo{display:block}
-    body.scrolled.scroll-up header{transform:translateY(0)}
+    body.scrolled.scroll-up header.irb-header{transform:translateY(0)}
 
     /* Views Control */
     .storeView { display: none; }
@@ -15993,8 +16303,10 @@ exports[`layout patterns golden > tech > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    .productList__title { font-size: 28px; margin: 0 0 6px; font-weight: 700; }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: 14px; }
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
+       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -16462,7 +16774,7 @@ exports[`layout patterns golden > tech > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -16603,7 +16915,7 @@ exports[`layout patterns golden > tech > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -16691,7 +17003,7 @@ exports[`layout patterns golden > tech > html 1`] = `
 </section>
       <section class="reviewModule" data-irb-section="testimonials">
         <div class="container">
-          <div class="productList__header" style="text-align:center;">
+          <div class="productList__header" style="text-align:center;--productList-title-align:center;">
             <h2 class="productList__title">Quem compra recomenda</h2>
             <p class="productList__subtitle">Depoimentos ilustrativos — substitua pelas avaliações reais da sua loja.</p>
           </div>
@@ -16929,7 +17241,7 @@ exports[`layout patterns golden > tech > html 1`] = `
         </div>
 
         <section style="border-top:1px solid rgba(0,0,0,0.08);padding:38px 0 56px;">
-          <h2 class="productList__title" style="font-size:24px;margin-bottom:20px;">Produtos Relacionados</h2>
+          <h2 class="productList__title" style="margin-bottom:20px;">Produtos Relacionados</h2>
           <div class="productList__grid" id="irb-pdp-related"></div>
         </section>
       </div>
@@ -18940,6 +19252,66 @@ exports[`layout patterns golden > vegan > export 1`] = `
       "value": "Lora",
     },
     {
+      "field": "Títulos: Tamanho (typography_data[title-font-size])",
+      "section": "Fonte",
+      "value": "24px",
+    },
+    {
+      "field": "Títulos: Formato (typography_data[title-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Títulos: Alinhamento (typography_data[title-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Títulos: Negrito (typography_data[title-font-weight])",
+      "section": "Fonte",
+      "value": "Sim",
+    },
+    {
+      "field": "Títulos: Itálico (typography_data[title-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Títulos: Sublinhado (typography_data[title-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
+      "field": "Textos: Tamanho (typography_data[text-font-size])",
+      "section": "Fonte",
+      "value": "14px",
+    },
+    {
+      "field": "Textos: Formato (typography_data[text-transform])",
+      "section": "Fonte",
+      "value": "Normal",
+    },
+    {
+      "field": "Textos: Alinhamento (typography_data[text-align])",
+      "section": "Fonte",
+      "value": "Esquerda",
+    },
+    {
+      "field": "Textos: Negrito (typography_data[text-font-weight])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Itálico (typography_data[text-font-style])",
+      "section": "Fonte",
+      "value": "Não",
+    },
+    {
+      "field": "Textos: Sublinhado (typography_data[text-decoration])",
+      "section": "Fonte",
+      "value": "Nenhuma",
+    },
+    {
       "field": "Estilo (border-radius)",
       "section": "Arredondamento",
       "value": "Médio",
@@ -19463,6 +19835,18 @@ exports[`layout patterns golden > vegan > html 1`] = `
       --header-link-hover-bg: rgba(0, 0, 0, 0.07);
       --title-font-family: 'Playfair Display', serif;
       --text-font-family: 'Lora', serif;
+      --title-font-size: 24px;
+      --title-text-transform: none;
+      --title-text-align: left;
+      --title-font-weight: 700;
+      --title-font-style: normal;
+      --title-text-decoration: none;
+      --text-font-size: 14px;
+      --text-text-transform: none;
+      --text-text-align: left;
+      --text-font-weight: 400;
+      --text-font-style: normal;
+      --text-text-decoration: none;
       --irb-radius: 12px;
       --productGrid-background: #FFFFFF;
       --productGrid-information-padding-x: 16px;
@@ -19492,8 +19876,8 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .container-full { width: 100%; padding: 0 24px; }
 
     /* ===== Cabeçalho Tema LIME: tokens e variáveis ===== */
-    header { --header-background: initial; }
     header.irb-header {
+      --header-background: initial;
       --spacing-2: .5rem;
       --spacing-4: 1rem;
       --spacing-6: 1.5rem;
@@ -19671,10 +20055,10 @@ exports[`layout patterns golden > vegan > html 1`] = `
     }
 
     /* Regras base (todas as larguras, mobile first) */
-    header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
-    header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
-    header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
-    header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
+    header.irb-header{backdrop-filter:blur(var(--header-background-blur,20px));-webkit-backdrop-filter:blur(var(--header-background-blur,20px));background-color:var(--header-background,transparent);background-image:var(--header-linear-gradient,none);border-radius:var(--header-radius,0);box-shadow:var(--header-shadow,none);display:flex;flex-direction:column;gap:var(--spacing-4);padding:var(--header-padding-y,var(--spacing-2)) var(--header-padding-x,var(--spacing-2));padding-bottom:0;width:100%;z-index:var(--z-index-header,1050);transition:transform .3s ease-in-out}
+    header.irb-header .container{--container-max-width:var(--header-container-size,1280px);max-width:var(--container-max-width);width:100%;margin:0 auto;padding:0}
+    header.irb-header>.container{display:flex;flex-direction:column;gap:var(--spacing-2)}
+    header.irb-header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,var(--headerContent-gradient-start,var(--neutral)) 0%,var(--headerContent-gradient-end,var(--primary)) 100%)}
 
     .headerContent{align-items:center;display:grid;grid-template-areas:"categories account logo search cart";grid-template-columns:repeat(2,40px) 1fr repeat(2,40px);height:max-content;position:relative;transition:all .6s ease-in-out;width:100%;--headerContent-radius:var(--btn-radius,80px);backdrop-filter:blur(var(--headerContent-background-blur,blur(10.4px)));background-color:var(--headerContent-background,var(--default-headerContent-background));background-image:var(--headerContent-linear-gradient,none);border-radius:var(--headerContent-radius,80px);box-shadow:var(--headerContent-shadow,none);color:var(--headerContent-color,var(--white));font-family:var(--headerContent-font-family,var(--text-font-family));font-size:var(--headerContent-font-size,var(--text-sm));font-weight:var(--headerContent-font-weight,400);gap:var(--headerContent-gap,var(--spacing-2));padding:var(--headerContent-padding-y,var(--spacing-2)) var(--headerContent-padding-x,var(--spacing-2));z-index:var(--headerContent-z-index)}
     .headerContent a{color:var(--headerContent-link-color,var(--link-color));text-decoration:none}
@@ -19697,15 +20081,15 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .headerContent--layout-2{--headerContent-radius:40px;grid-template-areas:"categories logo logo logo . search account cart";grid-template-columns:repeat(4,40px) 1fr repeat(3,40px)}
 
     /* "Expandir cabeçalho" */
-    header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
-    header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
-    header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
-    header.filled .overlineModule>.container{--header-container-size:100%}
+    header.irb-header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;--header-background:var(--headerContent-background);--header-linear-gradient:var(--headerContent-linear-gradient);gap:0}
+    header.irb-header.filled:hover{--header-background:var(--headerContent-background-hover,var(--default-headerContent-background))}
+    header.irb-header.filled .headerContent{--headerContent-background:transparent;--headerContent-background-hover:transparent;--headerContent-linear-gradient:none;--headerContent-radius:0}
+    header.irb-header.filled .overlineModule>.container{--header-container-size:100%}
 
     /* Posição por escopo */
-    .common-home header{position:var(--header-position,fixed);top:var(--header-top,0)}
-    body:not(.common-home) header{position:var(--header-position,sticky);top:var(--header-top,0)}
-    body.page-product-category header{position:var(--header-position,sticky)}
+    .common-home header.irb-header{position:var(--header-position,fixed);top:var(--header-top,0)}
+    body:not(.common-home) header.irb-header{position:var(--header-position,sticky);top:var(--header-top,0)}
+    body.page-product-category header.irb-header{position:var(--header-position,sticky)}
 
     /* Tarja (overline) dentro do header */
     .overlineModule{width:100%}
@@ -19758,32 +20142,32 @@ exports[`layout patterns golden > vegan > html 1`] = `
       transform: translate3d(0, 0, 0);
     }
     /* Componentes genéricos (medidas observadas no core da Irroba) */
-    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
-    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
-    header .btn-icon svg{height:16px;width:16px}
-    header .btn-sm{height:32px;width:32px}
-    header .btn-full{width:100%}
-    header .grid{display:grid;gap:var(--spacing-2)}
-    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    header .d-none{display:none!important}
-    header .categoriesList{margin:0}
-    header details>summary{cursor:pointer;list-style:none}
-    header details>summary::-webkit-details-marker{display:none}
-    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
-    header .search__content{display:none}
+    header.irb-header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header.irb-header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header.irb-header .btn-icon svg{height:16px;width:16px}
+    header.irb-header .btn-sm{height:32px;width:32px}
+    header.irb-header .btn-full{width:100%}
+    header.irb-header .grid{display:grid;gap:var(--spacing-2)}
+    header.irb-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.irb-header .d-none{display:none!important}
+    header.irb-header .categoriesList{margin:0}
+    header.irb-header details>summary{cursor:pointer;list-style:none}
+    header.irb-header details>summary::-webkit-details-marker{display:none}
+    header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header.irb-header .search__content{display:none}
 
     /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
-    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
-    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
-    header .drawer__background{inset:0;position:absolute}
-    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
-    header .drawer[open] section{transform:none}
-    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
-    header .drawer__top h3{font-size:1rem;margin:0}
-    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
-    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
-    header .drawer__content{flex:1;overflow-y:auto}
-    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+    header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header.irb-header .drawer__background{inset:0;position:absolute}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer[open] section{transform:none}
+    header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header.irb-header .drawer__top h3{font-size:1rem;margin:0}
+    header.irb-header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header.irb-header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header.irb-header .drawer__content{flex:1;overflow-y:auto}
+    header.irb-header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
 
     /* Drawer de categorias (mobile, abaixo de 1024px) e lista de categorias */
     .headerContent_categories>.categoriesList{display:none}
@@ -19981,8 +20365,8 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
     /* ===== Cabeçalho LIME: desktop ===== */
     @media (min-width: 1024px) {
-    header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
-    header>.container{gap:var(--spacing-4)}
+    header.irb-header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
+    header.irb-header>.container{gap:var(--spacing-4)}
     .headerContent{--headerContent-padding-x:var(--spacing-6);--headerContent-padding-y:var(--spacing-4);grid-template-areas:"logo logo logo categories search account cart";grid-template-columns:repeat(3,40px) 1fr repeat(3,40px)}
     .headerContent_logo{justify-content:flex-start}
     .headerContent_logo img{height:var(--logo-height,auto);width:var(--logo-width,100%)}
@@ -19995,14 +20379,18 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .headerContent_categories #categories-content.drawer section .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList--scrollable{overflow:visible}
-    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{position:relative;width:max-content}
+    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
+       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    .headerContent_categories,.headerContent_categories #categories-content.drawer,.headerContent_categories #categories-content.drawer section .drawer__content{min-width:0}
+    .headerContent_categories #categories-content.drawer section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     .headerContent_categories #categories-content.drawer section .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
     /* Dropdown de subcategorias */
     .headerContent_categories #categories-content.drawer section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub.categoriesList--flex{display:flex}
-    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
+    .headerContent_categories #categories-content.drawer section .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     .headerContent_categories #categories-content.drawer section .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
     .headerContent_categories #categories-content.drawer section .categoriesList__item:hover>.categoriesList,.headerContent_categories #categories-content.drawer section .categoriesList__item>[open]+.categoriesList{opacity:1;transform:translateX(-50%) scale(1);visibility:visible}
 
@@ -20015,7 +20403,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .headerContent--layout-3 .categoriesList.nav{justify-content:center}
     .headerContent--layout-3 .headerContent_logo{justify-content:center}
     .headerContent--layout-3 .headerContent_logo img{max-width:150px}
-    header.filled .headerContent{--headerContent-radius:0}
+    header.irb-header.filled .headerContent{--headerContent-radius:0}
 
     /* Estado de interação (só desktop) */
     .headerContent:hover,.headerContent:has(.drawer[open]),.headerContent:has(.dropdown-active),.headerContent:has(.search__content.show){background-color:var(--headerContent-background-hover,var(--headerContent-background,var(--default-headerContent-background)))}
@@ -20024,10 +20412,10 @@ exports[`layout patterns golden > vegan > html 1`] = `
     .headerContent:hover .headerContent_logo img,.headerContent:has(.drawer[open]) .headerContent_logo img,.headerContent:has(.dropdown-active) .headerContent_logo img,.headerContent:has(.search__content.show) .headerContent_logo img{filter:var(--logo-filter,none)}
     .headerContent:hover:has(#hover_logo) #default_logo{display:none}
     .headerContent:hover:has(#hover_logo) #hover_logo{display:block}
-    header.filled:has(.dropdown-active),header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    header.irb-header.filled:has(.dropdown-active),header.irb-header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 
     /* Ocultar ao rolar */
-    body.scrolled header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
+    body.scrolled header.irb-header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
     }
 
     /* ===== Rolagem (todas as larguras) ===== */
@@ -20035,13 +20423,13 @@ exports[`layout patterns golden > vegan > html 1`] = `
     body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item a,body.scrolled .headerContent .headerContent_categories #categories-content.drawer .categoriesList .categoriesList__item:not(.categoriesList__item--all) svg{color:var(--categoryLink-foreground-hover,var(--categoryLink-foreground,currentColor))}
     body.scrolled .headerContent .btn{background-color:var(--headerContent-btn-background-hover,var(--headerContent-btn-background,transparent))!important;color:var(--headerContent-btn-foreground-hover,var(--headerContent-btn-foreground,var(--primary)))!important}
     body.scrolled .headerContent .headerContent_logo img{filter:var(--logo-filter,none)}
-    body.scrolled header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    body.scrolled header.irb-header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
     body.scrolled .headerContent:has(#hover_logo) #default_logo{display:none}
     body.scrolled .headerContent:has(#hover_logo) #hover_logo{display:block}
     /* drawer, dropdown e busca abertos também trocam o logo, em qualquer largura */
     .headerContent:has(.drawer[open]):has(#hover_logo) #default_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #default_logo,.headerContent:has(.search__content.show):has(#hover_logo) #default_logo{display:none}
     .headerContent:has(.drawer[open]):has(#hover_logo) #hover_logo,.headerContent:has(.dropdown-active):has(#hover_logo) #hover_logo,.headerContent:has(.search__content.show):has(#hover_logo) #hover_logo{display:block}
-    body.scrolled.scroll-up header{transform:translateY(0)}
+    body.scrolled.scroll-up header.irb-header{transform:translateY(0)}
 
     /* Views Control */
     .storeView { display: none; }
@@ -20616,8 +21004,10 @@ exports[`layout patterns golden > vegan > html 1`] = `
     /* Listas de Produtos (.productList) */
     .productList { padding: 46px 0; }
     .productList__header { margin-bottom: 26px; }
-    .productList__title { font-size: 28px; margin: 0 0 6px; font-weight: 700; }
-    .productList__subtitle { margin: 0; color: #6b7280; font-size: 14px; }
+    /* Títulos e textos das seções seguem theme.typography (--title-* / --text-* do :root); o alinhamento
+       próprio da lista de produtos (--productList-title-align) tem prioridade sobre o do tema */
+    .productList__title { font-size: var(--title-font-size, 24px); margin: 0 0 6px; font-weight: var(--title-font-weight, 700); font-style: var(--title-font-style, normal); text-transform: var(--title-text-transform, none); text-align: var(--productList-title-align, var(--title-text-align, left)); text-decoration: var(--title-text-decoration, none); }
+    .productList__subtitle { margin: 0; color: #6b7280; font-size: var(--text-font-size, 14px); font-weight: var(--text-font-weight, 400); font-style: var(--text-font-style, normal); text-transform: var(--text-text-transform, none); text-align: var(--productList-title-align, var(--text-text-align, left)); text-decoration: var(--text-text-decoration, none); }
     .productList__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
     @media (max-width: 1024px) { .productList__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 720px) {
@@ -21085,7 +21475,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
       <div id="vitrines" data-irb-section="showcase1">
         <section class="productList" id="showcase-1">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Mais vendidos</h2>
       <p class="productList__subtitle">Os favoritos dos nossos clientes com entrega para todo o Brasil</p>
     </div>
@@ -21226,7 +21616,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
       </section>
       <section class="productList" id="showcase-2">
   <div class="container">
-    <div class="productList__header" style="text-align:center">
+    <div class="productList__header" style="text-align:center;--productList-title-align:center">
       <h2 class="productList__title">Lançamentos</h2>
       <p class="productList__subtitle">Seleção especial com pagamento facilitado no PIX e cartão</p>
     </div>
@@ -21314,7 +21704,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
 </section>
       <section class="reviewModule" data-irb-section="testimonials">
         <div class="container">
-          <div class="productList__header" style="text-align:center;">
+          <div class="productList__header" style="text-align:center;--productList-title-align:center;">
             <h2 class="productList__title">Quem compra recomenda</h2>
             <p class="productList__subtitle">Depoimentos ilustrativos — substitua pelas avaliações reais da sua loja.</p>
           </div>
@@ -21552,7 +21942,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
         </div>
 
         <section style="border-top:1px solid rgba(0,0,0,0.08);padding:38px 0 56px;">
-          <h2 class="productList__title" style="font-size:24px;margin-bottom:20px;">Produtos Relacionados</h2>
+          <h2 class="productList__title" style="margin-bottom:20px;">Produtos Relacionados</h2>
           <div class="productList__grid" id="irb-pdp-related"></div>
         </section>
       </div>

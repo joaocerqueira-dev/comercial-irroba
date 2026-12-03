@@ -16,7 +16,7 @@ export function renderTestimonialsSection(bp: StoreBlueprint): string {
 
   return `<section class="reviewModule" data-irb-section="testimonials">
         <div class="container">
-          <div class="productList__header" style="text-align:center;">
+          <div class="productList__header" style="text-align:center;--productList-title-align:center;">
             <h2 class="productList__title">${escapeHtml(bp.sections.testimonialsTitle || "Quem compra recomenda")}</h2>
             <p class="productList__subtitle">${escapeHtml(
               bp.sections.testimonialsIllustrative

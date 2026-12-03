@@ -595,7 +595,10 @@ describe("cabeçalho LIME (Entrega B)", () => {
     const html = compileStorefrontDocument(bp);
     expect(html).toContain('<ul class="categoriesList categoriesList--sub categoriesList--flex">');
     expect(html).toMatch(/<details><summary><div class="categoriesList__link"><a [^>]*>Botas<\/a><svg/);
-    expect(html).toContain('data-filter-cat="Essenciais"');
+    // A subcategoria mostra o próprio rótulo e abre a página da categoria pai
+    const parent = bp.sections.categories[0].label;
+    expect(html).toContain(`title="Essenciais" data-filter-cat="${parent}">Essenciais</a>`);
+    expect(html).not.toContain('data-filter-cat="Essenciais"');
     expect(html).not.toContain('<img src=x onerror="alert(1)">');
     // Item sem filhos não ganha <details>
     expect(html).toMatch(
@@ -705,15 +708,130 @@ describe("cabeçalho LIME (Entrega B)", () => {
 
   it("aplica a posição por escopo e o runtime de rolagem, drawer, conta, busca e set-page", () => {
     const html = compileStorefrontDocument(lime());
-    expect(html).toContain(".common-home header{position:var(--header-position,fixed)");
-    expect(html).toContain("body:not(.common-home) header{position:var(--header-position,sticky)");
-    expect(html).toContain("body.scrolled.scroll-up header{transform:translateY(0)}");
+    expect(html).toContain(".common-home header.irb-header{position:var(--header-position,fixed)");
+    expect(html).toContain("body:not(.common-home) header.irb-header{position:var(--header-position,sticky)");
+    expect(html).toContain("body.scrolled.scroll-up header.irb-header{transform:translateY(0)}");
     expect(html).toContain("document.body.classList.toggle('scrolled', y > 0);");
     expect(html).toContain("drawer.setAttribute('open', '');");
     expect(html).toContain("accountWrapEl.classList.toggle('dropdown-active', open);");
     expect(html).toContain("searchMarker.classList.toggle('show', open);");
     expect(html).toContain("msg.type !== 'irb-studio:set-page'");
     expect(html).toContain("product: ['page-product']");
+  });
+
+  it("não aplica estilo do cabeçalho a um <header> de seção HTML customizada", () => {
+    const html = compileStorefrontDocument(lime());
+    const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/\/\*[\s\S]*?\*\//g, "");
+    // Todo seletor com o elemento header precisa da classe irb-header
+    const bare = css.match(/(^|[\s,{}>~+(])header(?![\w.-]|\.irb-header)/g) ?? [];
+    expect(bare).toEqual([]);
+    const unscoped = css.match(/(^|[\s,{}>~+(])header(?=[\s{:>.\[,])(?!\.irb-header)/g) ?? [];
+    expect(unscoped).toEqual([]);
+    expect(css).toContain("header.irb-header .btn{");
+    expect(css).toContain("header.irb-header .drawer{");
+    expect(css).toContain("body.scrolled header.irb-header{");
+  });
+
+  it("zera o blur do cabeçalho quando o fundo do menu é transparente", () => {
+    const bp = lime();
+    bp.visualOverrides.header.home.menu.opacity = 0;
+    bp.visualOverrides.header.home.menu.blurPx = 30;
+    bp.visualOverrides.header.otherPages.menu.opacity = 0.5;
+    bp.visualOverrides.header.otherPages.menu.blurPx = 30;
+    const html = compileStorefrontDocument(bp);
+    expect(cssBlock(html, ".common-home")).toContain("--header-background-blur: 0px;");
+    expect(cssBlock(html, "body:not(.common-home)")).toContain("--header-background-blur: 30px;");
+  });
+
+  it("não emite a cor de fundo secundária (efeito no LIME não confirmado)", () => {
+    const bp = lime();
+    bp.visualOverrides.header.home.menu.backgroundSecondary = "#ff0000";
+    const html = compileStorefrontDocument(bp);
+    expect(html).not.toContain("--headerContent-before-background");
+    const labels = compileIrrobaExport(bp)
+      .themeVisualChecklist.flatMap((s) => s.controls.map((c) => c.label))
+      .join("\n");
+    expect(labels).not.toContain("headerContent-before-background");
+  });
+
+  it("subcategorias usam a própria cor também no hover", () => {
+    const html = compileStorefrontDocument(lime());
+    expect(html).toMatch(
+      /\.categoriesList--sub a\{[^}]*--categoryLink-foreground-hover:var\(--subcategory-foreground,currentColor\)/
+    );
+  });
+
+  it("com 14 categorias, a linha de 1º nível não quebra e corta o excesso só no eixo X (desktop)", () => {
+    const bp = lime();
+    bp.sections.categories = Array.from({ length: 14 }, (_, i) => ({
+      ...bp.sections.categories[0],
+      label: `Categoria longa ${i + 1}`,
+      children: i === 13 ? [{ label: "Filha", href: "#" }] : [],
+    }));
+    const html = compileStorefrontDocument(bp);
+    const nav = html.slice(html.indexOf('<ul class="categoriesList nav'), html.indexOf("</ul>\n", html.indexOf('<ul class="categoriesList nav')));
+    expect(nav.match(/categoriesList__item nav-item/g)).toHaveLength(14);
+    const desktop = html.slice(html.indexOf("/* ===== Cabeçalho LIME: desktop ===== */"));
+    expect(desktop).toContain(
+      "section .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}"
+    );
+    expect(desktop).toMatch(/\.headerContent_categories,[^{]*\{min-width:0\}/);
+    expect(desktop).toContain("section .categoriesList .categoriesList__item{flex-shrink:0;");
+    // O dropdown continua absoluto abaixo da linha
+    expect(desktop).toMatch(/\.categoriesList--sub\{[^}]*position:absolute;top:100%/);
+  });
+
+  it("emite a tipografia do tema (títulos e textos) e aplica nos títulos das seções", () => {
+    const bp = lime();
+    bp.theme.typography = {
+      title: { sizePx: 32, transform: "uppercase", align: "center", bold: false, italic: true, underline: true },
+      text: { sizePx: 16, transform: "capitalize", align: "right", bold: true, italic: false, underline: false },
+    };
+    const html = compileStorefrontDocument(bp);
+    const root = cssBlock(html, ":root");
+    for (const decl of [
+      "--title-font-size: 32px;",
+      "--title-text-transform: uppercase;",
+      "--title-text-align: center;",
+      "--title-font-weight: 400;",
+      "--title-font-style: italic;",
+      "--title-text-decoration: underline;",
+      "--text-font-size: 16px;",
+      "--text-text-transform: capitalize;",
+      "--text-text-align: right;",
+      "--text-font-weight: 700;",
+      "--text-font-style: normal;",
+      "--text-text-decoration: none;",
+    ]) {
+      expect(root).toContain(decl);
+    }
+    expect(html).toMatch(/\.productList__title \{[^}]*font-size: var\(--title-font-size, 24px\)/);
+    expect(html).toMatch(/\.productList__subtitle \{[^}]*font-size: var\(--text-font-size, 14px\)/);
+
+    // Valor fora da lista não entra no CSS
+    (bp.theme.typography.title as { transform: string }).transform = "uppercase;}body{display:none";
+    (bp.theme.typography.title as { sizePx: number }).sizePx = 999;
+    const bad = cssBlock(compileStorefrontDocument(bp), ":root");
+    expect(bad).toContain("--title-text-transform: none;");
+    expect(bad).toContain("--title-font-size: 24px;");
+
+    const settings = compileIrrobaExport(bp).limeSettings.map((s) => s.field).join("\n");
+    for (const field of [
+      "title-font-size",
+      "title-transform",
+      "title-align",
+      "title-font-weight",
+      "title-font-style",
+      "title-decoration",
+      "text-font-size",
+      "text-transform",
+      "text-align",
+      "text-font-weight",
+      "text-font-style",
+      "text-decoration",
+    ]) {
+      expect(settings).toContain(`(typography_data[${field}])`);
+    }
   });
 
   it("exporta os campos do cabeçalho e da tarja com os nomes LIME", () => {

@@ -9,32 +9,32 @@ import { LIME_DESKTOP_MIN_PX } from "./header";
 export function cssHeaderMenus(): string {
   const mobileMax = LIME_DESKTOP_MIN_PX - 1;
   return `    /* Componentes genéricos (medidas observadas no core da Irroba) */
-    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
-    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
-    header .btn-icon svg{height:16px;width:16px}
-    header .btn-sm{height:32px;width:32px}
-    header .btn-full{width:100%}
-    header .grid{display:grid;gap:var(--spacing-2)}
-    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-    header .d-none{display:none!important}
-    header .categoriesList{margin:0}
-    header details>summary{cursor:pointer;list-style:none}
-    header details>summary::-webkit-details-marker{display:none}
-    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
-    header .search__content{display:none}
+    header.irb-header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header.irb-header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header.irb-header .btn-icon svg{height:16px;width:16px}
+    header.irb-header .btn-sm{height:32px;width:32px}
+    header.irb-header .btn-full{width:100%}
+    header.irb-header .grid{display:grid;gap:var(--spacing-2)}
+    header.irb-header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header.irb-header .d-none{display:none!important}
+    header.irb-header .categoriesList{margin:0}
+    header.irb-header details>summary{cursor:pointer;list-style:none}
+    header.irb-header details>summary::-webkit-details-marker{display:none}
+    header.irb-header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header.irb-header .search__content{display:none}
 
     /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
-    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
-    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
-    header .drawer__background{inset:0;position:absolute}
-    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
-    header .drawer[open] section{transform:none}
-    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
-    header .drawer__top h3{font-size:1rem;margin:0}
-    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
-    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
-    header .drawer__content{flex:1;overflow-y:auto}
-    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+    header.irb-header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header.irb-header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header.irb-header .drawer__background{inset:0;position:absolute}
+    header.irb-header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header.irb-header .drawer[open] section{transform:none}
+    header.irb-header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header.irb-header .drawer__top h3{font-size:1rem;margin:0}
+    header.irb-header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header.irb-header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header.irb-header .drawer__content{flex:1;overflow-y:auto}
+    header.irb-header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
 
     /* Drawer de categorias (mobile, abaixo de ${LIME_DESKTOP_MIN_PX}px) e lista de categorias */
     .headerContent_categories>.categoriesList{display:none}

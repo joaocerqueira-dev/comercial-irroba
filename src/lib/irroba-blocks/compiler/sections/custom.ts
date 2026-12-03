@@ -106,7 +106,7 @@ export function renderCustomSectionHtml(
       .join("\n");
     return `<section class="productList" id="${escapeAttr(sec.id)}" ${dataAttrs}>
   <div class="${bp.visualOverrides.productCard.listWidth === "full" ? "container-full" : "container"}">
-    <div class="productList__header" style="text-align:${bp.visualOverrides.productCard.titleAlign}">
+    <div class="productList__header" style="text-align:${bp.visualOverrides.productCard.titleAlign};--productList-title-align:${bp.visualOverrides.productCard.titleAlign}">
       <h2 class="productList__title">${escapeHtml(sec.title)}</h2>
       ${sec.subtitle ? `<p class="productList__subtitle">${escapeHtml(sec.subtitle)}</p>` : ""}
     </div>

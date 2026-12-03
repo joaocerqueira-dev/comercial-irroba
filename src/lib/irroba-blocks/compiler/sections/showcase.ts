@@ -47,7 +47,7 @@ export function renderShowcases(bp: StoreBlueprint): {
 
     return `<section class="productList" id="showcase-${index + 1}">
   <div class="${bp.visualOverrides.productCard.listWidth === "full" ? "container-full" : "container"}">
-    <div class="productList__header" style="text-align:${bp.visualOverrides.productCard.titleAlign}">
+    <div class="productList__header" style="text-align:${bp.visualOverrides.productCard.titleAlign};--productList-title-align:${bp.visualOverrides.productCard.titleAlign}">
       <h2 class="productList__title">${escapeHtml(showcase.title)}</h2>
       ${showcase.subtitle ? `<p class="productList__subtitle">${escapeHtml(showcase.subtitle)}</p>` : ""}
     </div>

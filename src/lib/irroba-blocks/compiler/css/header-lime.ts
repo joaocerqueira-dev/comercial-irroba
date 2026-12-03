@@ -49,8 +49,8 @@ export function cssHeaderLime(): string {
   const SEC = `${CAT} section`;
   return `    /* ===== Cabeçalho LIME: desktop ===== */
     ${d} {
-    header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
-    header>.container{gap:var(--spacing-4)}
+    header.irb-header{align-items:center;display:flex;flex-direction:column;justify-content:center;padding:var(--header-padding-y,var(--spacing-4)) var(--header-padding-x,var(--spacing-4));padding-bottom:0}
+    header.irb-header>.container{gap:var(--spacing-4)}
     .headerContent{--headerContent-padding-x:var(--spacing-6);--headerContent-padding-y:var(--spacing-4);grid-template-areas:"logo logo logo categories search account cart";grid-template-columns:repeat(3,40px) 1fr repeat(3,40px)}
     .headerContent_logo{justify-content:flex-start}
     .headerContent_logo img{height:var(--logo-height,auto);width:var(--logo-width,100%)}
@@ -63,14 +63,18 @@ export function cssHeaderLime(): string {
     ${SEC} .drawer__content{background-color:transparent;height:auto;overflow-y:visible;width:100%}
     ${SEC} .categoriesList{color:var(--categoryLink-foreground,var(--white));display:flex;flex-direction:row;flex-wrap:wrap;gap:var(--category-list-gap);height:40px;justify-content:var(--categoryLink-align,flex-start);margin-bottom:0;overflow:hidden;width:100%}
     ${SEC} .categoriesList--scrollable{overflow:visible}
-    ${SEC} .categoriesList .categoriesList__item{position:relative;width:max-content}
+    /* Muitas categorias: a linha de 1º nível não quebra para fora do header; o excesso é cortado
+       no eixo X e o dropdown (absoluto, abaixo da linha) continua visível no eixo Y. */
+    .headerContent_categories,${CAT},${SEC} .drawer__content{min-width:0}
+    ${SEC} .categoriesList.nav{flex-wrap:nowrap;min-width:0;overflow-x:clip;overflow-y:visible}
+    ${SEC} .categoriesList .categoriesList__item{flex-shrink:0;position:relative;width:max-content}
     ${SEC} .categoriesList .categoriesList__item .categoriesList__link{gap:var(--spacing-2)}
     ${SEC} .categoriesList .categoriesList__item svg{height:16px;width:16px}
 
     /* Dropdown de subcategorias */
     ${SEC} .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px));-webkit-backdrop-filter:blur(var(--subcategory-background-blur,10px));background-color:var(--subcategory-background,var(--body-background));border-radius:var(--dropdown-radius,var(--radius-2xl));color:var(--subcategory-foreground,var(--body-foreground));display:none;flex-direction:column;flex-wrap:nowrap;height:max-content;justify-content:flex-start;left:50%;max-height:400px!important;opacity:0;overflow-y:auto;padding:var(--dropdown-padding,var(--spacing-4));position:absolute;top:100%;transform:translateX(-50%) scale(.9);transition:all .2s ease-in-out;visibility:hidden;width:360px;z-index:5}
     ${SEC} .categoriesList--sub.categoriesList--flex{display:flex}
-    ${SEC} .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
+    ${SEC} .categoriesList--sub a{width:100%;--categoryLink-foreground:var(--subcategory-foreground,currentColor);--categoryLink-foreground-hover:var(--subcategory-foreground,currentColor);--categoryLink-font-size:var(--subcategory-font-size,inherit);--categoryLink-font-weight:var(--subcategory-font-weight,inherit);--categoryLink-font-style:var(--subcategory-font-style,inherit);--categoryLink-text-decoration:var(--subcategory-text-decoration,none);--categoryLink-text-transform:var(--subcategory-text-transform,none);justify-content:var(--subcategory-align,flex-start)}
     ${SEC} .categoriesList--sub .categoriesList__item{height:max-content;padding:0;width:100%}
     ${SEC} .categoriesList__item:hover>.categoriesList,${SEC} .categoriesList__item>[open]+.categoriesList{opacity:1;transform:translateX(-50%) scale(1);visibility:visible}
 
@@ -83,23 +87,23 @@ export function cssHeaderLime(): string {
     .headerContent--layout-3 .categoriesList.nav{justify-content:center}
     .headerContent--layout-3 .headerContent_logo{justify-content:center}
     .headerContent--layout-3 .headerContent_logo img{max-width:150px}
-    header.filled .headerContent{--headerContent-radius:0}
+    header.irb-header.filled .headerContent{--headerContent-radius:0}
 
     /* Estado de interação (só desktop) */
 ${interactionRules(INTERACTION_TRIGGERS)}
     .headerContent:hover:has(#hover_logo) #default_logo{display:none}
     .headerContent:hover:has(#hover_logo) #hover_logo{display:block}
-    header.filled:has(.dropdown-active),header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    header.irb-header.filled:has(.dropdown-active),header.irb-header.filled:has(.search__content.show){--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 
     /* Ocultar ao rolar */
-    body.scrolled header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
+    body.scrolled header.irb-header{transform:translateY(calc(var(--header-hide-on-scroll, 0)*-100%))}
     }
 
     /* ===== Rolagem (todas as larguras) ===== */
 ${interactionRules(["body.scrolled .headerContent"])}
-    body.scrolled header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
+    body.scrolled header.irb-header.filled{--header-background:var(--headerContent-background-hover,var(--headerContent-background))}
 ${hoverLogoSwap(["body.scrolled .headerContent"])}
     /* drawer, dropdown e busca abertos também trocam o logo, em qualquer largura */
 ${hoverLogoSwap(OPEN_TRIGGERS)}
-    body.scrolled.scroll-up header{transform:translateY(0)}`;
+    body.scrolled.scroll-up header.irb-header{transform:translateY(0)}`;
 }

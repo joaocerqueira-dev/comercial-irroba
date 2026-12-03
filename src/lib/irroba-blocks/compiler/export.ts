@@ -49,9 +49,6 @@ function headerScopeControls(s: HeaderScopeStyle, isHome: boolean): ChecklistCon
     limeControl("Aplicar transição de cores", "config_header_gradient_enabled", yesNo(s.gradientEnabled)),
     limeControl("Cor de fundo", "headerContent-background", s.menu.background),
     limeControl("Transparência", "headerContent-background-opacity", pct(s.menu.opacity)),
-    ...(s.menu.backgroundSecondary
-      ? [limeControl("Cor de fundo secundária", "headerContent-before-background", s.menu.backgroundSecondary)]
-      : []),
     ...(s.gradientEnabled
       ? [
           limeControl("Cor inicial do gradiente", "headerContent-gradient-start", s.menu.gradientStart),
@@ -162,6 +159,38 @@ function limeOverlineAndHeaderChecklist(bp: StoreBlueprint): CompiledExport["the
   ];
 }
 
+const TYPOGRAPHY_TRANSFORM_LABELS: Record<string, string> = {
+  none: "Normal",
+  uppercase: "Maiúsculas",
+  lowercase: "Minúsculas",
+  capitalize: "Primeira letra maiúscula",
+};
+const TYPOGRAPHY_ALIGN_LABELS: Record<string, string> = { left: "Esquerda", center: "Centro", right: "Direita" };
+
+/** Tipografia (tela Configurações) com os nomes LIME `typography_data[title-*]` / `[text-*]`. */
+function typographySettings(bp: StoreBlueprint): CompiledExport["limeSettings"] {
+  const groups = [
+    { prefix: "title", label: "Títulos", g: bp.theme.typography?.title },
+    { prefix: "text", label: "Textos", g: bp.theme.typography?.text },
+  ] as const;
+  return groups.flatMap(({ prefix, label, g }) => {
+    if (!g) return [];
+    const field = (name: string, title: string) => `${label}: ${title} (typography_data[${prefix}-${name}])`;
+    return [
+      { section: "Fonte", field: field("font-size", "Tamanho"), value: `${g.sizePx}px` },
+      {
+        section: "Fonte",
+        field: field("transform", "Formato"),
+        value: TYPOGRAPHY_TRANSFORM_LABELS[g.transform] ?? g.transform,
+      },
+      { section: "Fonte", field: field("align", "Alinhamento"), value: TYPOGRAPHY_ALIGN_LABELS[g.align] ?? g.align },
+      { section: "Fonte", field: field("font-weight", "Negrito"), value: yesNo(g.bold) },
+      { section: "Fonte", field: field("font-style", "Itálico"), value: yesNo(g.italic) },
+      { section: "Fonte", field: field("decoration", "Sublinhado"), value: g.underline ? "Sublinhado" : "Nenhuma" },
+    ];
+  });
+}
+
 export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
   const radiusInfo = RADIUS_MAP[bp.theme.radius];
   // Conteúdo HTML reservado exclusivamente para seções editoriais sofisticadas e seções HTML customizadas
@@ -183,6 +212,7 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
     { section: "Paleta de cores", field: "Texto sobre o fundo padrão", value: bp.theme.bodyForeground },
     { section: "Fonte", field: "Fonte dos Títulos", value: bp.theme.headingFont },
     { section: "Fonte", field: "Fonte do Corpo", value: bp.theme.bodyFont },
+    ...typographySettings(bp),
     { section: "Arredondamento", field: "Estilo (border-radius)", value: radiusInfo.label },
     {
       section: "Botões",

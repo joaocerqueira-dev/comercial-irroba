@@ -21,9 +21,10 @@ export function renderCategoryPillsHtml(bp: StoreBlueprint): string {
     .join("");
 }
 
-function categoryAnchor(label: string): string {
+/** `filterLabel`: categoria aberta no clique (a subcategoria abre a página da categoria pai). */
+function categoryAnchor(label: string, filterLabel: string = label): string {
   const safe = escapeAttr(label);
-  return `<a href="#categoria" class="categoryLink" title="${safe}" data-filter-cat="${safe}">${escapeHtml(label)}</a>`;
+  return `<a href="#categoria" class="categoryLink" title="${safe}" data-filter-cat="${escapeAttr(filterLabel)}">${escapeHtml(label)}</a>`;
 }
 
 /** `ul.categoriesList` do LIME: item simples ou item com `<details>` + `categoriesList--sub`. */
@@ -36,7 +37,7 @@ function renderCategoriesList(bp: StoreBlueprint): string {
     const subItems = children
       .map(
         (ch) =>
-          `<li class="categoriesList__item"><div class="categoriesList__link">${categoryAnchor(ch.label)}</div></li>`
+          `<li class="categoriesList__item"><div class="categoriesList__link">${categoryAnchor(ch.label, c.label)}</div></li>`
       )
       .join("");
     return `<li class="categoriesList__item nav-item">
