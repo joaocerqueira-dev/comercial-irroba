@@ -42,7 +42,7 @@ export function SecondaryBannerInspector({ previewId, bp, onUpdateBp }: Inspecto
                 ...prev.sections,
                 secondaryBanner: {
                   enabled: prev.sections.secondaryBanner?.enabled ?? true,
-                  imageUrl: prev.sections.secondaryBanner?.imageUrl ?? prev.sections.hero.imageUrl,
+                  imageUrl: prev.sections.secondaryBanner?.imageUrl ?? "",
                   headline:
                     prev.sections.secondaryBanner?.headline ??
                     "Descubra os mais desejados da coleção",

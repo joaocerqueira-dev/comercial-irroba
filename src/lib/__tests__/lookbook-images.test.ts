@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildHeuristicBlueprint } from "@/lib/ai/architect";
+import { buildEditorialGalleryHtmlBlock } from "@/lib/irroba-blocks/compiler/html-blocks";
 import { pinLegacyLookbookImages, resolveLookbookImages } from "@/lib/irroba-blocks/lookbook-images";
 import { getNormalizedSectionLayout, StoreBlueprintSchema, type StoreBlueprint } from "@/lib/types/blueprint";
 import { makeSampleExtracted } from "./fixtures";
@@ -67,5 +68,26 @@ describe("Seção padrão excluída", () => {
     const again = getNormalizedSectionLayout(layout, []);
     expect(again.find((s) => s.id === "secondaryBanner")).toMatchObject({ enabled: false, removed: true });
     expect(again.filter((s) => s.id === "secondaryBanner")).toHaveLength(1);
+  });
+});
+
+describe("Galeria Editorial separada do Banner Principal", () => {
+  it("cards sem imagem nunca usam a foto do banner", () => {
+    const base = StoreBlueprintSchema.parse(buildHeuristicBlueprint(makeSampleExtracted()));
+    const heroUrl = "https://cdn.exemplo.com/banner-principal.jpg";
+    const bp: StoreBlueprint = {
+      ...base,
+      products: base.products.slice(0, 1),
+      sections: {
+        ...base.sections,
+        hero: { ...base.sections.hero, imageUrl: heroUrl },
+        moodBanners: [],
+        categories: [
+          { label: "A", href: "#a", imageUrl: "", children: [] },
+          { label: "B", href: "#b", imageUrl: "", children: [] },
+        ],
+      },
+    } as StoreBlueprint;
+    expect(buildEditorialGalleryHtmlBlock(bp).html).not.toContain(heroUrl);
   });
 });
