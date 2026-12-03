@@ -144,15 +144,20 @@ describe("Irroba LIME Compiler & Export", () => {
     expect(exported.tarjaChecklist.items.length).toBeGreaterThanOrEqual(1);
     expect(exported.productListsChecklist.length).toBeGreaterThanOrEqual(1);
 
-    // Conteúdo HTML is strictly reserved for the 2 sophisticated editorial blocks
-    expect(exported.htmlBlocks.length).toBe(2);
+    // Conteúdo HTML: 2 blocos editoriais (só CSS inline) + 2 seções animadas da proposta
+    expect(exported.htmlBlocks.map((b) => b.id)).toEqual([
+      "irb-html-editorial-gallery",
+      "irb-html-editorial-lookbook",
+      "custom-html-marquee",
+      "custom-html-reveal",
+    ]);
     expect(exported.htmlBlocks[0]?.id).toBe("irb-html-editorial-gallery");
     expect(exported.htmlBlocks[0]?.html).toContain('referrerpolicy="no-referrer"');
     expect(exported.htmlBlocks[0]?.html).toContain("100vw");
     expect(exported.htmlBlocks[1]?.id).toBe("irb-html-editorial-lookbook");
     expect(exported.htmlBlocks[1]?.html).toContain("100vw");
 
-    for (const blk of exported.htmlBlocks) {
+    for (const blk of exported.htmlBlocks.slice(0, 2)) {
       expect(blk.html).toContain("style=");
       expect(blk.html.toLowerCase()).not.toContain("<style");
       expect(blk.html.toLowerCase()).not.toContain("<script");

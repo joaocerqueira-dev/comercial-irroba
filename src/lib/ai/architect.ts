@@ -36,15 +36,20 @@ import {
   pickFontPairingForStore,
   mapBorderRadius,
 } from "@/lib/layout-patterns";
+import { buildAnimatedHtmlPresets } from "@/lib/layout-patterns/animated-html-presets";
 import {
+  CUSTOM_SECTION_MODULE_LABELS,
+  DEFAULT_SECTION_LAYOUT,
   HeaderOverridesSchema,
   sanitizeBlueprintImageUrls,
   StoreBlueprintSchema,
   ThemeTypographySchema,
+  type CustomSection,
   type DesignInsight,
   type ExtractedStoreData,
   type HeaderOverrides,
   type HeaderScopeStyle,
+  type SectionConfig,
   type StoreBlueprint,
 } from "@/lib/types/blueprint";
 import type {
@@ -727,7 +732,7 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
   );
 
   // Dados da extração podem trazer imagem que o schema rejeita (data:, URL longa)
-  return sanitizeBlueprintImageUrls<StoreBlueprint>({
+  const bp = sanitizeBlueprintImageUrls<StoreBlueprint>({
     brand: {
       name: extracted.storeName,
       logoUrl: extracted.logoUrl || extracted.faviconUrl || "",
@@ -838,6 +843,28 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
     },
     designInsights,
   });
+  return withAnimatedHtmlSections(bp);
+}
+
+/** Toda proposta já sai com as seções HTML animadas: faixa após o hero, editorial antes da newsletter. */
+function withAnimatedHtmlSections(bp: StoreBlueprint): StoreBlueprint {
+  const presets = buildAnimatedHtmlPresets(bp);
+  const entry = (cs: CustomSection): SectionConfig => ({
+    id: cs.id,
+    label: cs.title,
+    irrobaModule: CUSTOM_SECTION_MODULE_LABELS.html,
+    enabled: true,
+    isCustom: true,
+    customKind: "html",
+  });
+  const [marquee, reveal] = presets;
+  const layout: SectionConfig[] = [];
+  for (const def of DEFAULT_SECTION_LAYOUT) {
+    if (def.id === "newsletter") layout.push(entry(reveal));
+    layout.push({ ...def });
+    if (def.id === "hero") layout.push(entry(marquee));
+  }
+  return { ...bp, sections: { ...bp.sections, customSections: presets, layout } };
 }
 
 export interface ArchitectResult {
