@@ -64,7 +64,8 @@ export function scopeCss(css: string, scopeId: string): string {
 
   root.walkAtRules((at: AtRule) => {
     const name = at.name.toLowerCase();
-    if (name === "import" || name === "charset") return void at.remove();
+    // Regras que valem para a página inteira, não só para a seção
+    if (name === "import" || name === "charset" || name === "property" || name === "page") return void at.remove();
     if (name === "font-face" && !/fonts\.gstatic\.com/i.test(at.toString())) return void at.remove();
     if (/^(-webkit-)?keyframes$/.test(name)) {
       const renamed = `${at.params.trim()}-${suffix}`;
@@ -76,11 +77,10 @@ export function scopeCss(css: string, scopeId: string): string {
   root.walkRules((rule: Rule) => {
     const parent = rule.parent as AtRule | undefined;
     if (parent?.type === "atrule" && /keyframes$/i.test(parent.name)) return;
-    rule.selectors = rule.selectors.map((sel) => {
-      const s = sel.trim();
-      if (GLOBAL_SELECTOR.test(s)) return s.replace(GLOBAL_SELECTOR, scope);
-      return `${scope} ${s}`;
-    });
+    // Seletor que começa com ~ ou + viraria "#id ~ *" e atingiria irmãos fora da seção
+    const selectors = rule.selectors.map((sel) => sel.trim()).filter((sel) => !/^[~+]/.test(sel));
+    if (selectors.length === 0) return void rule.remove();
+    rule.selectors = selectors.map((s) => (GLOBAL_SELECTOR.test(s) ? s.replace(GLOBAL_SELECTOR, scope) : `${scope} ${s}`));
   });
 
   root.walkDecls((decl) => {
@@ -108,7 +108,12 @@ export function compileRichHtmlBlock(rawHtml: string | undefined | null, scopeId
   });
   const target = safeJsonForScript(scopeId);
   root.find("script").each((_, el) => {
-    const code = $(el).text().replace(/<\/script/gi, "<\\/script");
+    // Também "<!--" e "<script": juntos põem o parser no estado que ignora o </script> seguinte
+    const code = $(el)
+      .text()
+      .replace(/<\/script/gi, "<\\/script")
+      .replace(/<script/gi, "<\\script")
+      .replace(/<!--/g, "<\\!--");
     $(el).text(
       `(function(root){try{${code}\n}catch(e){console.warn("[irb-html]",e)}})(document.getElementById(${target}));`
     );

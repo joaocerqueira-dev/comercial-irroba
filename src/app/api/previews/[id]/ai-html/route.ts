@@ -120,7 +120,10 @@ export async function POST(
     bodyFont: body.themeOverride?.bodyFont || bp.theme.bodyFont,
   };
   const images = collectStoreImageHints(bp);
-  const currentHtmlSnippet = body.currentHtml?.trim() ? body.currentHtml.trim().slice(0, 12000) : "";
+  // Seção rica leva <style>/<script>: cortar no meio faz a IA reescrever sem o final do código.
+  // ponytail: teto fixo de 60k no prompt; seção maior que isso ainda é cortada (avisar o usuário se virar problema)
+  const snippetLimit = body.rich ? 60000 : 12000;
+  const currentHtmlSnippet = body.currentHtml?.trim() ? body.currentHtml.trim().slice(0, snippetLimit) : "";
 
   const systemPrompt = [
     `Você é um especialista em UI/CRO para e-commerce brasileiro na plataforma Irroba (Tema LIME).`,

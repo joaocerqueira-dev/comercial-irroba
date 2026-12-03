@@ -261,6 +261,22 @@ describe("POST /api/previews/[id]/ai-html", () => {
     expect(json.html).not.toContain("<iframe");
   });
 
+  it("modo rico manda o HTML inteiro para refinar (sem cortar no meio do <script>)", async () => {
+    const bp = buildHeuristicBlueprint(extracted);
+    db.storePreview.findUnique.mockResolvedValueOnce({
+      id: "abc",
+      slug: "loja-abc",
+      ownerId: "u-outro",
+      sourceUrl: "https://loja.exemplo.com.br/",
+      extractedData: extracted,
+      blueprint: bp,
+    });
+    sdk.generateText.mockResolvedValueOnce({ text: JSON.stringify({ html: "<p>ok</p>" }) });
+    const currentHtml = `<p>${"a".repeat(30000)}</p><script>root.fim=1</script>`;
+    await AI_HTML(req({ prompt: "Refine", mode: "refine", rich: true, currentHtml }), ctx());
+    expect(sdk.generateText.mock.calls[0][0].prompt).toContain("root.fim=1");
+  });
+
   it("responde 400 quando o preview ainda não tem blueprint", async () => {
     db.storePreview.findUnique.mockResolvedValueOnce({
       id: "abc",

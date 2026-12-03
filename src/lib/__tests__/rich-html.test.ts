@@ -119,3 +119,26 @@ describe("validateSunEditorHtml no modo rico", () => {
     expect(bad.some((w) => /iframe/i.test(w))).toBe(true);
   });
 });
+
+describe("correções da revisão final", () => {
+  it("script com <!--<script> não prende o resto da página", () => {
+    const out = compileRichHtmlBlock(`<script><!--<script></script>x()</script><p>depois</p>`, "s1");
+    expect(out).not.toMatch(/<!--|<script(?!>\(function)/);
+    expect(out).toContain("<p>depois</p>");
+  });
+
+  it("seletor iniciado por combinador é descartado (não atinge irmãos da seção)", () => {
+    const out = scopeCss("~ *{display:none} + footer{color:red} > .a{color:blue} .ok{color:green}", "s1");
+    expect(out).not.toContain("display:none");
+    expect(out).not.toContain("footer");
+    expect(out).toContain("#s1 > .a");
+    expect(out).toContain("#s1 .ok");
+  });
+
+  it("remove @property e @page, que mexem na página inteira", () => {
+    const out = scopeCss("@property --primary-background{syntax:'<color>';inherits:false;initial-value:red} @page{margin:0} .a{color:red}", "s1");
+    expect(out).not.toContain("@property");
+    expect(out).not.toContain("@page");
+    expect(out).toContain("#s1 .a");
+  });
+});
