@@ -1,12 +1,65 @@
 import { STOREFRONT_GRAYS as G } from "@/lib/layout-patterns";
-import type { StoreBlueprint } from "@/lib/types/blueprint";
-import type { StorefrontContext } from "../context";
+import { LIME_DESKTOP_MIN_PX } from "./header";
 
-/** Dropdown da conta, modal de pesquisa, menu de categorias e media queries do cabeçalho. */
-export function cssHeaderMenus(bp: StoreBlueprint, ctx: StorefrontContext): string {
-  const { headerOpacity, navHoverStyle } = ctx;
-  return `    /* Dropdown Minha Conta abaixo do ícone com Blur no fundo */
-    .headerAccountWrap {
+/**
+ * Cabeçalho LIME, parte 2: componentes genéricos que no LIME vêm do core.min.css (.btn, .drawer,
+ * .grid, contador da sacola), o drawer de categorias no mobile, os ícones no mobile, o dropdown
+ * da conta e o modal de pesquisa. Os componentes ficam presos ao `header` para não vazar na página.
+ */
+export function cssHeaderMenus(): string {
+  const mobileMax = LIME_DESKTOP_MIN_PX - 1;
+  return `    /* Componentes genéricos (medidas observadas no core da Irroba) */
+    header .btn{align-items:center;border-radius:var(--btn-radius,80px);cursor:pointer;display:inline-flex;font:inherit;font-size:var(--font-size-sm);gap:var(--spacing-2);height:40px;justify-content:center;line-height:1;padding:0 var(--spacing-4);position:relative;text-decoration:none;transition:background-color .2s ease,color .2s ease}
+    header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}
+    header .btn-icon svg{height:16px;width:16px}
+    header .btn-sm{height:32px;width:32px}
+    header .btn-full{width:100%}
+    header .grid{display:grid;gap:var(--spacing-2)}
+    header .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    header .d-none{display:none!important}
+    header .categoriesList{margin:0}
+    header details>summary{cursor:pointer;list-style:none}
+    header details>summary::-webkit-details-marker{display:none}
+    header .count-products{align-items:center;background:var(--primary-background);border-radius:999px;color:var(--primary-foreground);display:inline-flex;font-size:10px;font-weight:700;height:17px;justify-content:center;line-height:1;min-width:17px;padding:0 4px;position:absolute;right:-4px;top:-4px}
+    header .search__content{display:none}
+
+    /* Drawer genérico (drawer--left): painel branco à esquerda e fundo escurecido */
+    header .drawer{display:flex;inset:0;opacity:0;pointer-events:none;position:fixed;transition:opacity .2s ease,visibility .2s ease;visibility:hidden;z-index:1000}
+    header .drawer[open]{opacity:1;pointer-events:auto;visibility:visible}
+    header .drawer__background{inset:0;position:absolute}
+    header .drawer section{background:var(--body-background,#fff);border-radius:var(--radius-2xl);color:var(--foreground-default);display:flex;flex-direction:column;height:100%;max-width:90vw;overflow:hidden;position:relative;transform:translateX(-105%);transition:transform .25s ease;width:360px;z-index:1}
+    header .drawer[open] section{transform:none}
+    header .drawer__top{align-items:center;display:flex;justify-content:space-between;padding:var(--spacing-4)}
+    header .drawer__top h3{font-size:1rem;margin:0}
+    header .drawer section>.filled:not(.drawer__top){padding:0 var(--spacing-4) var(--spacing-4)}
+    header .drawer .js-login_account .btn{--headerContent-btn-background:var(--neutral-background);--headerContent-btn-border:var(--neutral-background);--headerContent-btn-foreground:var(--neutral-foreground);--headerContent-btn-background-hover:var(--neutral-background);--headerContent-btn-foreground-hover:var(--neutral-foreground)}
+    header .drawer__content{flex:1;overflow-y:auto}
+    header:has(#categories-content[open]){backdrop-filter:none;-webkit-backdrop-filter:none}
+
+    /* Drawer de categorias (mobile, abaixo de ${LIME_DESKTOP_MIN_PX}px) e lista de categorias */
+    .headerContent_categories>.categoriesList{display:none}
+    .headerContent_categories #categories-content.drawer{height:100dvh;padding:0}
+    .headerContent_categories #categories-content.drawer[open]{backdrop-filter:blur(1px);background-color:var(--background-utilities-blanket,rgba(28,27,24,.4));max-height:100dvh;padding:var(--spacing-2)}
+    .headerContent_categories #categories-content.drawer [data-drawer-close]{--headerContent-btn-background:transparent;--headerContent-btn-foreground:var(--foreground-default)}
+    #categories-content.drawer .categoriesList{color:var(--foreground-default);list-style:none;padding-left:0}
+    #categories-content.drawer .categoriesList .categoriesList__link{align-items:center;display:flex;justify-content:space-between;width:100%}
+    #categories-content.drawer .categoriesList .categoriesList__item{align-items:center;display:flex;flex-wrap:wrap;height:max-content;padding:0 var(--spacing-4)}
+    #categories-content.drawer .categoriesList .categoriesList__item>details{width:100%}
+    #categories-content.drawer .categoriesList .categoriesList__item a{align-items:center;display:flex;height:40px;line-height:2;color:var(--categoryLink-foreground,currentColor);font-size:var(--categoryLink-font-size,var(--font-size-sm));font-style:var(--categoryLink-font-style,inherit);font-weight:var(--categoryLink-font-weight,inherit);text-decoration:var(--categoryLink-text-decoration,none);text-transform:var(--categoryLink-text-transform,none)}
+    #categories-content.drawer .categoriesList__item .categoriesList{max-height:0;opacity:0;transition:all .2s ease-in-out;visibility:hidden}
+    #categories-content.drawer .categoriesList__item [open]+.categoriesList{max-height:max-content;opacity:1;visibility:visible}
+    #categories-content.drawer .categoriesList__item details svg{transition:transform .2s ease}
+    #categories-content.drawer .categoriesList__item details[open] svg{transform:rotate(180deg)}
+
+    @media (max-width: ${mobileMax}px) {
+      /* Ícones no mobile: fundo e cor próprios dos botões do cabeçalho */
+      .headerContent .btn{--headerContent-btn-background:var(--mobileHeaderIcon-background);--headerContent-btn-foreground:var(--mobileHeaderIcon-foreground);--headerContent-btn-background-hover:var(--mobileHeaderIcon-background-hover);--headerContent-btn-foreground-hover:var(--mobileHeaderIcon-foreground-hover)}
+      #categories-content.drawer .categoriesList__item .categoriesList{overflow:hidden;padding-left:var(--spacing-4);width:100%}
+      .headerContent_account .irb-account-dropdown{left:0;right:auto}
+    }
+
+    /* Dropdown "Minha conta" (.dropdown recebe .dropdown-active quando aberto) */
+    .headerContent_account .dropdown {
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -76,7 +129,8 @@ export function cssHeaderMenus(bp: StoreBlueprint, ctx: StorefrontContext): stri
       font-weight: 700;
       line-height: 1;
     }
-    /* Pop-up Modal de Pesquisa (Padrão Tema LIME) */
+
+    /* Pop-up Modal de Pesquisa (fora do header; ao abrir, .search__content recebe .show) */
     .irb-search-modal-backdrop {
       position: fixed;
       inset: 0;
@@ -110,13 +164,13 @@ export function cssHeaderMenus(bp: StoreBlueprint, ctx: StorefrontContext): stri
       padding: 16px 18px;
       border-bottom: 1px solid ${G.gray200};
     }
-    .headerContent_search {
+    .irb-search-form {
       flex: 1;
       position: relative;
       display: flex;
       align-items: center;
     }
-    .headerContent_search input {
+    .irb-search-form input {
       width: 100%;
       padding: 10px 42px 10px 14px;
       border-radius: var(--irb-radius);
@@ -127,7 +181,7 @@ export function cssHeaderMenus(bp: StoreBlueprint, ctx: StorefrontContext): stri
       background: ${G.gray50};
       color: ${G.gray900};
     }
-    .headerContent_search input:focus { border-color: var(--primary-background); background: #ffffff; }
+    .irb-search-form input:focus { border-color: var(--primary-background); background: #ffffff; }
     .headerSearchSubmit {
       position: absolute;
       right: 6px;
@@ -175,58 +229,5 @@ export function cssHeaderMenus(bp: StoreBlueprint, ctx: StorefrontContext): stri
       transition: background .15s, border-color .15s;
     }
     .irb-search-item:hover { background: ${G.gray50}; border-color: ${G.gray300}; }
-    .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
-    .headerContent_categories {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 20px;
-      padding: 10px 0 14px;
-      border-top: 1px solid rgba(0, 0, 0, ${Number((0.06 * headerOpacity).toFixed(4))});
-    }
-    .categoryLink {
-      text-decoration: none;
-      color: var(--header-foreground);
-      font-size: 12px;
-      font-weight: 500;
-      text-transform: ${bp.visualOverrides.header.categoryCase === "normal" ? "none" : bp.visualOverrides.header.categoryCase};
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-      flex-shrink: 0;
-      padding: ${navHoverStyle === "pill" ? "6px 12px" : navHoverStyle === "bottom-bar" ? "6px 2px" : "2px 0"};
-      border-radius: ${navHoverStyle === "pill" ? "999px" : "0"};
-      transition: color .16s ease, background-color .16s ease, box-shadow .16s ease, opacity .16s ease;
-      cursor: pointer;
-    }
-    .categoryLink:hover, .categoryLink.active {
-      color: var(--header-link-hover-color);
-      opacity: 1;
-      ${
-        navHoverStyle === "pill"
-          ? "background: var(--header-link-hover-bg); text-decoration: none;"
-          : navHoverStyle === "bottom-bar"
-            ? "box-shadow: inset 0 -2px 0 0 var(--header-link-hover-color); text-decoration: none;"
-            : navHoverStyle === "color-only"
-              ? "text-decoration: none;"
-              : "text-decoration: underline; text-underline-offset: 5px;"
-      }
-    }
-
-    @media (max-width: 900px) {
-      .headerMenuBtn { display: inline-flex; flex-shrink: 0; }
-      .headerContent_navInline, .headerContent_categories { display: none; }
-      .headerLeftGroup { min-width: 0; flex: 1 1 auto; }
-      .headerContent_logo { min-width: 0; max-width: 100%; }
-      .headerContent_logo_text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    }
-    @media (max-width: 640px) {
-      .container { padding: 0 12px; }
-      .headerContent { gap: 8px; padding: 10px 0; }
-      .headerLeftGroup { gap: 6px; min-width: 0; flex: 1 1 auto; }
-      .headerContent_logo { min-width: 0; max-width: 100%; }
-      .headerContent_logo_img { max-height: 34px; max-width: 128px; }
-      .headerContent_logo_text { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .headerContent_actions { gap: 2px; flex-shrink: 0; }
-      .headerIconBtn { width: 34px; height: 34px; }
-    }`;
+    .irb-search-item img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }`;
 }

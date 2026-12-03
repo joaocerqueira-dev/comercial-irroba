@@ -88,8 +88,8 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
 
   it("mantém logo 100% opaca com navbar transparente em overlay, abre dropdown Entrar/Criar conta com blur e rola mensagens da barra superior", async () => {
     const bp = buildHeuristicBlueprint(makeSampleExtracted());
-    bp.visualOverrides.header.position = "overlay";
-    bp.visualOverrides.header.backgroundOpacity = 0;
+    bp.visualOverrides.header.home.position = "fixed";
+    bp.visualOverrides.header.home.menu.opacity = 0;
     bp.visualOverrides.announcement = {
       ...bp.visualOverrides.announcement,
       background: "#111827",
@@ -110,20 +110,24 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
       // 1) Navbar background 100% transparente sem reduzir opacidade da logo
       const styles = await page.evaluate(() => {
         const hdr = document.querySelector("header.irb-header")!;
+        const menu = document.querySelector("header.irb-header .headerContent")!;
         const logo = document.querySelector(".headerContent_logo")!;
         const hero = document.querySelector('[data-irb-section="hero"]')!;
         return {
           hdrBg: getComputedStyle(hdr).backgroundColor,
+          menuBg: getComputedStyle(menu).backgroundColor,
           hdrOpacity: getComputedStyle(hdr).opacity,
           logoOpacity: getComputedStyle(logo).opacity,
           hdrTop: hdr.getBoundingClientRect().top,
           heroTop: hero.getBoundingClientRect().top,
         };
       });
-      expect(styles.hdrBg).toBe("rgba(255, 255, 255, 0)");
+      // Fundo do header e do menu (.headerContent) com transparência total
+      expect(styles.hdrBg).toMatch(/\/ 0\)$|, 0\)$/);
+      expect(styles.menuBg).toMatch(/\/ 0\)$|, 0\)$/);
       expect(styles.hdrOpacity).toBe("1");
       expect(styles.logoOpacity).toBe("1");
-      // Em modo overlay, o hero começa alinhado atrás do header
+      // Com "Fixo na tela" na Home, o hero começa alinhado atrás do header
       expect(Math.abs(styles.heroTop - styles.hdrTop)).toBeLessThanOrEqual(2);
 
       // 2) Dropdown abaixo do ícone da conta com Entrar / Criar conta e blur no fundo
@@ -209,7 +213,7 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
 
       // 1. Sem "Início" na navbar desktop e mobile drawer
       const desktopNavHasInicio = await page
-        .locator(".headerContent_navInline, .headerContent_categories")
+        .locator(".headerContent_categories .categoriesList.nav")
         .evaluateAll((els) =>
           els.some((el) =>
             Array.from(el.querySelectorAll("a, button")).some(
@@ -220,7 +224,7 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
       expect(desktopNavHasInicio).toBe(false);
 
       const mobileNavHasInicio = await page
-        .locator("#irb-mobile-drawer")
+        .locator("#categories-content")
         .evaluate((el) =>
           Array.from(el.querySelectorAll("a, button")).some(
             (item) => (item.textContent || "").trim().toLowerCase() === "início"
@@ -290,7 +294,7 @@ describe.skipIf(!canLaunch)("E2E: vitrine compilada", () => {
       await page.evaluate(() => window.postMessage({ type: "irb-studio:set-mode", inspectMode: false }, "*"));
       await page.waitForTimeout(60);
 
-      const firstNavLink = page.locator(".headerContent_navInline a, .headerContent_categories a").first();
+      const firstNavLink = page.locator(".headerContent_categories .categoriesList.nav .categoriesList__link a").first();
       await firstNavLink.click();
       await page.waitForSelector("#irb-view-category.active", { timeout: 5000 });
 

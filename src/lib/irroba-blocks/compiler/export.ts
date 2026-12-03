@@ -2,7 +2,13 @@
 import { inferShowcaseSource } from "@/lib/catalog-source";
 import { escapeCssComment, escapeCsvCell, sanitizeCssColor, sanitizeCustomHtmlBlock, sanitizeUrl } from "../sanitize";
 import { CONTAINER_WIDTH_PX } from "@/lib/layout-patterns";
-import { getNormalizedSectionLayout, type CompiledExport, type HtmlBlockExport, type StoreBlueprint } from "@/lib/types/blueprint";
+import {
+  getNormalizedSectionLayout,
+  type CompiledExport,
+  type HeaderScopeStyle,
+  type HtmlBlockExport,
+  type StoreBlueprint,
+} from "@/lib/types/blueprint";
 import { RADIUS_MAP } from "./helpers";
 import {
   buildCustomEditorialSplitHtml,
@@ -11,11 +17,150 @@ import {
   buildEditorialLookbookHtmlBlock,
 } from "./html-blocks";
 
-const HEADER_POSITION_LABELS: Record<NonNullable<StoreBlueprint["visualOverrides"]["header"]["position"]>, string> = {
-  default: "Padrão",
+const HEADER_POSITION_LABELS: Record<HeaderScopeStyle["position"], string> = {
+  relative: "Padrão",
   sticky: "Fixo ao rolar",
-  overlay: "Fixo na tela (sobrepõe conteúdo)",
+  fixed: "Fixo na tela (sobrepõe conteúdo)",
 };
+
+const HEADER_LAYOUT_LABELS: Record<StoreBlueprint["theme"]["headerLayout"], string> = {
+  "layout-1": "Layout 1: logotipo à esquerda e categorias ao centro",
+  "layout-2": "Layout 2: logotipo à esquerda e categorias abaixo",
+  "layout-3": "Layout 3: logotipo centralizado e categorias abaixo",
+};
+
+type ChecklistControl = { label: string; value: string };
+
+/** Rótulo do painel com o nome do campo LIME entre parênteses (tabela A.5 do contrato). */
+function limeControl(label: string, field: string, value: string): ChecklistControl {
+  return { label: `${label} (${field})`, value };
+}
+
+const yesNo = (v: boolean) => (v ? "Sim" : "Não");
+const pct = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 100)}%`;
+
+/** Controles de um escopo do cabeçalho (seções 1 a 9 do painel "Cabeçalho"). */
+function headerScopeControls(s: HeaderScopeStyle, isHome: boolean): ChecklistControl[] {
+  const logoField = isHome ? "config_logo_home" : "config_logo_other_pages";
+  const hoverLogoField = isHome ? "config_hover_logo_home" : "config_hover_logo_other_pages";
+  return [
+    limeControl("Posicionamento", "header-position", HEADER_POSITION_LABELS[s.position] ?? s.position),
+    limeControl("Ocultar cabeçalho ao rolar", "header-hide-on-scroll", yesNo(s.hideOnScroll)),
+    limeControl("Aplicar transição de cores", "config_header_gradient_enabled", yesNo(s.gradientEnabled)),
+    limeControl("Cor de fundo", "headerContent-background", s.menu.background),
+    limeControl("Transparência", "headerContent-background-opacity", pct(s.menu.opacity)),
+    ...(s.menu.backgroundSecondary
+      ? [limeControl("Cor de fundo secundária", "headerContent-before-background", s.menu.backgroundSecondary)]
+      : []),
+    ...(s.gradientEnabled
+      ? [
+          limeControl("Cor inicial do gradiente", "headerContent-gradient-start", s.menu.gradientStart),
+          limeControl("Cor final do gradiente", "headerContent-gradient-end", s.menu.gradientEnd),
+        ]
+      : []),
+    limeControl("Desfoque", "header-background-blur", `${s.menu.blurPx}px`),
+    limeControl("Cor de fundo na interação", "headerContent-background-hover", s.menuHover.background),
+    limeControl("Opacidade na interação", "headerContent-background-hover-opacity", pct(s.menuHover.opacity)),
+    limeControl("Botões: cor de fundo", "headerContent-btn-background", `${s.buttons.background} · ${pct(s.buttons.opacity)}`),
+    limeControl("Botões: cor do texto", "headerContent-btn-foreground", s.buttons.foreground),
+    limeControl("Botões: cor da busca", "search-foreground", s.buttons.searchForeground),
+    limeControl(
+      "Botões na interação: cor de fundo",
+      "headerContent-btn-background-hover",
+      `${s.buttonsHover.background} · ${pct(s.buttonsHover.opacity)}`
+    ),
+    limeControl("Botões na interação: cor do texto", "headerContent-btn-foreground-hover", s.buttonsHover.foreground),
+    limeControl("Botões na interação: cor da busca", "search-foreground-hover", s.buttonsHover.searchForeground),
+    limeControl(
+      "Ícones no mobile: cor de fundo",
+      "mobileHeaderIcon-background",
+      `${s.mobileIcons.background} · ${pct(s.mobileIcons.opacity)}`
+    ),
+    limeControl("Ícones no mobile: cor dos ícones", "mobileHeaderIcon-foreground", s.mobileIcons.foreground),
+    limeControl(
+      "Ícones no mobile: cor de fundo ao tocar",
+      "mobileHeaderIcon-background-hover",
+      `${s.mobileIcons.backgroundHover} · ${pct(s.mobileIcons.opacityHover)}`
+    ),
+    limeControl("Ícones no mobile: cor dos ícones ao tocar", "mobileHeaderIcon-foreground-hover", s.mobileIcons.foregroundHover),
+    limeControl("Categorias: cor do texto", "categoryLink-foreground", s.categoryLink.foreground),
+    limeControl("Categorias: cor do texto (interação)", "categoryLink-foreground-hover", s.categoryLink.foregroundHover),
+    limeControl("Categorias: tamanho da fonte", "categoryLink-font-size", `${s.categoryLink.fontSize}px`),
+    limeControl("Categorias: decoração", "categoryLink-text-decoration", s.categoryLink.decoration),
+    limeControl("Categorias: formato de texto", "categoryLink-text-transform", s.categoryLink.transform),
+    limeControl("Categorias: alinhamento", "categoryLink-align", s.categoryLink.align),
+    limeControl(
+      "Subcategorias: cor de fundo",
+      "subcategory-background",
+      `${s.subcategory.background} · ${pct(s.subcategory.opacity)}`
+    ),
+    limeControl("Subcategorias: desfoque", "subcategory-background-blur", `${s.subcategory.blurPx}px`),
+    limeControl("Subcategorias: cor do texto", "subcategory-foreground", s.subcategory.foreground),
+    limeControl("Subcategorias: tamanho da fonte", "subcategory-font-size", `${s.subcategory.fontSize}px`),
+    limeControl("Subcategorias: decoração", "subcategory-text-decoration", s.subcategory.decoration),
+    limeControl("Subcategorias: formato de texto", "subcategory-text-transform", s.subcategory.transform),
+    limeControl("Subcategorias: alinhamento", "subcategory-align", s.subcategory.align),
+    limeControl("Subcategorias: negrito", "subcategory-font-weight", yesNo(s.subcategory.bold)),
+    limeControl("Subcategorias: itálico", "subcategory-font-style", yesNo(s.subcategory.italic)),
+    limeControl("Logotipo: efeito na interação", "logo-filter", s.logo.hoverFilter),
+    ...(s.logo.url ? [limeControl("Logotipo", logoField, s.logo.url)] : []),
+    ...(s.logo.hoverUrl ? [limeControl("Logotipo na interação", hoverLogoField, s.logo.hoverUrl)] : []),
+  ];
+}
+
+/** Tarja (overline) e cabeçalho por escopo, com os nomes de campo do editor LIME. */
+function limeOverlineAndHeaderChecklist(bp: StoreBlueprint): CompiledExport["themeVisualChecklist"] {
+  const a = bp.visualOverrides.announcement;
+  const h = bp.visualOverrides.header;
+  const size = h.logoSize;
+  const sizeValue = (w: number, hgt: number) => (w > 0 || hgt > 0 ? `${w || "auto"} × ${hgt || "auto"} px` : "Automático");
+  return [
+    {
+      section: "Tarja informativa / Overline (#overlineEditor)",
+      controls: [
+        limeControl("Cor de fundo", "overline-background", `${a.background} · ${pct(a.opacity ?? 1)}`),
+        limeControl("Cor do texto", "overline-foreground", a.foreground),
+        limeControl(
+          "Arredondamento",
+          "overline-radius",
+          h.filled ? "0px (cabeçalho expandido)" : a.radiusPx === null || a.radiusPx === undefined ? "Padrão do tema" : `${a.radiusPx}px`
+        ),
+        limeControl("Tamanho da fonte", "overline-font-size", `${a.fontSizePx ?? 14}px`),
+        limeControl("Formato de texto", "overline-text-transform", a.transform ?? "none"),
+        limeControl("Decoração", "overline-text-decoration", a.decoration ?? "none"),
+        limeControl("Negrito", "overline-font-weight", yesNo(a.bold === true)),
+        limeControl("Itálico", "overline-font-style", yesNo(a.italic === true)),
+        ...(a.messages && a.messages.length > 1
+          ? [
+              {
+                label: "Mensagens em rotação",
+                value: `${a.messages.length} mensagens (${a.intervalSeconds ?? 4}s cada)`,
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      section: "Cabeçalho: configurações compartilhadas (#headerEditor)",
+      controls: [
+        limeControl("Layout do cabeçalho", "header-layout", HEADER_LAYOUT_LABELS[bp.theme.headerLayout] ?? bp.theme.headerLayout),
+        limeControl("Expandir cabeçalho", "config_header_filled", yesNo(h.filled)),
+        limeControl(
+          "Largura / Altura do logo",
+          "config_image_logo_width / config_image_logo_height",
+          sizeValue(size.widthPx, size.heightPx)
+        ),
+        limeControl(
+          "Largura / Altura do logo no mobile",
+          "config_image_mobile_logo_width / config_image_mobile_logo_height",
+          sizeValue(size.mobileWidthPx, size.mobileHeightPx)
+        ),
+      ],
+    },
+    { section: "Cabeçalho: Página inicial (#headerEditor)", controls: headerScopeControls(h.home, true) },
+    { section: "Cabeçalho: demais páginas (#headerEditor)", controls: headerScopeControls(h.otherPages, false) },
+  ];
+}
 
 export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
   const radiusInfo = RADIUS_MAP[bp.theme.radius];
@@ -38,59 +183,24 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
     { section: "Paleta de cores", field: "Texto sobre o fundo padrão", value: bp.theme.bodyForeground },
     { section: "Fonte", field: "Fonte dos Títulos", value: bp.theme.headingFont },
     { section: "Fonte", field: "Fonte do Corpo", value: bp.theme.bodyFont },
-    { section: "Arredondamento", field: "Estilo", value: radiusInfo.label },
+    { section: "Arredondamento", field: "Estilo (border-radius)", value: radiusInfo.label },
     {
       section: "Botões",
-      field: "Botão Primário (Fundo / Texto)",
+      field: "Botão Primário: Fundo / Texto (btn-primary-background / btn-primary-color)",
       value: `${bp.theme.btnPrimaryBackground} / ${bp.theme.btnPrimaryColor}`,
     },
     {
       section: "Botões",
-      field: "Botão Secundário (Fundo / Texto / Outline)",
+      field: "Botão Secundário: Fundo / Texto / Outline (btn-secondary-background / btn-secondary-color / btn-secondary-outline)",
       value: `${bp.theme.btnSecondaryBackground} / ${bp.theme.btnSecondaryColor} / ${
         bp.theme.btnSecondaryOutline ? "Outline Sim" : "Sólido"
       }`,
     },
-    { section: "Cabeçalho", field: "Estrutura", value: bp.theme.headerLayout.toUpperCase() },
+    { section: "Cabeçalho", field: "Estrutura (header-layout)", value: bp.theme.headerLayout.toUpperCase() },
   ];
 
   const themeVisualChecklist: CompiledExport["themeVisualChecklist"] = [
-    {
-      section: "Barra de Aviso / Overline (#overlineEditor)",
-      controls: [
-        { label: "Cor de fundo", value: bp.visualOverrides.announcement.background },
-        { label: "Cor do texto", value: bp.visualOverrides.announcement.foreground },
-        ...(bp.visualOverrides.announcement.messages && bp.visualOverrides.announcement.messages.length > 1
-          ? [
-              {
-                label: "Mensagens em rotação",
-                value: `${bp.visualOverrides.announcement.messages.length} mensagens (${bp.visualOverrides.announcement.intervalSeconds ?? 4}s cada)`,
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      section: "Cabeçalho (#headerEditor)",
-      controls: [
-        { label: "Posicionamento", value: HEADER_POSITION_LABELS[bp.visualOverrides.header.position ?? "default"] },
-        {
-          label: "Cor de fundo / texto",
-          value: `${bp.visualOverrides.header.background} / ${bp.visualOverrides.header.foreground}`,
-        },
-        { label: "Opacidade de fundo", value: String(bp.visualOverrides.header.backgroundOpacity) },
-        { label: "Desfoque (blur)", value: `${bp.visualOverrides.header.blurPx}px` },
-        { label: "Formato texto categorias", value: bp.visualOverrides.header.categoryCase ?? "uppercase" },
-        ...(bp.visualOverrides.header.linkHoverColor
-          ? [
-              {
-                label: "Hover dos links",
-                value: `${bp.visualOverrides.header.linkHoverColor} (${bp.visualOverrides.header.linkHoverStyle ?? "underline"})`,
-              },
-            ]
-          : []),
-      ],
-    },
+    ...limeOverlineAndHeaderChecklist(bp),
     {
       section: "Banner (#banner_v2Editor)",
       controls: [

@@ -8,6 +8,13 @@ import {
 } from "@/lib/irroba-blocks/compiler";
 import type { ExtractedStoreData } from "@/lib/types/blueprint";
 
+/** Corpo do primeiro bloco CSS com exatamente este seletor. */
+function cssBlock(html: string, selector: string): string {
+  const start = html.indexOf(`    ${selector} {\n`);
+  if (start < 0) return "";
+  return html.slice(start, html.indexOf("}", start));
+}
+
 function makeSampleExtracted(overrides: Partial<ExtractedStoreData> = {}): ExtractedStoreData {
   return {
     sourceUrl: "https://estiloveggieshoes.com.br/",
@@ -283,15 +290,14 @@ describe("Irroba LIME Compiler & Export", () => {
     expect(html).not.toContain('data-size-opt="40"');
   });
 
-  it("includes mobile header CSS constraints in @media (max-width: 640px) so cart icon stays visible", () => {
+  it("usa a grid mobile first do LIME (menu, conta, logo, busca, sacola) com botões de 40px", () => {
     const bp = buildHeuristicBlueprint(makeSampleExtracted());
     const html = compileStorefrontDocument(bp);
 
-    const mediaIdx = html.indexOf("@media (max-width: 640px)");
-    expect(mediaIdx).toBeGreaterThan(-1);
-    const mobileCssSlice = html.slice(mediaIdx, mediaIdx + 700);
-    expect(mobileCssSlice).toContain("max-width: 128px");
-    expect(mobileCssSlice).toContain("width: 34px");
+    expect(html).toContain('grid-template-areas:"categories account logo search cart";grid-template-columns:repeat(2,40px) 1fr repeat(2,40px)');
+    expect(html).toContain("header .btn-icon{flex-shrink:0;height:40px;padding:0;width:40px}");
+    expect(html).toContain("@media (max-width: 1023px)");
+    expect(html).toContain("@media (min-width: 1024px)");
   });
 
   it("auto-fixes dark foregrounds (#333333) on dark announcement and footer backgrounds for WCAG legibility", () => {
@@ -345,8 +351,6 @@ describe("Irroba LIME Compiler & Export", () => {
     );
 
     const html = compileStorefrontDocument(bp);
-    expect(html).toContain("flex-wrap: nowrap");
-    expect(html).toContain(".headerContent_navInline::-webkit-scrollbar { display: none; }");
     expect(html).toContain("rgba(0,0,0,0.52) 0%,rgba(0,0,0,0.16) 24%");
     expect(html).toContain("background:rgba(0,0,0,0.3);padding:4px 9px;border-radius:999px;");
     expect(html).toContain("flex:1 1 120px;max-width:195px;");
@@ -389,11 +393,9 @@ describe("XSS no documento compilado", () => {
 
   it("aplica posicionamento overlay/sticky, opacidade 100% transparente sem afetar logo, hover de links, tamanhos em PX nos banners, dropdown de conta e ticker na barra superior", () => {
     const bp = buildHeuristicBlueprint(makeSampleExtracted());
-    bp.visualOverrides.header.position = "overlay";
-    bp.visualOverrides.header.backgroundOpacity = 0;
-    bp.visualOverrides.header.linkHoverColor = "#FF3366";
-    bp.visualOverrides.header.linkHoverStyle = "pill";
-    bp.visualOverrides.header.linkHoverBackground = "#FFE4EC";
+    bp.visualOverrides.header.home.position = "fixed";
+    bp.visualOverrides.header.home.menu.opacity = 0;
+    bp.visualOverrides.header.home.categoryLink.foregroundHover = "#FF3366";
     bp.visualOverrides.banner.heightPx = 620;
     bp.visualOverrides.banner.customWidthPx = 1140;
     if (bp.sections.slimBanner) {
@@ -412,13 +414,13 @@ describe("XSS no documento compilado", () => {
 
     const html = compileStorefrontDocument(bp);
 
-    expect(html).toContain('class="irb-header header--overlay"');
-    expect(html).toContain("background: rgba(255, 255, 255, 0);");
-    const headerRuleMatch = html.match(/header\.irb-header\s*\{([^}]*)\}/);
-    expect(headerRuleMatch?.[1]).toBeTruthy();
-    expect(headerRuleMatch?.[1]).not.toContain("opacity:");
-    expect(html).toContain("--header-link-hover-color: #FF3366;");
-    expect(html).toContain("--header-link-hover-bg: #FFE4EC;");
+    const homeVars = cssBlock(html, ".common-home");
+    expect(homeVars).toContain("--header-position: fixed;");
+    expect(homeVars).toContain("--headerContent-background-opacity: 0;");
+    expect(homeVars).toMatch(/--headerContent-background: color-mix\(in srgb, #[0-9A-Fa-f]{3,8} 0%, transparent\);/);
+    expect(homeVars).toContain("--categoryLink-foreground-hover: color-mix(in srgb, #FF3366 100%, transparent);");
+    // A opacidade do fundo não vai para o logo
+    expect(html).not.toMatch(/\.headerContent_logo[^{]*\{[^}]*opacity:/);
     expect(html).toContain("height: 620px;");
     expect(html).toContain("max-width:1140px;");
     expect(html).toContain("min-height:110px;");
@@ -493,8 +495,9 @@ describe("XSS no documento compilado", () => {
     expect(html).toContain('.overlineModule--ticker[data-transition="slide-horizontal"] .overlineModule__slide.is-active');
     expect(html).toContain(".overlineModule--ticker .overlineModule__slide.is-resetting");
 
-    // Navbar desktop e mobile drawer sem "Início"
-    const desktopNavMatch = html.match(/<nav class="headerContent_[^"]+"[\s\S]*?<\/nav>/);
+    // Menu de categorias do LIME (desktop e drawer mobile são o mesmo #categories-content) sem "Início"
+    const desktopNavMatch = html.match(/<ul class="categoriesList nav[\s\S]*?<\/ul>\s*<\/div>/);
+    expect(desktopNavMatch?.[0] ?? "").toContain("categoriesList__item");
     expect(desktopNavMatch?.[0] ?? "").not.toMatch(/>\s*Início\s*</i);
     const mobileNavMatch = html.match(/id="irb-mobile-drawer"[\s\S]*?<\/aside>/);
     expect(mobileNavMatch?.[0] ?? "").not.toMatch(/>\s*Início\s*</i);
@@ -523,5 +526,216 @@ describe("auditoria: tarja customizada", () => {
     );
     expect(html).not.toContain("onerror");
     expect(html).toContain("Frete");
+  });
+});
+
+describe("cabeçalho LIME (Entrega B)", () => {
+  function lime() {
+    const bp = buildHeuristicBlueprint(makeSampleExtracted());
+    bp.sections.categories[0].children = [
+      { label: "Essenciais", href: "#" },
+      { label: "Assinatura", href: "#" },
+    ];
+    return bp;
+  }
+
+  it("monta o DOM do LIME com a ordem categories, account, logo, search, cart e os IDs do contrato", () => {
+    const html = compileStorefrontDocument(lime());
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).toMatch(/<header data-component="header" class="irb-header[^"]*" data-irb-header>/);
+    const order = [
+      "headerContent_categories",
+      "headerContent_account",
+      "headerContent_logo",
+      "headerContent_search",
+      "headerContent_cart",
+    ].map((c) => header.indexOf(`class="${c}"`));
+    expect(order.every((i) => i > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const id of [
+      "irb-open-mobile-menu",
+      "irb-go-home-logo",
+      "irb-toggle-search",
+      "irb-open-account",
+      "irb-account-wrap",
+      "irb-account-dropdown",
+      "irb-open-cart",
+      "irb-cart-count",
+      "categories-content",
+      "header-desktop-logo",
+      "default_logo",
+    ]) {
+      expect(header).toContain(`id="${id}"`);
+    }
+    expect(header).toContain('data-drawer-open data-target="categories-content"');
+    expect(header).toContain('<div class="dropdown" id="irb-account-wrap">');
+    expect(header).toContain('<div class="search__content" aria-hidden="true"></div>');
+    // O modal de busca continua fora do header
+    expect(html.indexOf('id="irb-search-modal"')).toBeGreaterThan(html.indexOf("</header>"));
+  });
+
+  it("renderiza a tarja como .overlineModule dentro do header, depois do .container", () => {
+    const bp = lime();
+    bp.visualOverrides.announcement.messages = ["10x sem juros"];
+    bp.visualOverrides.announcement.rollingEnabled = false;
+    const html = compileStorefrontDocument(bp);
+    const headerStart = html.indexOf("<header");
+    const headerEnd = html.indexOf("</header>");
+    const overline = html.indexOf('<div id="overlineModule" class="overlineModule" data-irb-overline>');
+    expect(overline).toBeGreaterThan(html.indexOf('<div class="headerContent '));
+    expect(overline).toBeGreaterThan(headerStart);
+    expect(overline).toBeLessThan(headerEnd);
+    expect(html.indexOf('class="overlineModule')).toBeGreaterThan(headerStart);
+    expect(html).toContain('<div class="overlineModule__text">10x sem juros</div>');
+  });
+
+  it("renderiza subcategorias como <details> + categoriesList--sub e escapa os rótulos", () => {
+    const bp = lime();
+    bp.sections.categories[0].children!.push({ label: '<img src=x onerror="alert(1)">', href: "#" });
+    const html = compileStorefrontDocument(bp);
+    expect(html).toContain('<ul class="categoriesList categoriesList--sub categoriesList--flex">');
+    expect(html).toMatch(/<details><summary><div class="categoriesList__link"><a [^>]*>Botas<\/a><svg/);
+    expect(html).toContain('data-filter-cat="Essenciais"');
+    expect(html).not.toContain('<img src=x onerror="alert(1)">');
+    // Item sem filhos não ganha <details>
+    expect(html).toMatch(
+      /<li class="categoriesList__item nav-item"><div class="categoriesList__link"><a [^>]*>Tênis<\/a><\/div><\/li>/
+    );
+    expect(html).toContain(
+      "section .categoriesList--sub{align-items:flex-start;backdrop-filter:blur(var(--subcategory-background-blur,10px))"
+    );
+    expect(html).toContain("width:360px");
+  });
+
+  it.each([
+    ["layout-1", 'grid-template-areas:"logo logo logo categories search account cart"'],
+    [
+      "layout-2",
+      'grid-template-areas:"logo logo logo . search account cart" "categories categories categories categories categories categories categories"',
+    ],
+    [
+      "layout-3",
+      'grid-template-areas:"search . . logo . account cart" "categories categories categories categories categories categories categories"',
+    ],
+  ] as const)("aplica a grid desktop do %s", (layout, areas) => {
+    const bp = lime();
+    bp.theme.headerLayout = layout;
+    const html = compileStorefrontDocument(bp);
+    expect(html).toContain(`class="headerContent headerContent--${layout}`);
+    expect(html).toContain(areas);
+    expect(html).toContain(
+      'grid-template-areas:"categories logo logo logo . search account cart";grid-template-columns:repeat(4,40px) 1fr repeat(3,40px)'
+    );
+  });
+
+  it("emite as variáveis --headerContent-* (hex, opacidade e color-mix) separadas por escopo", () => {
+    const bp = lime();
+    bp.visualOverrides.header.home.menu.background = "#112233";
+    bp.visualOverrides.header.home.menu.opacity = 0.5;
+    bp.visualOverrides.header.otherPages.menu.background = "#445566";
+    bp.visualOverrides.header.otherPages.menu.opacity = 1;
+    bp.visualOverrides.header.otherPages.buttonsHover.foreground = "#ABCDEF";
+    bp.visualOverrides.header.home.hideOnScroll = true;
+    bp.visualOverrides.header.otherPages.hideOnScroll = false;
+    const html = compileStorefrontDocument(bp);
+    const home = cssBlock(html, ".common-home");
+    const other = cssBlock(html, "body:not(.common-home)");
+    expect(home).toContain("--headerContent-background-hex: #112233;");
+    expect(home).toContain("--headerContent-background-opacity: 0.5;");
+    expect(home).toContain("--headerContent-background: color-mix(in srgb, #112233 50%, transparent);");
+    expect(home).toContain("--header-hide-on-scroll: 1;");
+    expect(other).toContain("--headerContent-background: color-mix(in srgb, #445566 100%, transparent);");
+    expect(other).toContain("--headerContent-btn-foreground-hover-hex: #ABCDEF;");
+    expect(other).toContain("--header-hide-on-scroll: 0;");
+    expect(home).not.toContain("#445566");
+    expect(html).toContain('<body class="page-common-home common-home');
+  });
+
+  it("sanitiza cores e URLs do cabeçalho vindas do blueprint", () => {
+    const bp = lime();
+    bp.visualOverrides.header.home.menu.background = "red;}</style><script>alert(1)</script>";
+    bp.visualOverrides.header.home.logo.url = "javascript:alert(1)";
+    bp.visualOverrides.header.home.logo.hoverUrl = '" onerror="alert(1)';
+    const html = compileStorefrontDocument(bp);
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).not.toContain("javascript:alert(1)");
+    expect(html).not.toContain('onerror="alert(1)"');
+    expect(cssBlock(html, ".common-home")).toContain("--headerContent-background-hex: #ffffff;");
+  });
+
+  it("liga filled e gradiente pelas classes do LIME", () => {
+    const bp = lime();
+    bp.visualOverrides.header.filled = true;
+    bp.visualOverrides.header.home.gradientEnabled = true;
+    bp.visualOverrides.header.otherPages.gradientEnabled = false;
+    const html = compileStorefrontDocument(bp);
+    expect(html).toContain('class="irb-header filled"');
+    expect(html).toMatch(
+      /class="headerContent headerContent--layout-\d headerContent--gradient" data-gradient-home="1" data-gradient-other="0"/
+    );
+    expect(html).toContain(
+      "header.filled{--header-padding-y:0;--header-padding-x:0;--overline-radius:0;--headerContent-radius:0;"
+    );
+    expect(html).toContain("header:has(.headerContent--gradient){--headerContent-linear-gradient:linear-gradient(90deg,");
+    expect(cssBlock(html, ".common-home")).toContain("--headerContent-gradient-start-hex:");
+
+    bp.visualOverrides.header.filled = false;
+    bp.visualOverrides.header.home.gradientEnabled = false;
+    const plain = compileStorefrontDocument(bp);
+    expect(plain).toContain('class="irb-header" data-irb-header');
+    expect(plain).not.toContain('headerContent--gradient"');
+  });
+
+  it("renderiza #hover_logo só quando há logo de interação e troca o logo no hover e na rolagem", () => {
+    const bp = lime();
+    bp.visualOverrides.header.home.logo.hoverUrl = "";
+    const without = compileStorefrontDocument(bp);
+    expect(without).not.toContain('id="hover_logo"');
+    expect(without).toContain('id="default_logo" src="https://cdn.example.com/logo.png"');
+
+    bp.visualOverrides.header.home.logo.hoverUrl = "https://cdn.example.com/logo-hover.png";
+    bp.visualOverrides.header.otherPages.logo.url = "https://cdn.example.com/logo-outras.png";
+    const html = compileStorefrontDocument(bp);
+    expect(html).toContain('<img id="hover_logo" src="https://cdn.example.com/logo-hover.png"');
+    expect(html).toContain('data-logo-other="https://cdn.example.com/logo-outras.png"');
+    expect(html).toContain(".headerContent:hover:has(#hover_logo) #default_logo{display:none}");
+    expect(html).toContain("body.scrolled .headerContent:has(#hover_logo) #hover_logo{display:block}");
+    expect(html).toContain(".headerContent:has(.dropdown-active):has(#hover_logo) #default_logo");
+  });
+
+  it("aplica a posição por escopo e o runtime de rolagem, drawer, conta, busca e set-page", () => {
+    const html = compileStorefrontDocument(lime());
+    expect(html).toContain(".common-home header{position:var(--header-position,fixed)");
+    expect(html).toContain("body:not(.common-home) header{position:var(--header-position,sticky)");
+    expect(html).toContain("body.scrolled.scroll-up header{transform:translateY(0)}");
+    expect(html).toContain("document.body.classList.toggle('scrolled', y > 0);");
+    expect(html).toContain("drawer.setAttribute('open', '');");
+    expect(html).toContain("accountWrapEl.classList.toggle('dropdown-active', open);");
+    expect(html).toContain("searchMarker.classList.toggle('show', open);");
+    expect(html).toContain("msg.type !== 'irb-studio:set-page'");
+    expect(html).toContain("product: ['page-product']");
+  });
+
+  it("exporta os campos do cabeçalho e da tarja com os nomes LIME", () => {
+    const exported = compileIrrobaExport(lime());
+    const labels = exported.themeVisualChecklist.flatMap((s) => s.controls.map((c) => c.label)).join("\n");
+    for (const field of [
+      "header-position",
+      "config_header_filled",
+      "headerContent-background",
+      "headerContent-btn-background-hover",
+      "mobileHeaderIcon-foreground-hover",
+      "categoryLink-text-transform",
+      "subcategory-background",
+      "logo-filter",
+      "header-layout",
+      "overline-background",
+      "overline-font-size",
+    ]) {
+      expect(labels).toContain(`(${field})`);
+    }
+    const sections = exported.themeVisualChecklist.map((s) => s.section);
+    expect(sections).toContain("Cabeçalho: Página inicial (#headerEditor)");
+    expect(sections).toContain("Cabeçalho: demais páginas (#headerEditor)");
   });
 });
