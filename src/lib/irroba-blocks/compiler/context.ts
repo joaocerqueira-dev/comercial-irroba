@@ -152,6 +152,7 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
     fontsParam,
     navHoverColor,
     navHoverBg,
+    typographyVars: limeTypographyVars(bp),
     heroHeightPx,
     heroCustomWidthPx,
     heroFit,
@@ -166,6 +167,44 @@ export function buildStorefrontContext(bp: StoreBlueprint) {
 }
 
 export type StorefrontContext = ReturnType<typeof buildStorefrontContext>;
+
+const TITLE_SIZES: readonly number[] = [14, 16, 18, 20, 22, 24, 32];
+const TEXT_SIZES: readonly number[] = [12, 14, 16, 18];
+const TEXT_ALIGNS = ["left", "center", "right"] as const;
+type TypographyGroupInput = {
+  sizePx?: number;
+  transform?: string;
+  align?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+};
+const TYPOGRAPHY_DEFAULTS = {
+  title: { sizePx: 24, bold: true },
+  text: { sizePx: 14, bold: false },
+} as const;
+
+/**
+ * Variáveis `--title-*` e `--text-*` de `theme.typography` (tela Configurações, `typography_data`).
+ * Os valores passam por listas fechadas: nada do blueprint entra cru no CSS.
+ */
+export function limeTypographyVars(bp: StoreBlueprint): string[] {
+  const t = bp.theme.typography;
+  const group = (prefix: "title" | "text", g: TypographyGroupInput | undefined, sizes: readonly number[]) => {
+    const d = TYPOGRAPHY_DEFAULTS[prefix];
+    const size = typeof g?.sizePx === "number" && sizes.includes(g.sizePx) ? g.sizePx : d.sizePx;
+    const bold = typeof g?.bold === "boolean" ? g.bold : d.bold;
+    return [
+      `--${prefix}-font-size: ${size}px;`,
+      `--${prefix}-text-transform: ${pickEnum(g?.transform, TEXT_TRANSFORMS, "none")};`,
+      `--${prefix}-text-align: ${pickEnum(g?.align, TEXT_ALIGNS, "left")};`,
+      `--${prefix}-font-weight: ${bold ? 700 : 400};`,
+      `--${prefix}-font-style: ${g?.italic === true ? "italic" : "normal"};`,
+      `--${prefix}-text-decoration: ${g?.underline === true ? "underline" : "none"};`,
+    ];
+  };
+  return [...group("title", t?.title, TITLE_SIZES), ...group("text", t?.text, TEXT_SIZES)];
+}
 
 // ---------------------------------------------------------------------------
 // Cabeçalho LIME: variáveis CSS por escopo (Home / demais páginas), tarja e logos.
@@ -233,11 +272,11 @@ export function limeHeaderVars(scope: HeaderScopeStyle | undefined, isHome = tru
   const decls: string[] = [
     `--header-position: ${pickEnum(s.position, HEADER_POSITIONS, d.position)};`,
     `--header-hide-on-scroll: ${s.hideOnScroll ? 1 : 0};`,
-    `--header-background-blur: ${clampNumber(menu.blurPx, 0, 100, d.menu.blurPx)}px;`,
+    // Fundo transparente (opacidade 0) não tem desfoque (contrato D).
+    `--header-background-blur: ${cssOpacity(menu.opacity) === 0 ? 0 : clampNumber(menu.blurPx, 0, 100, d.menu.blurPx)}px;`,
     ...limeColorDecls("headerContent-background", menu.background, d.menu.background, menu.opacity),
   ];
-  const secondary = sanitizeCssColor(menu.backgroundSecondary, "");
-  if (secondary) decls.push(...limeColorDecls("headerContent-before-background", secondary, ""));
+  // "Cor de fundo secundária" (menu.backgroundSecondary) não é emitida: efeito no LIME não confirmado (contrato D).
   decls.push(
     ...limeColorDecls("headerContent-gradient-start", menu.gradientStart, d.menu.gradientStart),
     ...limeColorDecls("headerContent-gradient-end", menu.gradientEnd, d.menu.gradientEnd),

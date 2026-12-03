@@ -87,7 +87,7 @@ export function renderProductView(bp: StoreBlueprint, ctx: StorefrontContext): s
         </div>
 
         <section style="border-top:1px solid rgba(0,0,0,0.08);padding:38px 0 56px;">
-          <h2 class="productList__title" style="font-size:24px;margin-bottom:20px;">Produtos Relacionados</h2>
+          <h2 class="productList__title" style="margin-bottom:20px;">Produtos Relacionados</h2>
           <div class="productList__grid" id="irb-pdp-related"></div>
         </section>
       </div>
