@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AiImageSlot } from "@/components/studio/AiImageSlot";
 import { Field } from "@/components/ui/Field";
+import { resolveLookbookImages } from "@/lib/irroba-blocks/lookbook-images";
 import {
   CUSTOM_SECTION_MODULE_LABELS,
   CUSTOM_SECTION_TYPE_LABELS,
@@ -46,7 +47,18 @@ export function StructureTab({ studio }: { studio: StudioState }) {
     addCustomSection,
     duplicateCustomSection,
     deleteCustomSection,
+    deleteBuiltinSection,
+    restoreBuiltinSection,
   } = studio;
+
+  const removedBuiltins = sectionLayout.filter((s) => s.removed);
+  /** Índice da seção visível vizinha (as excluídas ficam fora da lista e não contam). */
+  const neighborIdx = (idx: number, dir: -1 | 1): number => {
+    for (let i = idx + dir; i >= 0 && i < sectionLayout.length; i += dir) {
+      if (!sectionLayout[i]?.removed) return i;
+    }
+    return -1;
+  };
 
   return (
     <div className="space-y-4">
@@ -151,12 +163,40 @@ export function StructureTab({ studio }: { studio: StudioState }) {
                 </button>
               ))}
             </div>
+            {removedBuiltins.length > 0 && (
+              <>
+                <div className="pt-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-600">
+                  Restaurar seção excluída
+                </div>
+                <div className="grid grid-cols-1 gap-1">
+                  {removedBuiltins.map((sec) => (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => restoreBuiltinSection(sec.id)}
+                      className="flex items-center justify-between rounded-lg border border-dashed border-zinc-300 px-2.5 py-2 text-left text-xs hover:border-brand-400 hover:bg-brand-50/60"
+                    >
+                      <div>
+                        <div className="font-semibold text-zinc-800">{sec.label}</div>
+                        <div className="text-[10px] uppercase tracking-wide text-zinc-400">
+                          {sec.irrobaModule}
+                        </div>
+                      </div>
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 
         <div className="space-y-1.5">
           {sectionLayout.map((sec, idx) => {
+            if (sec.removed) return null;
             const isCustom = !isBuiltinSectionKey(sec.id);
+            const prevIdx = neighborIdx(idx, -1);
+            const nextIdx = neighborIdx(idx, 1);
             const selPayload = toSectionSelection(sec);
             return (
               <div
@@ -232,7 +272,7 @@ export function StructureTab({ studio }: { studio: StudioState }) {
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
-                  {isCustom && (
+                  {isCustom ? (
                     <>
                       <button
                         type="button"
@@ -255,12 +295,23 @@ export function StructureTab({ studio }: { studio: StudioState }) {
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </>
+                  ) : (
+                    <button
+                      type="button"
+                      draggable={false}
+                      onClick={() => deleteBuiltinSection(sec.id)}
+                      aria-label={`Excluir ${sec.label}`}
+                      title="Excluir seção (restaure em Adicionar ou Padrão)"
+                      className="rounded-lg p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   )}
                   <button
                     type="button"
                     draggable={false}
-                    disabled={idx === 0}
-                    onClick={() => moveSection(idx, idx - 1)}
+                    disabled={prevIdx < 0}
+                    onClick={() => moveSection(idx, prevIdx)}
                     aria-label="Mover para cima"
                     title="Mover para cima"
                     className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-irroba-ink disabled:opacity-30"
@@ -270,8 +321,8 @@ export function StructureTab({ studio }: { studio: StudioState }) {
                   <button
                     type="button"
                     draggable={false}
-                    disabled={idx === sectionLayout.length - 1}
-                    onClick={() => moveSection(idx, idx + 1)}
+                    disabled={nextIdx < 0}
+                    onClick={() => moveSection(idx, nextIdx)}
                     aria-label="Mover para baixo"
                     title="Mover para baixo"
                     className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-irroba-ink disabled:opacity-30"
@@ -373,11 +424,7 @@ export function StructureTab({ studio }: { studio: StudioState }) {
         <AiImageSlot
           previewId={id}
           label="Foto Principal do Lookbook (16:9)"
-          value={
-            bp.sections.lookbook?.mainImageUrl ||
-            bp.sections.secondaryBanner?.imageUrl ||
-            bp.sections.hero.imageUrl
-          }
+          value={resolveLookbookImages(bp).main}
           defaultAspectRatio="16:9"
           minRecommendedWidth={800}
           onChange={(nextUrl) =>
@@ -398,9 +445,7 @@ export function StructureTab({ studio }: { studio: StudioState }) {
         <AiImageSlot
           previewId={id}
           label="Foto Detalhe Sobreposta (1:1)"
-          value={
-            bp.sections.lookbook?.insetImageUrl || bp.products[1]?.imageUrl || bp.products[0]?.imageUrl || ""
-          }
+          value={resolveLookbookImages(bp).inset}
           defaultAspectRatio="1:1"
           minRecommendedWidth={500}
           onChange={(nextUrl) =>

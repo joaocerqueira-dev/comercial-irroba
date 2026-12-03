@@ -10,6 +10,7 @@ import {
 import { CONTAINER_WIDTH_PX, FONT_FALLBACKS, PALETTE } from "@/lib/layout-patterns";
 import type { CustomSection, HtmlBlockExport, StoreBlueprint } from "@/lib/types/blueprint";
 import { RADIUS_MAP, splitHeadlineForItalicAccent, fontFallback, cleanAltText } from "./helpers";
+import { resolveLookbookImages } from "../lookbook-images";
 
 export function buildEditorialGalleryHtmlBlock(bp: StoreBlueprint): HtmlBlockExport {
   const radius = RADIUS_MAP[bp.theme.radius].css;
@@ -20,7 +21,9 @@ export function buildEditorialGalleryHtmlBlock(bp: StoreBlueprint): HtmlBlockExp
   const activeMoods = (bp.sections.moodBanners ?? []).filter((m) => m.enabled);
   const visibleProducts = bp.products.filter((p) => p.visible !== false);
 
-  const fallbackImgs = [...visibleProducts.map((p) => p.imageUrl), bp.sections.hero.imageUrl].filter(Boolean);
+  // Sem imagem própria, os cards usam fotos de produto: nunca a do Banner Principal (Banner Versão 2),
+  // senão trocar o banner trocaria junto a imagem da galeria (Conteúdo HTML).
+  const fallbackImgs = visibleProducts.map((p) => p.imageUrl).filter(Boolean);
 
   const rawItems =
     activeMoods.length > 0
@@ -133,19 +136,10 @@ export function buildEditorialLookbookHtmlBlock(bp: StoreBlueprint): HtmlBlockEx
 
   const visibleProducts = bp.products.filter((p) => p.visible !== false);
   const lookbook = bp.sections.lookbook;
-  const mainPhoto = sanitizeUrl(
-    lookbook?.mainImageUrl ||
-      bp.sections.secondaryBanner?.imageUrl ||
-      bp.sections.moodBanners?.[0]?.imageUrl ||
-      visibleProducts[0]?.imageUrl ||
-      bp.sections.hero.imageUrl,
-    ""
-  );
+  const lookbookImages = resolveLookbookImages(bp);
+  const mainPhoto = sanitizeUrl(lookbookImages.main, "");
   const detailProduct = visibleProducts[1] ?? visibleProducts[0];
-  const insetPhoto = sanitizeUrl(
-    lookbook?.insetImageUrl || detailProduct?.imageUrl || bp.sections.hero.imageUrl,
-    ""
-  );
+  const insetPhoto = sanitizeUrl(lookbookImages.inset, "");
 
   const pillars = bp.sections.benefits
     .slice(0, 3)
