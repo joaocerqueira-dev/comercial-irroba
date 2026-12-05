@@ -127,22 +127,21 @@ const FORBIDDEN_CUSTOM_HTML_TAGS = [
 // Animação SVG (SMIL) que reescreve href vira link javascript: sem passar pelo sanitizeUrl
 const SMIL_TAGS = "animate, set, animateMotion, animateTransform, discard";
 
-const FORBIDDEN_STYLE_PATTERN =
+export const FORBIDDEN_STYLE_PATTERN =
   /position\s*:\s*fixed|expression\s*\(|javascript\s*:|vbscript\s*:|@import|-moz-binding|behavior\s*:|url\s*\(\s*['"]?\s*(?:javascript|vbscript|data\s*:)/i;
+
+/** Declaração CSS proibida (também na forma sem espaços/escapes, que o navegador ainda lê). */
+export function isForbiddenCssDeclaration(decl: string): boolean {
+  const collapsed = decl.replace(/\\+|[\s\u0000-\u001F]+/g, "");
+  return FORBIDDEN_STYLE_PATTERN.test(decl) || FORBIDDEN_STYLE_PATTERN.test(collapsed);
+}
 
 function sanitizeInlineStyle(rawStyle: string): string {
   const withoutComments = rawStyle.replace(/\/\*[\s\S]*?\*\//g, "");
   const cleanDecls = withoutComments
     .split(";")
     .map((decl) => decl.trim())
-    .filter((decl) => {
-      if (!decl) return false;
-      const collapsed = decl.replace(/\\+|[\s\u0000-\u001F]+/g, "");
-      if (FORBIDDEN_STYLE_PATTERN.test(decl) || FORBIDDEN_STYLE_PATTERN.test(collapsed)) {
-        return false;
-      }
-      return true;
-    });
+    .filter((decl) => decl && !isForbiddenCssDeclaration(decl));
   return cleanDecls.join("; ");
 }
 
@@ -151,11 +150,23 @@ function sanitizeInlineStyle(rawStyle: string): string {
  * and SunEditor compatibility (inline CSS only, zero scripts/event handlers).
  */
 export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): string {
+  return sanitizeHtmlTree(rawHtml, FORBIDDEN_CUSTOM_HTML_TAGS, false);
+}
+
+/**
+ * Núcleo dos filtros de HTML: remove `forbiddenTags`, SMIL que reescreve href e limpa
+ * atributos (URLs, srcset, estilo inline). `allowEventHandlers` mantém `on*` (filtro rico).
+ */
+export function sanitizeHtmlTree(
+  rawHtml: string | undefined | null,
+  forbiddenTags: string,
+  allowEventHandlers: boolean
+): string {
   if (!rawHtml || !rawHtml.trim()) return "";
   const $ = cheerio.load(`<div id="__irb_sanitize_root__">${rawHtml}</div>`);
   const root = $("#__irb_sanitize_root__");
 
-  root.find(FORBIDDEN_CUSTOM_HTML_TAGS).remove();
+  root.find(forbiddenTags).remove();
   root.find(SMIL_TAGS).each((_, el) => {
     const node = $(el);
     if (/href/i.test(node.attr("attributeName") ?? node.attr("attributename") ?? "")) node.remove();
@@ -170,7 +181,7 @@ export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): str
       const lower = attrName.toLowerCase();
       const rawVal = attribs[attrName] ?? "";
 
-      if (lower.startsWith("on") || lower === "srcdoc" || lower === "formaction") {
+      if ((!allowEventHandlers && lower.startsWith("on")) || lower === "srcdoc" || lower === "formaction") {
         node.removeAttr(attrName);
         continue;
       }
@@ -215,13 +226,17 @@ export function sanitizeCustomHtmlBlock(rawHtml: string | undefined | null): str
 /**
  * Validates HTML against SunEditor compatibility rules and returns user-facing warnings.
  */
-export function validateSunEditorHtml(rawHtml: string): string[] {
+/** Avisos para o HTML digitado. `rich`: seção de Conteúdo HTML, que aceita <style>, <script> inline e on*. */
+export function validateSunEditorHtml(rawHtml: string, rich = false): string[] {
   if (!rawHtml || !rawHtml.trim()) return [];
   const warnings: string[] = [];
-  if (/<script[\s>]/i.test(rawHtml)) {
+  if (rich && /<script[^>]*\ssrc\s*=/i.test(rawHtml)) {
+    warnings.push("Scripts externos (<script src>) não são permitidos e serão removidos. Use JavaScript inline.");
+  }
+  if (!rich && /<script[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <script> não são permitidas no SunEditor e serão removidas automaticamente.");
   }
-  if (/<style[\s>]/i.test(rawHtml)) {
+  if (!rich && /<style[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <style> não são aceitas pelo SunEditor — use apenas estilos inline (style=\"...\").");
   }
   if (/<iframe[\s>]/i.test(rawHtml)) {
@@ -230,7 +245,7 @@ export function validateSunEditorHtml(rawHtml: string): string[] {
   if (/<form[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <form> não são suportadas dentro de blocos Conteúdo HTML e serão removidas.");
   }
-  if (/\son[a-z]+\s*=/i.test(rawHtml)) {
+  if (!rich && /\son[a-z]+\s*=/i.test(rawHtml)) {
     warnings.push("Atributos de evento inline (onclick, onerror, etc.) não são permitidos e serão removidos.");
   }
   if (/javascript\s*:|vbscript\s*:|expression\s*\(/i.test(rawHtml)) {

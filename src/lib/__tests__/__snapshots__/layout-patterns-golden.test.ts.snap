@@ -246,6 +246,62 @@ exports[`layout patterns golden > fitness > blueprint 1`] = `
         "label": "Categoria B",
       },
     ],
+    "customSections": [
+      {
+        "html": "<style>
+.irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+.irb-mq__track{display:flex;width:max-content;animation:irb-mq 28s linear infinite}
+.irb-mq:hover .irb-mq__track{animation-play-state:paused}
+.irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Fit Sup"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Fit Sup</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Fit Sup</span></div></div>",
+        "id": "custom-html-marquee",
+        "kind": "html",
+        "title": "Faixa em Movimento",
+        "width": "full",
+      },
+      {
+        "html": "<style>
+.irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+.irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+.irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+.irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+.irb-rv__media:hover img{transform:scale(1.04)}
+.irb-rv__text{flex:1 1 320px}
+.irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+.irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+.irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+.irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+.irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+.irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){.irb-ready .irb-reveal{opacity:1;transform:none;transition:none}.irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Fit Sup" loading="lazy" /></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Fit Sup</h2>
+<p class="irb-rv__body">suplemento whey academia</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+</script>",
+        "id": "custom-html-reveal",
+        "kind": "html",
+        "title": "Editorial Animado",
+        "width": "full",
+      },
+    ],
     "hero": {
       "ctaText": "Ver Coleção",
       "headline": "Hero",
@@ -262,6 +318,84 @@ exports[`layout patterns golden > fitness > blueprint 1`] = `
         "imageUrl": "https://cdn.example.com/hero.jpg",
         "mode": "artwork",
         "subheadline": "suplemento whey academia",
+      },
+    ],
+    "layout": [
+      {
+        "enabled": true,
+        "id": "hero",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Principal",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-marquee",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Faixa em Movimento",
+      },
+      {
+        "enabled": true,
+        "id": "tarja",
+        "irrobaModule": "Tarja Informativa",
+        "label": "Tarja de Benefícios",
+      },
+      {
+        "enabled": true,
+        "id": "editorialGallery",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Galeria Editorial",
+      },
+      {
+        "enabled": true,
+        "id": "slimBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Slim Promocional",
+      },
+      {
+        "enabled": true,
+        "id": "showcase1",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrine Principal",
+      },
+      {
+        "enabled": true,
+        "id": "secondaryBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Secundário",
+      },
+      {
+        "enabled": true,
+        "id": "editorialLookbook",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Lookbook & Manifesto",
+      },
+      {
+        "enabled": true,
+        "id": "extraShowcases",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrines Adicionais",
+      },
+      {
+        "enabled": true,
+        "id": "testimonials",
+        "irrobaModule": "Avaliações",
+        "label": "Avaliações de Clientes",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-reveal",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Editorial Animado",
+      },
+      {
+        "enabled": true,
+        "id": "newsletter",
+        "irrobaModule": "Newsletter",
+        "label": "Newsletter",
       },
     ],
     "moodBanners": [
@@ -718,6 +852,63 @@ exports[`layout patterns golden > fitness > export 1`] = `
       "moduleTitle": "Conteúdo HTML · Lookbook & Manifesto",
       "name": "Lookbook Split + Faixa Manifesto da Marca",
       "placementNote": "Posicionar entre a 1ª e 2ª Lista de Produtos ou antes das Avaliações. Eleva o posicionamento da marca com composição editorial 10:7 + detalhe 1:1 e fechamento contrastado.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-marquee"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Fit Sup"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Fit Sup</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Fit Sup</span></div></div></div>",
+      "id": "custom-html-marquee",
+      "moduleTitle": "Conteúdo HTML · Faixa em Movimento",
+      "name": "Faixa em Movimento",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-reveal"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Fit Sup" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Fit Sup</h2>
+<p class="irb-rv__body">suplemento whey academia</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>",
+      "id": "custom-html-reveal",
+      "moduleTitle": "Conteúdo HTML · Editorial Animado",
+      "name": "Editorial Animado",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
       "recommendedWidth": "Largura Total",
     },
   ],
@@ -2943,6 +3134,18 @@ exports[`layout patterns golden > fitness > html 1`] = `
           
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-marquee" data-irb-section="custom-html-marquee" data-irb-custom-section="custom-html-marquee" data-irb-custom-title="Faixa em Movimento">
+  <div class="container-full"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Fit Sup"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Fit Sup</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Fit Sup</span></div></div></div>
+</section>
       <section class="bannerTarjaModule" id="bannerTarja-benefits" data-irb-section="tarja">
         <div class="container"><div style="position:relative;left:50%;width:100vw;max-width:100vw;margin-left:-50vw;background:#ECEDEE;padding:14px 16px;box-sizing:border-box;">
   <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:center;align-items:center;">
@@ -3257,6 +3460,41 @@ exports[`layout patterns golden > fitness > html 1`] = `
 </div></div>
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-reveal" data-irb-section="custom-html-reveal" data-irb-custom-section="custom-html-reveal" data-irb-custom-title="Editorial Animado">
+  <div class="container-full"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Fit Sup" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Fit Sup</h2>
+<p class="irb-rv__body">suplemento whey academia</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>
+</section>
       <section class="newsletterModule" data-irb-section="newsletter">
         <div class="container">
           <div class="newsletterBox">
@@ -4858,6 +5096,62 @@ exports[`layout patterns golden > generic > blueprint 1`] = `
         "label": "Categoria B",
       },
     ],
+    "customSections": [
+      {
+        "html": "<style>
+.irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+.irb-mq__track{display:flex;width:max-content;animation:irb-mq 28s linear infinite}
+.irb-mq:hover .irb-mq__track{animation-play-state:paused}
+.irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Loja Exemplo"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Loja Exemplo</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Loja Exemplo</span></div></div>",
+        "id": "custom-html-marquee",
+        "kind": "html",
+        "title": "Faixa em Movimento",
+        "width": "full",
+      },
+      {
+        "html": "<style>
+.irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+.irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+.irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+.irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+.irb-rv__media:hover img{transform:scale(1.04)}
+.irb-rv__text{flex:1 1 320px}
+.irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+.irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+.irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+.irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+.irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+.irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){.irb-ready .irb-reveal{opacity:1;transform:none;transition:none}.irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&amp;q=80" alt="Loja Exemplo" loading="lazy" /></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Loja Exemplo</h2>
+<p class="irb-rv__body">Loja Exemplo — Curadoria especial com qualidade, estilo e entrega para todo o Brasil.</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+</script>",
+        "id": "custom-html-reveal",
+        "kind": "html",
+        "title": "Editorial Animado",
+        "width": "full",
+      },
+    ],
     "hero": {
       "ctaText": "Ver Coleção",
       "headline": "Loja Exemplo: nova experiência de compra",
@@ -4874,6 +5168,84 @@ exports[`layout patterns golden > generic > blueprint 1`] = `
         "imageUrl": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=80",
         "mode": "editorial",
         "subheadline": "Navegação mais rápida, vitrine inteligente e checkout transparente.",
+      },
+    ],
+    "layout": [
+      {
+        "enabled": true,
+        "id": "hero",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Principal",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-marquee",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Faixa em Movimento",
+      },
+      {
+        "enabled": true,
+        "id": "tarja",
+        "irrobaModule": "Tarja Informativa",
+        "label": "Tarja de Benefícios",
+      },
+      {
+        "enabled": true,
+        "id": "editorialGallery",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Galeria Editorial",
+      },
+      {
+        "enabled": true,
+        "id": "slimBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Slim Promocional",
+      },
+      {
+        "enabled": true,
+        "id": "showcase1",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrine Principal",
+      },
+      {
+        "enabled": true,
+        "id": "secondaryBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Secundário",
+      },
+      {
+        "enabled": true,
+        "id": "editorialLookbook",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Lookbook & Manifesto",
+      },
+      {
+        "enabled": true,
+        "id": "extraShowcases",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrines Adicionais",
+      },
+      {
+        "enabled": true,
+        "id": "testimonials",
+        "irrobaModule": "Avaliações",
+        "label": "Avaliações de Clientes",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-reveal",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Editorial Animado",
+      },
+      {
+        "enabled": true,
+        "id": "newsletter",
+        "irrobaModule": "Newsletter",
+        "label": "Newsletter",
       },
     ],
     "moodBanners": [
@@ -5306,6 +5678,63 @@ exports[`layout patterns golden > generic > export 1`] = `
       "moduleTitle": "Conteúdo HTML · Lookbook & Manifesto",
       "name": "Lookbook Split + Faixa Manifesto da Marca",
       "placementNote": "Posicionar entre a 1ª e 2ª Lista de Produtos ou antes das Avaliações. Eleva o posicionamento da marca com composição editorial 10:7 + detalhe 1:1 e fechamento contrastado.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-marquee"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Loja Exemplo"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Loja Exemplo</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Loja Exemplo</span></div></div></div>",
+      "id": "custom-html-marquee",
+      "moduleTitle": "Conteúdo HTML · Faixa em Movimento",
+      "name": "Faixa em Movimento",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-reveal"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&amp;q=80" alt="Loja Exemplo" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Loja Exemplo</h2>
+<p class="irb-rv__body">Loja Exemplo — Curadoria especial com qualidade, estilo e entrega para todo o Brasil.</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>",
+      "id": "custom-html-reveal",
+      "moduleTitle": "Conteúdo HTML · Editorial Animado",
+      "name": "Editorial Animado",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
       "recommendedWidth": "Largura Total",
     },
   ],
@@ -7529,6 +7958,18 @@ exports[`layout patterns golden > generic > html 1`] = `
           
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-marquee" data-irb-section="custom-html-marquee" data-irb-custom-section="custom-html-marquee" data-irb-custom-title="Faixa em Movimento">
+  <div class="container-full"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Loja Exemplo"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Loja Exemplo</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Loja Exemplo</span></div></div></div>
+</section>
       <section class="bannerTarjaModule" id="bannerTarja-benefits" data-irb-section="tarja">
         <div class="container"><div style="position:relative;left:50%;width:100vw;max-width:100vw;margin-left:-50vw;background:#ECEDEE;padding:14px 16px;box-sizing:border-box;">
   <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:center;align-items:center;">
@@ -7692,6 +8133,41 @@ exports[`layout patterns golden > generic > html 1`] = `
 </div></div>
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-reveal" data-irb-section="custom-html-reveal" data-irb-custom-section="custom-html-reveal" data-irb-custom-title="Editorial Animado">
+  <div class="container-full"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&amp;q=80" alt="Loja Exemplo" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Loja Exemplo</h2>
+<p class="irb-rv__body">Loja Exemplo — Curadoria especial com qualidade, estilo e entrega para todo o Brasil.</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>
+</section>
       <section class="newsletterModule" data-irb-section="newsletter">
         <div class="container">
           <div class="newsletterBox">
@@ -9446,6 +9922,62 @@ exports[`layout patterns golden > luxury > blueprint 1`] = `
         "label": "Categoria B",
       },
     ],
+    "customSections": [
+      {
+        "html": "<style>
+.irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+.irb-mq__track{display:flex;width:max-content;animation:irb-mq 28s linear infinite}
+.irb-mq:hover .irb-mq__track{animation-play-state:paused}
+.irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Joias Lux"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Joias Lux</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Joias Lux</span></div></div>",
+        "id": "custom-html-marquee",
+        "kind": "html",
+        "title": "Faixa em Movimento",
+        "width": "full",
+      },
+      {
+        "html": "<style>
+.irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+.irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+.irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+.irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+.irb-rv__media:hover img{transform:scale(1.04)}
+.irb-rv__text{flex:1 1 320px}
+.irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+.irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+.irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+.irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+.irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+.irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){.irb-ready .irb-reveal{opacity:1;transform:none;transition:none}.irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Joias Lux" loading="lazy" /></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Joias Lux</h2>
+<p class="irb-rv__body">joia semi joia perfume</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+</script>",
+        "id": "custom-html-reveal",
+        "kind": "html",
+        "title": "Editorial Animado",
+        "width": "full",
+      },
+    ],
     "hero": {
       "ctaText": "Ver Coleção",
       "headline": "Hero",
@@ -9462,6 +9994,84 @@ exports[`layout patterns golden > luxury > blueprint 1`] = `
         "imageUrl": "https://cdn.example.com/hero.jpg",
         "mode": "artwork",
         "subheadline": "joia semi joia perfume",
+      },
+    ],
+    "layout": [
+      {
+        "enabled": true,
+        "id": "hero",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Principal",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-marquee",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Faixa em Movimento",
+      },
+      {
+        "enabled": true,
+        "id": "tarja",
+        "irrobaModule": "Tarja Informativa",
+        "label": "Tarja de Benefícios",
+      },
+      {
+        "enabled": true,
+        "id": "editorialGallery",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Galeria Editorial",
+      },
+      {
+        "enabled": true,
+        "id": "slimBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Slim Promocional",
+      },
+      {
+        "enabled": true,
+        "id": "showcase1",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrine Principal",
+      },
+      {
+        "enabled": true,
+        "id": "secondaryBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Secundário",
+      },
+      {
+        "enabled": true,
+        "id": "editorialLookbook",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Lookbook & Manifesto",
+      },
+      {
+        "enabled": true,
+        "id": "extraShowcases",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrines Adicionais",
+      },
+      {
+        "enabled": true,
+        "id": "testimonials",
+        "irrobaModule": "Avaliações",
+        "label": "Avaliações de Clientes",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-reveal",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Editorial Animado",
+      },
+      {
+        "enabled": true,
+        "id": "newsletter",
+        "irrobaModule": "Newsletter",
+        "label": "Newsletter",
       },
     ],
     "moodBanners": [
@@ -9918,6 +10528,63 @@ exports[`layout patterns golden > luxury > export 1`] = `
       "moduleTitle": "Conteúdo HTML · Lookbook & Manifesto",
       "name": "Lookbook Split + Faixa Manifesto da Marca",
       "placementNote": "Posicionar entre a 1ª e 2ª Lista de Produtos ou antes das Avaliações. Eleva o posicionamento da marca com composição editorial 10:7 + detalhe 1:1 e fechamento contrastado.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-marquee"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Joias Lux"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Joias Lux</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Joias Lux</span></div></div></div>",
+      "id": "custom-html-marquee",
+      "moduleTitle": "Conteúdo HTML · Faixa em Movimento",
+      "name": "Faixa em Movimento",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-reveal"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Joias Lux" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Joias Lux</h2>
+<p class="irb-rv__body">joia semi joia perfume</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>",
+      "id": "custom-html-reveal",
+      "moduleTitle": "Conteúdo HTML · Editorial Animado",
+      "name": "Editorial Animado",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
       "recommendedWidth": "Largura Total",
     },
   ],
@@ -12143,6 +12810,18 @@ exports[`layout patterns golden > luxury > html 1`] = `
           
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-marquee" data-irb-section="custom-html-marquee" data-irb-custom-section="custom-html-marquee" data-irb-custom-title="Faixa em Movimento">
+  <div class="container-full"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #111827);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Joias Lux"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Joias Lux</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Joias Lux</span></div></div></div>
+</section>
       <section class="bannerTarjaModule" id="bannerTarja-benefits" data-irb-section="tarja">
         <div class="container"><div style="position:relative;left:50%;width:100vw;max-width:100vw;margin-left:-50vw;background:#ECEDEE;padding:14px 16px;box-sizing:border-box;">
   <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:center;align-items:center;">
@@ -12457,6 +13136,41 @@ exports[`layout patterns golden > luxury > html 1`] = `
 </div></div>
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-reveal" data-irb-section="custom-html-reveal" data-irb-custom-section="custom-html-reveal" data-irb-custom-title="Editorial Animado">
+  <div class="container-full"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #ECEDEE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #111827);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Joias Lux" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Joias Lux</h2>
+<p class="irb-rv__body">joia semi joia perfume</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>
+</section>
       <section class="newsletterModule" data-irb-section="newsletter">
         <div class="container">
           <div class="newsletterBox">
@@ -14211,6 +14925,62 @@ exports[`layout patterns golden > tech > blueprint 1`] = `
         "label": "Categoria B",
       },
     ],
+    "customSections": [
+      {
+        "html": "<style>
+.irb-mq{overflow:hidden;background:var(--primary-background, #F5D90A);color:var(--primary-foreground, #111827);padding:14px 0}
+.irb-mq__track{display:flex;width:max-content;animation:irb-mq 28s linear infinite}
+.irb-mq:hover .irb-mq__track{animation-play-state:paused}
+.irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Gamer Tech"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Gamer Tech</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Gamer Tech</span></div></div>",
+        "id": "custom-html-marquee",
+        "kind": "html",
+        "title": "Faixa em Movimento",
+        "width": "full",
+      },
+      {
+        "html": "<style>
+.irb-rv{background:var(--neutral-background, #FEFCEB);color:var(--neutral-foreground, #111827);padding:64px 20px}
+.irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+.irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+.irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+.irb-rv__media:hover img{transform:scale(1.04)}
+.irb-rv__text{flex:1 1 320px}
+.irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+.irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+.irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #F5D90A);color:var(--btn-primary-color, #111827);text-decoration:none;font-weight:700;font-size:13px}
+.irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+.irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+.irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){.irb-ready .irb-reveal{opacity:1;transform:none;transition:none}.irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Gamer Tech" loading="lazy" /></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Gamer Tech</h2>
+<p class="irb-rv__body">notebook gamer celular</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+</script>",
+        "id": "custom-html-reveal",
+        "kind": "html",
+        "title": "Editorial Animado",
+        "width": "full",
+      },
+    ],
     "hero": {
       "ctaText": "Ver Coleção",
       "headline": "Hero",
@@ -14227,6 +14997,84 @@ exports[`layout patterns golden > tech > blueprint 1`] = `
         "imageUrl": "https://cdn.example.com/hero.jpg",
         "mode": "artwork",
         "subheadline": "notebook gamer celular",
+      },
+    ],
+    "layout": [
+      {
+        "enabled": true,
+        "id": "hero",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Principal",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-marquee",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Faixa em Movimento",
+      },
+      {
+        "enabled": true,
+        "id": "tarja",
+        "irrobaModule": "Tarja Informativa",
+        "label": "Tarja de Benefícios",
+      },
+      {
+        "enabled": true,
+        "id": "editorialGallery",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Galeria Editorial",
+      },
+      {
+        "enabled": true,
+        "id": "slimBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Slim Promocional",
+      },
+      {
+        "enabled": true,
+        "id": "showcase1",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrine Principal",
+      },
+      {
+        "enabled": true,
+        "id": "secondaryBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Secundário",
+      },
+      {
+        "enabled": true,
+        "id": "editorialLookbook",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Lookbook & Manifesto",
+      },
+      {
+        "enabled": true,
+        "id": "extraShowcases",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrines Adicionais",
+      },
+      {
+        "enabled": true,
+        "id": "testimonials",
+        "irrobaModule": "Avaliações",
+        "label": "Avaliações de Clientes",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-reveal",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Editorial Animado",
+      },
+      {
+        "enabled": true,
+        "id": "newsletter",
+        "irrobaModule": "Newsletter",
+        "label": "Newsletter",
       },
     ],
     "moodBanners": [
@@ -14683,6 +15531,63 @@ exports[`layout patterns golden > tech > export 1`] = `
       "moduleTitle": "Conteúdo HTML · Lookbook & Manifesto",
       "name": "Lookbook Split + Faixa Manifesto da Marca",
       "placementNote": "Posicionar entre a 1ª e 2ª Lista de Produtos ou antes das Avaliações. Eleva o posicionamento da marca com composição editorial 10:7 + detalhe 1:1 e fechamento contrastado.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-marquee"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #F5D90A);color:var(--primary-foreground, #111827);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Gamer Tech"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Gamer Tech</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Gamer Tech</span></div></div></div>",
+      "id": "custom-html-marquee",
+      "moduleTitle": "Conteúdo HTML · Faixa em Movimento",
+      "name": "Faixa em Movimento",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-reveal"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #FEFCEB);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #F5D90A);color:var(--btn-primary-color, #111827);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Gamer Tech" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Gamer Tech</h2>
+<p class="irb-rv__body">notebook gamer celular</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>",
+      "id": "custom-html-reveal",
+      "moduleTitle": "Conteúdo HTML · Editorial Animado",
+      "name": "Editorial Animado",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
       "recommendedWidth": "Largura Total",
     },
   ],
@@ -16908,6 +17813,18 @@ exports[`layout patterns golden > tech > html 1`] = `
           
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-marquee" data-irb-section="custom-html-marquee" data-irb-custom-section="custom-html-marquee" data-irb-custom-title="Faixa em Movimento">
+  <div class="container-full"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #F5D90A);color:var(--primary-foreground, #111827);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Gamer Tech"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Gamer Tech</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Gamer Tech</span></div></div></div>
+</section>
       <section class="bannerTarjaModule" id="bannerTarja-benefits" data-irb-section="tarja">
         <div class="container"><div style="position:relative;left:50%;width:100vw;max-width:100vw;margin-left:-50vw;background:#FEFCEB;padding:14px 16px;box-sizing:border-box;">
   <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:center;align-items:center;">
@@ -17222,6 +18139,41 @@ exports[`layout patterns golden > tech > html 1`] = `
 </div></div>
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-reveal" data-irb-section="custom-html-reveal" data-irb-custom-section="custom-html-reveal" data-irb-custom-title="Editorial Animado">
+  <div class="container-full"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #FEFCEB);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #F5D90A);color:var(--btn-primary-color, #111827);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Gamer Tech" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Gamer Tech</h2>
+<p class="irb-rv__body">notebook gamer celular</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>
+</section>
       <section class="newsletterModule" data-irb-section="newsletter">
         <div class="container">
           <div class="newsletterBox">
@@ -18976,6 +19928,62 @@ exports[`layout patterns golden > vegan > blueprint 1`] = `
         "label": "Categoria B",
       },
     ],
+    "customSections": [
+      {
+        "html": "<style>
+.irb-mq{overflow:hidden;background:var(--primary-background, #026526);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+.irb-mq__track{display:flex;width:max-content;animation:irb-mq 28s linear infinite}
+.irb-mq:hover .irb-mq__track{animation-play-state:paused}
+.irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){.irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Veggie Shoes"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Veggie Shoes</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Veggie Shoes</span></div></div>",
+        "id": "custom-html-marquee",
+        "kind": "html",
+        "title": "Faixa em Movimento",
+        "width": "full",
+      },
+      {
+        "html": "<style>
+.irb-rv{background:var(--neutral-background, #EBF3EE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+.irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+.irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+.irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+.irb-rv__media:hover img{transform:scale(1.04)}
+.irb-rv__text{flex:1 1 320px}
+.irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+.irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+.irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #026526);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+.irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+.irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+.irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){.irb-ready .irb-reveal{opacity:1;transform:none;transition:none}.irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Veggie Shoes" loading="lazy" /></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Veggie Shoes</h2>
+<p class="irb-rv__body">calçados veganos</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+</script>",
+        "id": "custom-html-reveal",
+        "kind": "html",
+        "title": "Editorial Animado",
+        "width": "full",
+      },
+    ],
     "hero": {
       "ctaText": "Ver Coleção",
       "headline": "Hero",
@@ -18992,6 +20000,84 @@ exports[`layout patterns golden > vegan > blueprint 1`] = `
         "imageUrl": "https://cdn.example.com/hero.jpg",
         "mode": "artwork",
         "subheadline": "calçados veganos",
+      },
+    ],
+    "layout": [
+      {
+        "enabled": true,
+        "id": "hero",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Principal",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-marquee",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Faixa em Movimento",
+      },
+      {
+        "enabled": true,
+        "id": "tarja",
+        "irrobaModule": "Tarja Informativa",
+        "label": "Tarja de Benefícios",
+      },
+      {
+        "enabled": true,
+        "id": "editorialGallery",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Galeria Editorial",
+      },
+      {
+        "enabled": true,
+        "id": "slimBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Slim Promocional",
+      },
+      {
+        "enabled": true,
+        "id": "showcase1",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrine Principal",
+      },
+      {
+        "enabled": true,
+        "id": "secondaryBanner",
+        "irrobaModule": "Banner Versão 2",
+        "label": "Banner Secundário",
+      },
+      {
+        "enabled": true,
+        "id": "editorialLookbook",
+        "irrobaModule": "Conteúdo HTML",
+        "label": "Lookbook & Manifesto",
+      },
+      {
+        "enabled": true,
+        "id": "extraShowcases",
+        "irrobaModule": "Listas de Produtos",
+        "label": "Vitrines Adicionais",
+      },
+      {
+        "enabled": true,
+        "id": "testimonials",
+        "irrobaModule": "Avaliações",
+        "label": "Avaliações de Clientes",
+      },
+      {
+        "customKind": "html",
+        "enabled": true,
+        "id": "custom-html-reveal",
+        "irrobaModule": "Conteúdo HTML",
+        "isCustom": true,
+        "label": "Editorial Animado",
+      },
+      {
+        "enabled": true,
+        "id": "newsletter",
+        "irrobaModule": "Newsletter",
+        "label": "Newsletter",
       },
     ],
     "moodBanners": [
@@ -19448,6 +20534,63 @@ exports[`layout patterns golden > vegan > export 1`] = `
       "moduleTitle": "Conteúdo HTML · Lookbook & Manifesto",
       "name": "Lookbook Split + Faixa Manifesto da Marca",
       "placementNote": "Posicionar entre a 1ª e 2ª Lista de Produtos ou antes das Avaliações. Eleva o posicionamento da marca com composição editorial 10:7 + detalhe 1:1 e fechamento contrastado.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-marquee"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #026526);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Veggie Shoes"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Veggie Shoes</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Veggie Shoes</span></div></div></div>",
+      "id": "custom-html-marquee",
+      "moduleTitle": "Conteúdo HTML · Faixa em Movimento",
+      "name": "Faixa em Movimento",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
+      "recommendedWidth": "Largura Total",
+    },
+    {
+      "html": "<div id="custom-html-reveal"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #EBF3EE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #026526);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Veggie Shoes" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Veggie Shoes</h2>
+<p class="irb-rv__body">calçados veganos</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>",
+      "id": "custom-html-reveal",
+      "moduleTitle": "Conteúdo HTML · Editorial Animado",
+      "name": "Editorial Animado",
+      "placementNote": "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
       "recommendedWidth": "Largura Total",
     },
   ],
@@ -21673,6 +22816,18 @@ exports[`layout patterns golden > vegan > html 1`] = `
           
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-marquee" data-irb-section="custom-html-marquee" data-irb-custom-section="custom-html-marquee" data-irb-custom-title="Faixa em Movimento">
+  <div class="container-full"><style>
+#custom-html-marquee .irb-mq{overflow:hidden;background:var(--primary-background, #026526);color:var(--primary-foreground, #FFFFFF);padding:14px 0}
+#custom-html-marquee .irb-mq__track{display:flex;width:max-content;animation:irb-mq-custom-html-marquee 28s linear infinite}
+#custom-html-marquee .irb-mq:hover .irb-mq__track{animation-play-state:paused}
+#custom-html-marquee .irb-mq__item{display:inline-flex;align-items:center;gap:28px;padding-right:28px;font-family:var(--title-font-family, inherit);font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#custom-html-marquee .irb-mq__item::after{content:"✦";opacity:.6}
+@keyframes irb-mq-custom-html-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){#custom-html-marquee .irb-mq__track{animation:none;flex-wrap:wrap;width:auto;justify-content:center}}
+</style>
+<div class="irb-mq" aria-label="Envio Rápido · Até 6x Sem Juros · Compra 100% Segura · Troca Facilitada · Veggie Shoes"><div class="irb-mq__track"><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Veggie Shoes</span><span class="irb-mq__item">Envio Rápido</span><span class="irb-mq__item">Até 6x Sem Juros</span><span class="irb-mq__item">Compra 100% Segura</span><span class="irb-mq__item">Troca Facilitada</span><span class="irb-mq__item">Veggie Shoes</span></div></div></div>
+</section>
       <section class="bannerTarjaModule" id="bannerTarja-benefits" data-irb-section="tarja">
         <div class="container"><div style="position:relative;left:50%;width:100vw;max-width:100vw;margin-left:-50vw;background:#EBF3EE;padding:14px 16px;box-sizing:border-box;">
   <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:center;align-items:center;">
@@ -21987,6 +23142,41 @@ exports[`layout patterns golden > vegan > html 1`] = `
 </div></div>
         </div>
       </section>
+      <section class="htmlContent" id="custom-html-reveal" data-irb-section="custom-html-reveal" data-irb-custom-section="custom-html-reveal" data-irb-custom-title="Editorial Animado">
+  <div class="container-full"><style>
+#custom-html-reveal .irb-rv{background:var(--neutral-background, #EBF3EE);color:var(--neutral-foreground, #111827);padding:64px 20px}
+#custom-html-reveal .irb-rv__inner{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:40px}
+#custom-html-reveal .irb-rv__media{flex:1 1 360px;overflow:hidden;border-radius:12px}
+#custom-html-reveal .irb-rv__media img{width:100%;height:440px;object-fit:cover;display:block;transition:transform 1.2s ease}
+#custom-html-reveal .irb-rv__media:hover img{transform:scale(1.04)}
+#custom-html-reveal .irb-rv__text{flex:1 1 320px}
+#custom-html-reveal .irb-rv__eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+#custom-html-reveal .irb-rv__title{margin:10px 0 14px;font-family:var(--title-font-family, inherit);font-size:clamp(28px,4vw,44px);line-height:1.1}
+#custom-html-reveal .irb-rv__body{margin:0 0 24px;font-size:16px;line-height:1.6;opacity:.85}
+#custom-html-reveal .irb-rv__cta{display:inline-block;padding:12px 26px;border-radius:6px;background:var(--btn-primary-background, #026526);color:var(--btn-primary-color, #FFFFFF);text-decoration:none;font-weight:700;font-size:13px}
+#custom-html-reveal .irb-ready .irb-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s ease}
+#custom-html-reveal .irb-ready .irb-reveal.is-in{opacity:1;transform:none}
+#custom-html-reveal .irb-ready .irb-rv__text.irb-reveal{transition-delay:.15s}
+@media (prefers-reduced-motion: reduce){#custom-html-reveal .irb-ready .irb-reveal{opacity:1;transform:none;transition:none}#custom-html-reveal .irb-rv__media img{transition:none}}
+</style>
+<div class="irb-rv"><div class="irb-rv__inner"><div class="irb-rv__media irb-reveal"><img src="https://cdn.example.com/p0.jpg" alt="Veggie Shoes" loading="lazy"></div><div class="irb-rv__text irb-reveal">
+<span class="irb-rv__eyebrow">Sobre a marca</span>
+<h2 class="irb-rv__title">Veggie Shoes</h2>
+<p class="irb-rv__body">calçados veganos</p>
+<a class="irb-rv__cta" href="#vitrines">Ver Coleção</a>
+</div></div></div>
+<script>(function(root){try{
+var items = root.querySelectorAll(".irb-reveal");
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  root.classList.add("irb-ready");
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  items.forEach(function (el) { io.observe(el); });
+}
+
+}catch(e){console.warn("[irb-html]",e)}})(document.getElementById("custom-html-reveal"));</script></div>
+</section>
       <section class="newsletterModule" data-irb-section="newsletter">
         <div class="container">
           <div class="newsletterBox">

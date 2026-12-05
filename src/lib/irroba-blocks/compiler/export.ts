@@ -1,6 +1,7 @@
 // Pacote de exportação para o painel Irroba (checklists, blocos HTML, CSS) e CSV de produtos.
 import { inferShowcaseSource } from "@/lib/catalog-source";
-import { escapeCssComment, escapeCsvCell, sanitizeCssColor, sanitizeCustomHtmlBlock, sanitizeUrl } from "../sanitize";
+import { compileRichHtmlBlock } from "../rich-html";
+import { escapeAttr, escapeCssComment, escapeCsvCell, sanitizeCssColor, sanitizeUrl } from "../sanitize";
 import { CONTAINER_WIDTH_PX } from "@/lib/layout-patterns";
 import {
   getNormalizedSectionLayout,
@@ -411,8 +412,8 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
           moduleTitle: `Conteúdo HTML · ${sec.title}`,
           recommendedWidth: sec.width === "full" ? "Largura Total" : "Padrão do site (1280px)",
           placementNote:
-            "Seção personalizada de Conteúdo HTML pronta para colar em Mostrar códigos no SunEditor.",
-          html: sanitizeCustomHtmlBlock(sec.html),
+            "Seção HTML com CSS e animações. Cole em Mostrar códigos (</>) do SunEditor no módulo Conteúdo HTML.",
+          html: `<div id="${escapeAttr(sec.id)}">${compileRichHtmlBlock(sec.html, sec.id)}</div>`,
         });
       } else if (sec.kind === "gallery") {
         const galleryHtml = buildCustomGalleryBlockHtml(sec, bp);

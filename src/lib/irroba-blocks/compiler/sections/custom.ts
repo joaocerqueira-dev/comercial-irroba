@@ -1,5 +1,6 @@
 // Seções customizadas da página inicial (HTML livre, galeria, editorial, banner, faixa e vitrine).
-import { escapeAttr, escapeHtml, sanitizeCssColor, sanitizeCustomHtmlBlock, sanitizeUrl } from "../../sanitize";
+import { compileRichHtmlBlock } from "../../rich-html";
+import { escapeAttr, escapeHtml, sanitizeCssColor, sanitizeUrl } from "../../sanitize";
 import { getBenefitSvgIcon } from "../../icons";
 import { CONTAINER_WIDTH_PX, PALETTE } from "@/lib/layout-patterns";
 import type { CustomSection, StoreBlueprint } from "@/lib/types/blueprint";
@@ -22,7 +23,7 @@ export function renderCustomSectionHtml(
   const dataAttrs = `data-irb-section="${escapeAttr(sec.id)}" data-irb-custom-section="${escapeAttr(sec.id)}" data-irb-custom-title="${escapeAttr(sec.title)}"`;
 
   if (sec.kind === "html") {
-    const cleanHtml = sanitizeCustomHtmlBlock(sec.html);
+    const cleanHtml = compileRichHtmlBlock(sec.html, sec.id);
     return `<section class="htmlContent" id="${escapeAttr(sec.id)}" ${dataAttrs}>
   <div class="${sec.width === "full" ? "container-full" : "container"}">${cleanHtml}</div>
 </section>`;

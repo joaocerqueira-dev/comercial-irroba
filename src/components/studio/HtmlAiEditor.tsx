@@ -22,6 +22,7 @@ import {
   sanitizeFontName,
   validateSunEditorHtml,
 } from "@/lib/irroba-blocks/sanitize";
+import { compileRichHtmlBlock } from "@/lib/irroba-blocks/rich-html";
 import Link from "next/link";
 import { useAiStatus } from "./AiStatusContext";
 import { aiDisabledReason } from "@/lib/ai/status";
@@ -37,6 +38,8 @@ interface HtmlAiEditorProps {
   bp: StoreBlueprint;
   defaultResetHtml?: string;
   label?: string;
+  /** Seção de Conteúdo HTML: aceita <style>/<script> inline e mostra a animação na prévia. */
+  rich?: boolean;
 }
 
 const QUICK_PROMPT_CHIPS: Array<{ label: string; prompt: string; preferredMode?: "generate" | "refine" }> = [
@@ -78,8 +81,15 @@ const QUICK_PROMPT_CHIPS: Array<{ label: string; prompt: string; preferredMode?:
   },
 ];
 
-function buildSafeIframeSrcDoc(rawHtml: string, bp: StoreBlueprint, widthMode: "container" | "full"): string {
-  const cleanHtml = sanitizeCustomHtmlBlock(rawHtml);
+function buildSafeIframeSrcDoc(
+  rawHtml: string,
+  bp: StoreBlueprint,
+  widthMode: "container" | "full",
+  rich: boolean
+): string {
+  const cleanHtml = rich
+    ? `<div id="irb-preview">${compileRichHtmlBlock(rawHtml, "irb-preview")}</div>`
+    : sanitizeCustomHtmlBlock(rawHtml);
   const bg = sanitizeCssColor(bp.theme.bodyBackground, "#FFFFFF");
   const fg = sanitizeCssColor(bp.theme.bodyForeground, "#111827");
   const bodyFont = escapeHtml(sanitizeFontName(bp.theme.bodyFont, "sans-serif"));
@@ -115,6 +125,7 @@ export function HtmlAiEditor({
   bp,
   defaultResetHtml,
   label = "Editor HTML com IA (SunEditor)",
+  rich = false,
 }: HtmlAiEditorProps) {
   const textReason = aiDisabledReason(useAiStatus(), "text");
   const [prompt, setPrompt] = useState("");
@@ -129,7 +140,7 @@ export function HtmlAiEditor({
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const warnings = useMemo(() => validateSunEditorHtml(html), [html]);
+  const warnings = useMemo(() => validateSunEditorHtml(html, rich), [html, rich]);
 
   const storeImagePool = useMemo(() => {
     const seen = new Set<string>();
@@ -195,6 +206,7 @@ export function HtmlAiEditor({
           sectionTitle,
           widthMode,
           mode,
+          rich,
           themeOverride: {
             primary: bp.theme.primaryBackground,
             secondary: bp.theme.secondaryBackground,
@@ -256,8 +268,8 @@ export function HtmlAiEditor({
 
   // Só monta o srcdoc (cheerio) com o modal aberto: fechado, nenhuma edição do Studio paga esse custo
   const iframeSrcDoc = useMemo(
-    () => (modalOpen ? buildSafeIframeSrcDoc(html, bp, widthMode) : ""),
-    [modalOpen, html, bp, widthMode]
+    () => (modalOpen ? buildSafeIframeSrcDoc(html, bp, widthMode, rich) : ""),
+    [modalOpen, html, bp, widthMode, rich]
   );
 
   return (
@@ -486,7 +498,7 @@ export function HtmlAiEditor({
                   Editor HTML Avançado {sectionTitle ? `· ${sectionTitle}` : ""}
                 </h3>
                 <p className="text-[11px] text-zinc-500">
-                  Preview isolado em sandbox seguro (SunEditor · estilos inline).
+                  {rich ? "Preview isolado em sandbox seguro (SunEditor · CSS e animações)." : "Preview isolado em sandbox seguro (SunEditor · estilos inline)."}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -539,7 +551,7 @@ export function HtmlAiEditor({
                 <div className="flex flex-1 min-h-0 justify-center overflow-auto rounded-lg border border-zinc-200 bg-white">
                   <iframe
                     srcDoc={iframeSrcDoc}
-                    sandbox=""
+                    sandbox={rich ? "allow-scripts" : ""}
                     title="Pré-visualização do bloco HTML"
                     style={{ width: previewViewport === "mobile" ? "390px" : "100%" }}
                     className="h-full border-0 transition-all"
