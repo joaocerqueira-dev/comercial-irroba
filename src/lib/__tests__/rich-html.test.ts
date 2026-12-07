@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { compileRichHtmlBlock, sanitizeRichHtmlBlock, scopeCss } from "@/lib/irroba-blocks/rich-html";
+import {
+  compileRichHtmlBlock,
+  hidesContentWithoutScript,
+  sanitizeRichHtmlBlock,
+  scopeCss,
+} from "@/lib/irroba-blocks/rich-html";
+import { validateSunEditorHtml } from "@/lib/irroba-blocks/sanitize";
 
 describe("sanitizeRichHtmlBlock", () => {
   it("mantém <style>, <script> inline e onclick", () => {
@@ -86,7 +92,7 @@ describe("compileRichHtmlBlock", () => {
     expect(out).toContain("(function(root){try{");
     expect(out).toContain('document.getElementById("s1")');
     expect(out).toContain('root.dataset.ok="1"');
-    expect(out).toContain("console.warn(\"[irb-html]\"");
+    expect(out).toContain('console.warn("[irb-html]"');
   });
 
   it("não deixa o script fechar a tag antes da hora", () => {
@@ -136,9 +142,40 @@ describe("correções da revisão final", () => {
   });
 
   it("remove @property e @page, que mexem na página inteira", () => {
-    const out = scopeCss("@property --primary-background{syntax:'<color>';inherits:false;initial-value:red} @page{margin:0} .a{color:red}", "s1");
+    const out = scopeCss(
+      "@property --primary-background{syntax:'<color>';inherits:false;initial-value:red} @page{margin:0} .a{color:red}",
+      "s1"
+    );
     expect(out).not.toContain("@property");
     expect(out).not.toContain("@page");
     expect(out).toContain("#s1 .a");
+  });
+});
+
+describe("hidesContentWithoutScript", () => {
+  it("detecta opacity:0/visibility:hidden no <style> sem <script>", () => {
+    expect(
+      hidesContentWithoutScript("<style>.c{opacity:0;transition:opacity .3s}</style><div class='c'></div>")
+    ).toBe(true);
+    expect(hidesContentWithoutScript("<style>.c{visibility:hidden}</style>")).toBe(true);
+  });
+  it("aceita quando há script, opacity parcial ou só estilo inline", () => {
+    expect(hidesContentWithoutScript("<style>.c{opacity:0}</style><script>root.x=1</script>")).toBe(false);
+    expect(hidesContentWithoutScript("<style>.c{opacity:0.5}.d{opacity:.08}</style>")).toBe(false);
+    expect(hidesContentWithoutScript('<div style="opacity:0"></div>')).toBe(false);
+    expect(hidesContentWithoutScript("")).toBe(false);
+    expect(
+      hidesContentWithoutScript(
+        "<style>.c{animation:f 1s both}@keyframes f{from{opacity:0}to{opacity:1}}</style>"
+      )
+    ).toBe(false);
+  });
+  it("vira aviso no editor da seção rica", () => {
+    expect(validateSunEditorHtml("<style>.c{opacity:0}</style>", true).join(" ")).toMatch(
+      /ficarão invisíveis/
+    );
+    expect(validateSunEditorHtml("<style>.c{opacity:0}</style>", false).join(" ")).not.toMatch(
+      /ficarão invisíveis/
+    );
   });
 });

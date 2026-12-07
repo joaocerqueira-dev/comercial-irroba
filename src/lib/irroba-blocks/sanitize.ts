@@ -65,9 +65,15 @@ export function sanitizeCssColor(color: string | undefined | null, fallback: str
   return fallback;
 }
 
-export function sanitizeFontName(font: string | undefined | null, fallback: string = FONT_FALLBACKS.body): string {
+export function sanitizeFontName(
+  font: string | undefined | null,
+  fallback: string = FONT_FALLBACKS.body
+): string {
   if (!font) return fallback;
-  const cleaned = font.replace(/['";{}<>&\\]/g, "").split(",")[0]?.trim();
+  const cleaned = font
+    .replace(/['";{}<>&\\]/g, "")
+    .split(",")[0]
+    ?.trim();
   return cleaned || fallback;
 }
 
@@ -226,18 +232,41 @@ export function sanitizeHtmlTree(
 /**
  * Validates HTML against SunEditor compatibility rules and returns user-facing warnings.
  */
+/**
+ * O <style> esconde elementos à espera de uma classe de revelação (opacity:0, visibility:hidden),
+ * mas não há <script> para adicioná-la: a seção fica em branco.
+ */
+export function hidesContentWithoutScript(html: string | undefined | null): boolean {
+  if (!html || /<script[\s>]/i.test(html)) return false;
+  const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)]
+    .map((m) => m[1])
+    .join("\n")
+    // @keyframes que começa em opacity:0 anima sozinho, sem script
+    .replace(/@(?:-webkit-)?keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/gi, "");
+  return /(?:^|[;{\s])opacity\s*:\s*0(?:\.0+)?\s*(?:!important\s*)?(?:[;}]|$)|visibility\s*:\s*hidden/i.test(
+    css
+  );
+}
+
 /** Avisos para o HTML digitado. `rich`: seção de Conteúdo HTML, que aceita <style>, <script> inline e on*. */
 export function validateSunEditorHtml(rawHtml: string, rich = false): string[] {
   if (!rawHtml || !rawHtml.trim()) return [];
   const warnings: string[] = [];
   if (rich && /<script[^>]*\ssrc\s*=/i.test(rawHtml)) {
-    warnings.push("Scripts externos (<script src>) não são permitidos e serão removidos. Use JavaScript inline.");
+    warnings.push(
+      "Scripts externos (<script src>) não são permitidos e serão removidos. Use JavaScript inline."
+    );
+  }
+  if (rich && hidesContentWithoutScript(rawHtml)) {
+    warnings.push(
+      "O CSS esconde elementos (opacity:0 ou visibility:hidden) até serem revelados, mas não há <script> para revelá-los: eles ficarão invisíveis. Peça à IA para refinar ou remova o efeito."
+    );
   }
   if (!rich && /<script[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <script> não são permitidas no SunEditor e serão removidas automaticamente.");
   }
   if (!rich && /<style[\s>]/i.test(rawHtml)) {
-    warnings.push("Tags <style> não são aceitas pelo SunEditor — use apenas estilos inline (style=\"...\").");
+    warnings.push('Tags <style> não são aceitas pelo SunEditor — use apenas estilos inline (style="...").');
   }
   if (/<iframe[\s>]/i.test(rawHtml)) {
     warnings.push("Tags <iframe> serão removidas por segurança na publicação.");
@@ -246,7 +275,9 @@ export function validateSunEditorHtml(rawHtml: string, rich = false): string[] {
     warnings.push("Tags <form> não são suportadas dentro de blocos Conteúdo HTML e serão removidas.");
   }
   if (!rich && /\son[a-z]+\s*=/i.test(rawHtml)) {
-    warnings.push("Atributos de evento inline (onclick, onerror, etc.) não são permitidos e serão removidos.");
+    warnings.push(
+      "Atributos de evento inline (onclick, onerror, etc.) não são permitidos e serão removidos."
+    );
   }
   if (/javascript\s*:|vbscript\s*:|expression\s*\(/i.test(rawHtml)) {
     warnings.push("Expressões ou URLs javascript:/vbscript: detectadas e bloqueadas por segurança.");

@@ -100,8 +100,16 @@ describe("POST reanalyze", () => {
   });
   it("admin reanalisando proposta de outro usa a IA do admin", async () => {
     const { TEST_USERS } = await import("./fixtures");
-    db.storePreview.findUnique.mockResolvedValue({ id: "abc", ownerId: TEST_USERS.outro.id, extractedData: extracted });
-    ai.buildStoreBlueprint.mockResolvedValue({ blueprint: buildHeuristicBlueprint(extracted), mode: "ai", modelUsed: "gpt-x" });
+    db.storePreview.findUnique.mockResolvedValue({
+      id: "abc",
+      ownerId: TEST_USERS.outro.id,
+      extractedData: extracted,
+    });
+    ai.buildStoreBlueprint.mockResolvedValue({
+      blueprint: buildHeuristicBlueprint(extracted),
+      mode: "ai",
+      modelUsed: "gpt-x",
+    });
     const res = await REANALYZE(req(), ctx());
     expect(providers.getUserTextAi).toHaveBeenCalledWith(TEST_USERS.admin.id);
     expect(ai.buildStoreBlueprint.mock.calls[0][1]).toMatchObject({ ai: userAi });
@@ -117,13 +125,17 @@ describe("POST reanalyze", () => {
 describe("GET /api/previews", () => {
   it("só lista: não apaga previews presos nem arquivos", async () => {
     const files = await import("@/lib/files/captures");
-    db.storePreview.findMany.mockResolvedValueOnce([{ id: "p1", slug: "loja-a", status: "ready", _count: { responses: 0 } }]);
+    db.storePreview.findMany.mockResolvedValueOnce([
+      { id: "p1", slug: "loja-a", status: "ready", _count: { responses: 0 } },
+    ]);
     const { GET } = await import("@/app/api/previews/route");
     const res = await GET(new NextRequest("http://localhost/api/previews", withSession()));
     expect(res.status).toBe(200);
     expect((await res.json()).previews).toHaveLength(1);
     expect(db.storePreview.findMany).toHaveBeenCalledTimes(1);
-    expect(db.storePreview.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: "ready" } }));
+    expect(db.storePreview.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: "ready" } })
+    );
     expect(db.storePreview.deleteMany).not.toHaveBeenCalled();
     expect(db.storePreview.delete).not.toHaveBeenCalled();
     expect(files.deletePreviewCaptures).not.toHaveBeenCalled();
@@ -251,7 +263,12 @@ describe("POST /api/previews/[id]/ai-html", () => {
       }),
     });
     const res = await AI_HTML(
-      req({ prompt: "Refine a animação", mode: "refine", rich: true, currentHtml: `<p>${"a".repeat(100000)}</p>` }),
+      req({
+        prompt: "Refine a animação",
+        mode: "refine",
+        rich: true,
+        currentHtml: `<p>${"a".repeat(100000)}</p>`,
+      }),
       ctx()
     );
     expect(res.status).toBe(200);
@@ -275,6 +292,28 @@ describe("POST /api/previews/[id]/ai-html", () => {
     const currentHtml = `<p>${"a".repeat(30000)}</p><script>root.fim=1</script>`;
     await AI_HTML(req({ prompt: "Refine", mode: "refine", rich: true, currentHtml }), ctx());
     expect(sdk.generateText.mock.calls[0][0].prompt).toContain("root.fim=1");
+  });
+
+  it("modo rico tenta de novo quando o CSS esconde os cards sem o <script> que os revela", async () => {
+    const bp = buildHeuristicBlueprint(extracted);
+    db.storePreview.findUnique.mockResolvedValueOnce({
+      id: "abc",
+      slug: "loja-abc",
+      ownerId: "u-outro",
+      sourceUrl: "https://loja.exemplo.com.br/",
+      extractedData: extracted,
+      blueprint: bp,
+    });
+    const hidden = '<style>.c{opacity:0}.c.in{opacity:1}</style><div class="c">x</div>';
+    const fixed = `${hidden}<script>root.querySelectorAll(".c").forEach((e)=>e.classList.add("in"))</script>`;
+    sdk.generateText
+      .mockResolvedValueOnce({ text: JSON.stringify({ html: hidden }) })
+      .mockResolvedValueOnce({ text: JSON.stringify({ html: fixed }) });
+    const res = await AI_HTML(req({ prompt: "Cards que aparecem ao rolar", rich: true }), ctx());
+    expect(res.status).toBe(200);
+    expect(sdk.generateText).toHaveBeenCalledTimes(2);
+    expect(sdk.generateText.mock.calls[1][0].prompt).toContain("sem o <script> que os revela");
+    expect((await res.json()).html).toContain("<script>");
   });
 
   it("responde 400 quando o preview ainda não tem blueprint", async () => {
@@ -355,14 +394,24 @@ describe("POST /api/previews/[id]/ai-html", () => {
 
   it("ai-html: erro do provedor vira 502 com a mensagem fixa; resposta inválida vira 502 própria", async () => {
     const bp = buildHeuristicBlueprint(extracted);
-    const validRow = { id: "abc", slug: "loja-abc", sourceUrl: "https://a.com/", extractedData: extracted, blueprint: bp };
+    const validRow = {
+      id: "abc",
+      slug: "loja-abc",
+      sourceUrl: "https://a.com/",
+      extractedData: extracted,
+      blueprint: bp,
+    };
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     db.storePreview.findUnique.mockResolvedValueOnce(validRow);
-    sdk.generateText.mockRejectedValueOnce(Object.assign(new Error("Incorrect API key provided: sk-abc123"), { statusCode: 401 }));
+    sdk.generateText.mockRejectedValueOnce(
+      Object.assign(new Error("Incorrect API key provided: sk-abc123"), { statusCode: 401 })
+    );
     const res401 = await AI_HTML(req({ prompt: "Crie um bloco institucional" }), ctx());
     expect(res401.status).toBe(502);
-    expect((await res401.json()).error).toBe("Chave da sua IA inválida ou sem permissão. Confira em Minha IA.");
+    expect((await res401.json()).error).toBe(
+      "Chave da sua IA inválida ou sem permissão. Confira em Minha IA."
+    );
 
     // texto com "permission"/"credit" não deve ser classificado como erro do provedor
     db.storePreview.findUnique.mockResolvedValueOnce(validRow);

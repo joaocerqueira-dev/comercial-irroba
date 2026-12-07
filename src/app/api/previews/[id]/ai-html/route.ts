@@ -4,7 +4,7 @@ import { z } from "zod";
 import { extractJsonObject } from "@/lib/ai/architect";
 import { describeAiError } from "@/lib/ai/errors";
 import { getUserTextAi } from "@/lib/ai/providers";
-import { sanitizeRichHtmlBlock } from "@/lib/irroba-blocks/rich-html";
+import { hidesContentWithoutScript, sanitizeRichHtmlBlock } from "@/lib/irroba-blocks/rich-html";
 import { sanitizeCustomHtmlBlock } from "@/lib/irroba-blocks/sanitize";
 import { limitAuthenticated } from "@/lib/net/rate-limit";
 import { canAccessPreview, requireUser } from "@/lib/auth/guard";
@@ -43,13 +43,17 @@ const STRICT_RULES = [
 ];
 
 const RICH_RULES = [
-  `1. Use HTML semântico com estilos inline e, se precisar de animação, UM bloco <style> e UM bloco <script> inline. Os seletores do <style> são relativos à seção (serão escopados automaticamente).`,
-  `2. No <script>, use apenas a variável root (o elemento da seção) — nunca document.querySelector global. Prefira IntersectionObserver, @keyframes e transition.`,
-  `3. Obrigatório incluir @media (prefers-reduced-motion: reduce) desligando animações.`,
-  `4. PROIBIDO: <script src>, bibliotecas externas/CDN, <iframe>, <form>, <input>, position:fixed e @import.`,
-  `5. Layout 100% responsivo: display:flex; flex-wrap:wrap; gap; box-sizing:border-box; max-width:100%; use @media no <style> quando precisar.`,
-  `6. Garanta alto contraste entre texto e fundo e espaçamento equilibrado.`,
-  `7. Se usar links (<a href="#">), estilize como botões acessíveis em português.`,
+  `1. Esta seção ACEITA CSS e JavaScript: entregue o HTML semântico com UM bloco <style> e, quando houver efeito disparado por rolagem/clique/contador, UM bloco <script> inline. Os seletores do <style> são relativos à seção (serão escopados automaticamente).`,
+  `2. Quando o pedido mencionar efeitos, animações, movimento, hover, brilho, contador ou "aparecer ao rolar", implemente-os de verdade no <style>/<script> — nunca só descreva.`,
+  `3. opacity, transform, transition e animation ficam SOMENTE no <style> (em classes), nunca no atributo style="" do elemento animado: o estilo inline vence a folha de estilo e trava o efeito (ex.: :hover não funciona).`,
+  `4. Se o <style> esconder algo até ser revelado (opacity:0, visibility:hidden, transform fora do lugar), o <script> que adiciona a classe de revelação é OBRIGATÓRIO e deve revelar tudo de imediato se IntersectionObserver não existir. Sem <script>, não esconda nada.`,
+  `5. No <script>, use apenas a variável root (o elemento da seção, já definida — não a redeclare) — nunca document.querySelector global. Prefira IntersectionObserver, @keyframes e transition.`,
+  `6. Obrigatório incluir @media (prefers-reduced-motion: reduce) desligando animações e deixando todo o conteúdo visível.`,
+  `7. Ícones: use <svg> inline. PROIBIDO <img> com src data: (é removido e a imagem fica vazia).`,
+  `8. PROIBIDO: <script src>, bibliotecas externas/CDN, <iframe>, <form>, <input>, position:fixed e @import.`,
+  `9. Layout 100% responsivo: display:flex; flex-wrap:wrap; gap; box-sizing:border-box; max-width:100%; use @media no <style> quando precisar.`,
+  `10. Garanta alto contraste entre texto e fundo e espaçamento equilibrado.`,
+  `11. Se usar links (<a href="#">), estilize como botões acessíveis em português.`,
 ];
 
 function collectStoreImageHints(bp: StoreBlueprint): string[] {
@@ -68,10 +72,7 @@ function collectStoreImageHints(bp: StoreBlueprint): string[] {
   return Array.from(seen).slice(0, 6);
 }
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const user = await requireUser(req);
   if (user instanceof Response) return user;
   const limited = limitAuthenticated(req, "ai-html");
@@ -140,9 +141,11 @@ export async function POST(
     `- Modo de largura: ${body.widthMode === "full" ? "Largura total (full-bleed)" : "Container alinhado (max-width: 1280px, margin: 0 auto)"}`,
     images.length > 0
       ? `- URLs reais de imagens da loja (use somente se fizer sentido no layout): ${images.join(" | ")}`
-      : `- Não invente URLs de imagem externas quebradas; use layouts tipográficos, cards ou badges com CSS inline caso não use uma das URLs fornecidas.`,
+      : `- Não invente URLs de imagem externas quebradas; use layouts tipográficos, cards ou badges${body.rich ? "" : " com CSS inline"} caso não use uma das URLs fornecidas.`,
     ``,
-    `Regras Obrigatórias de Compatibilidade SunEditor & Segurança:`,
+    body.rich
+      ? `Regras Obrigatórias (Conteúdo HTML com CSS e animações):`
+      : `Regras Obrigatórias de Compatibilidade SunEditor & Segurança:`,
     ...(body.rich ? RICH_RULES : STRICT_RULES),
     ``,
     currentHtmlSnippet ? `HTML atual para refinar:\n\`\`\`html\n${currentHtmlSnippet}\n\`\`\`\n` : "",
@@ -150,7 +153,9 @@ export async function POST(
     ``,
     `Retorne APENAS um JSON válido com esta estrutura exata:`,
     `{`,
-    `  "html": "<div style=\\"...\\">...</div>",`,
+    body.rich
+      ? `  "html": "<style>...</style><section class=\\"...\\">...</section><script>...</script>",`
+      : `  "html": "<div style=\\"...\\">...</div>",`,
     `  "summary": "Resumo curto em português do que foi criado ou alterado (até 140 chars)",`,
     `  "suggestedTitle": "Título curto para a seção (até 45 chars)"`,
     `}`,
@@ -158,31 +163,52 @@ export async function POST(
     .filter(Boolean)
     .join("\n");
 
-  let rawText: string;
-  try {
+  const startedAt = Date.now();
+  const askAi = async (prompt: string) => {
     const response = await generateText({
       model: textAi.model,
-      prompt: systemPrompt,
+      prompt,
       abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(28_000)]),
     });
-    rawText = response.text.trim();
+    let parsed: Record<string, unknown> = {};
+    // Falha de parse/sanitização não passa pelo describeAiError (o texto da IA não é erro do provedor)
+    try {
+      parsed = extractJsonObject(response.text.trim()) ?? {};
+    } catch {
+      /* resposta inválida, tratada abaixo */
+    }
+    const html =
+      typeof parsed.html !== "string"
+        ? ""
+        : body.rich
+          ? sanitizeRichHtmlBlock(parsed.html)
+          : sanitizeCustomHtmlBlock(parsed.html);
+    return { parsed, html };
+  };
+
+  let parsed: Record<string, unknown>;
+  let cleanHtml: string;
+  try {
+    ({ parsed, html: cleanHtml } = await askAi(systemPrompt));
+    // CSS que esconde o conteúdo sem o <script> que o revela deixa a seção em branco: uma nova
+    // tentativa, se ainda couber no maxDuration (2 × 28s)
+    if (body.rich && hidesContentWithoutScript(cleanHtml) && Date.now() - startedAt < 25_000) {
+      const retry = await askAi(
+        `${systemPrompt}\n\nATENÇÃO: a resposta anterior escondia elementos no <style> (opacity:0/visibility:hidden) sem o <script> que os revela, e a seção ficou em branco. Inclua o <script> obrigatório ou não esconda nada.`
+      );
+      if (retry.html && !hidesContentWithoutScript(retry.html)) ({ parsed, html: cleanHtml } = retry);
+    }
   } catch (err) {
     // Só a mensagem fixa vai ao log e ao cliente: o erro cru pode ecoar a chave
     const error = describeAiError(err);
     console.error(`[ai-html] Falha ao gerar HTML (${textAi.provider}): ${error}`);
     return NextResponse.json({ error }, { status: 502 });
   }
-
-  // Falha de parse/sanitização não passa pelo describeAiError (o texto da IA não é erro do provedor)
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = extractJsonObject(rawText) ?? {};
-  } catch {
-    /* resposta inválida, tratada abaixo */
-  }
-  const cleanHtml = typeof parsed.html !== "string" ? "" : body.rich ? sanitizeRichHtmlBlock(parsed.html) : sanitizeCustomHtmlBlock(parsed.html);
   if (!cleanHtml) {
-    return NextResponse.json({ error: "A IA devolveu uma resposta inválida. Tente de novo." }, { status: 502 });
+    return NextResponse.json(
+      { error: "A IA devolveu uma resposta inválida. Tente de novo." },
+      { status: 502 }
+    );
   }
 
   const summary =
