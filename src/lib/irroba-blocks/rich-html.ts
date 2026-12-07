@@ -3,6 +3,7 @@
 import * as cheerio from "cheerio";
 import postcss, { type AtRule, type Rule } from "postcss";
 import { isForbiddenCssDeclaration, safeJsonForScript, sanitizeHtmlTree } from "./sanitize";
+export { hidesContentWithoutScript } from "./sanitize";
 
 const FORBIDDEN_RICH_HTML_TAGS = [
   "script[src]",
@@ -65,7 +66,8 @@ export function scopeCss(css: string, scopeId: string): string {
   root.walkAtRules((at: AtRule) => {
     const name = at.name.toLowerCase();
     // Regras que valem para a página inteira, não só para a seção
-    if (name === "import" || name === "charset" || name === "property" || name === "page") return void at.remove();
+    if (name === "import" || name === "charset" || name === "property" || name === "page")
+      return void at.remove();
     if (name === "font-face" && !/fonts\.gstatic\.com/i.test(at.toString())) return void at.remove();
     if (/^(-webkit-)?keyframes$/.test(name)) {
       const renamed = `${at.params.trim()}-${suffix}`;
@@ -80,7 +82,9 @@ export function scopeCss(css: string, scopeId: string): string {
     // Seletor que começa com ~ ou + viraria "#id ~ *" e atingiria irmãos fora da seção
     const selectors = rule.selectors.map((sel) => sel.trim()).filter((sel) => !/^[~+]/.test(sel));
     if (selectors.length === 0) return void rule.remove();
-    rule.selectors = selectors.map((s) => (GLOBAL_SELECTOR.test(s) ? s.replace(GLOBAL_SELECTOR, scope) : `${scope} ${s}`));
+    rule.selectors = selectors.map((s) =>
+      GLOBAL_SELECTOR.test(s) ? s.replace(GLOBAL_SELECTOR, scope) : `${scope} ${s}`
+    );
   });
 
   root.walkDecls((decl) => {
