@@ -3297,7 +3297,7 @@ exports[`layout patterns golden > fitness > html 1`] = `
   </div>
 </section>
       </div>
-      <section class="secondaryBannerSection" style="padding:18px 0;">
+      <section class="secondaryBannerSection" data-irb-section="secondaryBanner" style="padding:18px 0;">
   <div class="container">
     <div class="secondaryEditorial" style="background:#0E131F;color:#FFFFFF;">
       <div class="secondaryEditorial__text">
@@ -8057,7 +8057,7 @@ exports[`layout patterns golden > generic > html 1`] = `
   </div>
 </section>
       </div>
-      <section class="secondaryBannerSection" style="padding:18px 0;">
+      <section class="secondaryBannerSection" data-irb-section="secondaryBanner" style="padding:18px 0;">
   <div class="container">
     <div class="secondaryEditorial" style="background:#0E131F;color:#FFFFFF;">
       <div class="secondaryEditorial__text">
@@ -12973,7 +12973,7 @@ exports[`layout patterns golden > luxury > html 1`] = `
   </div>
 </section>
       </div>
-      <section class="secondaryBannerSection" style="padding:18px 0;">
+      <section class="secondaryBannerSection" data-irb-section="secondaryBanner" style="padding:18px 0;">
   <div class="container">
     <div class="secondaryEditorial" style="background:#0E131F;color:#FFFFFF;">
       <div class="secondaryEditorial__text">
@@ -17976,7 +17976,7 @@ exports[`layout patterns golden > tech > html 1`] = `
   </div>
 </section>
       </div>
-      <section class="secondaryBannerSection" style="padding:18px 0;">
+      <section class="secondaryBannerSection" data-irb-section="secondaryBanner" style="padding:18px 0;">
   <div class="container">
     <div class="secondaryEditorial" style="background:#18181B;color:#FFFFFF;">
       <div class="secondaryEditorial__text">
@@ -22979,7 +22979,7 @@ exports[`layout patterns golden > vegan > html 1`] = `
   </div>
 </section>
       </div>
-      <section class="secondaryBannerSection" style="padding:18px 0;">
+      <section class="secondaryBannerSection" data-irb-section="secondaryBanner" style="padding:18px 0;">
   <div class="container">
     <div class="secondaryEditorial" style="background:#02511E;color:#FFFFFF;">
       <div class="secondaryEditorial__text">

@@ -16,14 +16,14 @@ export function renderSecondaryBannerHtml(bp: StoreBlueprint, ctx: StorefrontCon
   const secondaryBannerHtml =
     secondaryBanner?.enabled && secondaryBanner.imageUrl
       ? secondaryBanner.mode === "artwork"
-        ? `<section class="secondaryBannerSection">
+        ? `<section class="secondaryBannerSection" data-irb-section="secondaryBanner">
   <div class="${!secWidthPx && bp.visualOverrides.banner.width === "container" ? "container" : ""}"${secWidthPx ? ` style="max-width:${secWidthPx}px;margin:0 auto;padding:0 20px;"` : ""}>
     <a href="#vitrines" style="display:block;">
       <img src="${escapeAttr(sanitizeUrl(secondaryBanner.imageUrl, ""))}" alt="${escapeAttr(secondaryBanner.headline)}" style="width:100%;height:${secHeightPx ? `${secHeightPx}px` : "auto"};max-height:${secHeightPx ?? 460}px;object-fit:${secFit};display:block;border-radius:${secWidthPx || bp.visualOverrides.banner.width === "container" ? radiusCss : "0px"};" />
     </a>
   </div>
 </section>`
-        : `<section class="secondaryBannerSection" style="padding:18px 0;">
+        : `<section class="secondaryBannerSection" data-irb-section="secondaryBanner" style="padding:18px 0;">
   <div class="container"${secWidthPx ? ` style="max-width:${secWidthPx}px;"` : ""}>
     <div class="secondaryEditorial" style="background:${sanitizeCssColor(secondaryBanner.backgroundColor, secondaryBg)};color:${sanitizeCssColor(secondaryBanner.textColor, secondaryFg)};${secHeightPx ? `min-height:${secHeightPx}px;` : ""}">
       <div class="secondaryEditorial__text">

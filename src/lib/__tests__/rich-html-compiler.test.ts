@@ -40,3 +40,45 @@ describe("seção HTML rica no compilador e na exportação", () => {
     expect(doc).toMatch(/id="custom-html-t1"[^>]*>\s*<div class="container"><p>oi<\/p><\/div>/);
   });
 });
+
+describe("Banner Versão 2 adicionado como seção", () => {
+  it("banner personalizado e padrão têm alvos distintos para o inspetor", () => {
+    const bp = buildHeuristicBlueprint(makeSampleExtracted());
+    const id = "custom-banner-t1";
+    bp.sections.customSections = [
+      {
+        id,
+        kind: "banner",
+        title: "Campanha",
+        mode: "editorial",
+        imageUrl: "",
+        headline: "Nova",
+        subheadline: "",
+        ctaText: "Ver",
+        ctaHref: "#vitrines",
+      },
+    ];
+    bp.sections.layout = [
+      ...DEFAULT_SECTION_LAYOUT.map((s) => ({ ...s })),
+      {
+        id,
+        label: "Campanha",
+        irrobaModule: CUSTOM_SECTION_MODULE_LABELS.banner,
+        enabled: true,
+        isCustom: true,
+        customKind: "banner",
+      },
+    ];
+    bp.sections.secondaryBanner = {
+      ...bp.sections.secondaryBanner!,
+      mode: "editorial",
+      enabled: true,
+      imageUrl: "https://loja.exemplo.com.br/b.jpg",
+    };
+    const doc = compileStorefrontDocument(bp);
+    expect(doc).toMatch(
+      /class="secondaryBannerSection" id="custom-banner-t1"[^>]*data-irb-custom-section="custom-banner-t1"/
+    );
+    expect(doc).toContain('class="secondaryBannerSection" data-irb-section="secondaryBanner"');
+  });
+});
