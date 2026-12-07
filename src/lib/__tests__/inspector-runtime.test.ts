@@ -74,11 +74,34 @@ describe("runtime do inspetor: irb-studio:set-page", () => {
       });
     });
     window.dispatchEvent(
-      new MessageEvent("message", { data: { type: "irb-studio:set-page", page: "product" }, source: window.parent as Window })
+      new MessageEvent("message", {
+        data: { type: "irb-studio:set-page", page: "product" },
+        source: window.parent as Window,
+      })
     );
     await new Promise((r) => setTimeout(r, 10));
     expect(opened).toHaveBeenCalledTimes(1);
     expect(lastSelect()).toBeUndefined();
     expect(parentPost).toHaveBeenCalledWith({ type: "irb-studio:state", page: "product" }, "*");
+  });
+});
+
+describe("runtime do inspetor: Banner Versão 2 adicionado como seção", () => {
+  beforeEach(() =>
+    mountRuntime(() => {
+      // jsdom não implementa CSS.escape (o runtime usa ao destacar a seção)
+      vi.stubGlobal("CSS", { escape: (v: string) => v });
+      document.getElementById("irb-view-home")!.insertAdjacentHTML(
+        "beforeend",
+        `<section class="secondaryBannerSection" id="custom-banner-x" data-irb-section="custom-banner-x" data-irb-custom-section="custom-banner-x" data-irb-custom-title="Campanha"><h2 id="custom-h">Personalizado</h2></section>
+<section class="secondaryBannerSection" data-irb-section="secondaryBanner"><h2 id="default-h">Padrão</h2></section>`
+      );
+    })
+  );
+
+  it("clique no banner adicionado edita a própria seção, não o Banner Secundário padrão", async () => {
+    expect(await clickAndGetTarget("custom-h")).toBe("custom-section");
+    expect(lastSelect()?.customSectionId).toBe("custom-banner-x");
+    expect(await clickAndGetTarget("default-h")).toBe("secondaryBanner");
   });
 });

@@ -207,7 +207,7 @@ export function buildStudioInspectorSnippet(): string {
           const scIdx = typeof sel.showcaseIdx === 'number' && sel.showcaseIdx >= 1 ? sel.showcaseIdx + 1 : 2;
           return document.querySelector('#showcase-' + scIdx) || document.querySelector('.productList[id^="showcase-"]:not(#showcase-1)');
         }
-        if (t === 'secondaryBanner') return document.querySelector('.secondaryBannerSection');
+        if (t === 'secondaryBanner') return document.querySelector('[data-irb-section="secondaryBanner"]') || document.querySelector('.secondaryBannerSection:not([data-irb-custom-section])');
         if (t === 'editorialLookbook') return document.querySelector('[data-irb-section="editorialLookbook"]');
         if (t === 'testimonials') return document.querySelector('[data-irb-section="testimonials"]');
         if (t === 'newsletter') return document.querySelector('[data-irb-section="newsletter"]');
@@ -308,7 +308,7 @@ export function buildStudioInspectorSnippet(): string {
         const sc1Wrap = node.closest('[data-irb-section="showcase1"]');
         if (sc1Wrap) return { targetId: 'showcase1', showcaseIdx: 0, label: 'Vitrine Principal', el: sc1Wrap };
 
-        const secBanner = node.closest('.secondaryBannerSection');
+        const secBanner = node.closest('.secondaryBannerSection:not([data-irb-custom-section])');
         if (secBanner) return { targetId: 'secondaryBanner', label: 'Banner Secundário', el: secBanner };
 
         const lookbook = node.closest('[data-irb-section="editorialLookbook"]');

@@ -109,15 +109,15 @@ export function BannerSectionEditor({
       <div className="grid grid-cols-2 gap-2">
         <ColorField
           label="Fundo"
-          value={activeCustomSection.backgroundColor ?? bp.theme.primaryBackground}
+          value={activeCustomSection.backgroundColor ?? bp.theme.secondaryBackground}
           onChange={(v) =>
             updateCustomSection((cs) => (cs.kind === "banner" ? { ...cs, backgroundColor: v } : cs))
           }
         />
         <ColorField
           label="Texto"
-          value={activeCustomSection.textColor ?? bp.theme.primaryForeground}
-          contrastWith={activeCustomSection.backgroundColor ?? bp.theme.primaryBackground}
+          value={activeCustomSection.textColor ?? bp.theme.secondaryForeground}
+          contrastWith={activeCustomSection.backgroundColor ?? bp.theme.secondaryBackground}
           onChange={(v) => updateCustomSection((cs) => (cs.kind === "banner" ? { ...cs, textColor: v } : cs))}
         />
       </div>
