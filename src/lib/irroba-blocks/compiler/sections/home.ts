@@ -6,6 +6,7 @@ import {
   type StoreBlueprint,
 } from "@/lib/types/blueprint";
 import type { StorefrontContext } from "../context";
+import { resolveVariant } from "@/lib/layout-patterns";
 import { renderTarjaBenefitsHtml } from "./tarja";
 import { renderSlimBannerHtml } from "./slim-banner";
 import { renderShowcases } from "./showcase";
@@ -31,14 +32,14 @@ export function renderHomeSections(
   const homeSectionMap: Record<SectionKey, string> = {
     hero: renderHeroSection(bp, ctx),
     tarja: `<section class="bannerTarjaModule" id="bannerTarja-benefits" data-irb-section="tarja">
-        <div class="container">${tarjaBenefitsHtml}</div>
+        ${resolveVariant(bp, "tarja") === "classic" ? `<div class="container">${tarjaBenefitsHtml}</div>` : tarjaBenefitsHtml}
       </section>`,
     editorialGallery: `<section class="htmlContent" id="htmlContent-editorial-gallery" data-irb-section="editorialGallery">
         <div class="container">${editorialGalleryBlock.html}</div>
       </section>`,
     slimBanner:
       bp.sections.slimBanner?.enabled !== false
-        ? `<section class="bannerModule bannerModule--slim" id="banner-slim" data-irb-section="slimBanner"><div class="container">${slimBannerHtml}</div></section>`
+        ? `<section class="bannerModule bannerModule--slim" id="banner-slim" data-irb-section="slimBanner">${resolveVariant(bp, "slimBanner") === "classic" ? `<div class="container">${slimBannerHtml}</div>` : slimBannerHtml}</section>`
         : "",
     showcase1: `<div id="vitrines" data-irb-section="showcase1">
         ${firstShowcaseHtml}

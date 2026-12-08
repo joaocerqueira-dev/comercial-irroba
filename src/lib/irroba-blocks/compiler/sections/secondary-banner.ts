@@ -1,11 +1,17 @@
 import { escapeAttr, escapeHtml, sanitizeCssColor, sanitizeUrl } from "../../sanitize";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 import type { StorefrontContext } from "../context";
+import { resolveVariant } from "@/lib/layout-patterns";
+import { renderSecondarySplit } from "./variants/banners";
 
 /** Banner Secundário de campanha (arte única ou editorial com texto). */
 export function renderSecondaryBannerHtml(bp: StoreBlueprint, ctx: StorefrontContext): string {
   const { secondaryBg, secondaryFg, radiusCss } = ctx;
   const secondaryBanner = bp.sections.secondaryBanner;
+  if (resolveVariant(bp, "secondaryBanner") === "split") {
+    const html = renderSecondarySplit(bp);
+    return html ? `<section class="secondaryBannerSection" data-irb-section="secondaryBanner">${html}</section>` : "";
+  }
   const secHeightPx = secondaryBanner?.heightPx
     ? Math.min(1000, Math.max(120, Math.round(secondaryBanner.heightPx)))
     : null;
