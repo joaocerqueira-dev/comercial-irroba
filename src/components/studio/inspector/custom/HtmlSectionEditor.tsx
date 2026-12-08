@@ -1,6 +1,6 @@
 "use client";
 
-import { HtmlAiEditor } from "../../HtmlAiEditor";
+import { OpenInHtmlEditorButton } from "../../OpenInHtmlEditor";
 import { Field } from "@/components/ui/Field";
 import type { CustomSection, StoreBlueprint } from "@/lib/types/blueprint";
 import type { CustomSectionUpdater } from "./types";
@@ -9,8 +9,6 @@ import type { CustomSectionUpdater } from "./types";
 export function HtmlSectionEditor({
   section: activeCustomSection,
   update: updateCustomSection,
-  bp,
-  previewId,
 }: {
   section: Extract<CustomSection, { kind: "html" }>;
   update: CustomSectionUpdater;
@@ -35,20 +33,7 @@ export function HtmlSectionEditor({
           </select>
         </Field>
       </div>
-      <HtmlAiEditor
-        previewId={previewId}
-        html={activeCustomSection.html}
-        sectionTitle={activeCustomSection.title}
-        widthMode={activeCustomSection.width}
-        bp={bp}
-        rich
-        onChange={(nextHtml) =>
-          updateCustomSection((cs) => (cs.kind === "html" ? { ...cs, html: nextHtml } : cs))
-        }
-        onSuggestedTitle={(nextTitle) =>
-          updateCustomSection((cs) => (cs.kind === "html" ? { ...cs, title: nextTitle } : cs))
-        }
-      />
+      <OpenInHtmlEditorButton blockKey={activeCustomSection.id} />
     </>
   );
 }

@@ -21,7 +21,7 @@ import { Modal } from "@/components/ui/Modal";
 import { SharePanel } from "@/components/studio/SharePanel";
 import { IrrobaLogo } from "@/components/ui/IrrobaLogo";
 import type { PageScope } from "@/components/studio/inspectorTargets";
-import type { StudioDevice, StudioState } from "@/components/studio/useStudioState";
+import type { EditorMode, StudioDevice, StudioState } from "@/components/studio/useStudioState";
 
 interface StudioTopBarProps {
   studio: StudioState;
@@ -74,7 +74,7 @@ export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopB
   };
   const isThemeView = activeTab === "preview" && editorMode === "tema";
 
-  const modeButton = (mode: "tema" | "configuracoes", label: string, Icon: typeof Monitor) => {
+  const modeButton = (mode: EditorMode, label: string, Icon: typeof Monitor) => {
     const selected = activeTab === "preview" && editorMode === mode;
     return (
       <button
@@ -127,6 +127,7 @@ export function StudioTopBar({ studio, sourceUrl, detectedPlatform }: StudioTopB
         >
           {modeButton("tema", "Tema", Paintbrush)}
           {modeButton("configuracoes", "Configurações", Settings2)}
+          {modeButton("html", "Editor HTML", Code2)}
         </div>
       </div>
 
