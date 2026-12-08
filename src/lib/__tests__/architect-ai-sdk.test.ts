@@ -126,4 +126,30 @@ describe("buildStoreBlueprint: cabeçalho LIME com a resposta da IA", () => {
     expect(h.home.menu.background).toBe(base.home.menu.background);
     expect(h.home.categoryLink).toEqual(base.home.categoryLink);
   });
+
+  it("variantes de seção: aplica as válidas da IA, ignora as inválidas e respeita os dados da loja", async () => {
+    const heuristic = await buildStoreBlueprint(extracted());
+    const base = heuristic.blueprint.sections.variants ?? {};
+    sdk.generateText.mockResolvedValueOnce({
+      text: JSON.stringify({
+        tone: "minimal",
+        sectionVariants: { testimonials: "quote", tarja: "inexistente", slimBanner: "boxed" },
+      }),
+    });
+    const result = await buildStoreBlueprint(extracted(), { ai: userAi(false) });
+    const v = result.blueprint.sections.variants ?? {};
+    expect(v.testimonials).toBe("quote");
+    expect(v.slimBanner).toBe("boxed");
+    expect(v.tarja).toBe(base.tarja);
+    const prompt = sdk.generateText.mock.calls[0][0].messages[0].content.at(-1).text as string;
+    expect(prompt).toContain('"sectionVariants"');
+    expect(prompt).toContain('"split"');
+  });
+
+  it("variantes de seção: vitrine em destaque com poucos produtos volta para a grade", async () => {
+    const few = makeSampleExtracted({ products: makeSampleExtracted().products.slice(0, 2) });
+    sdk.generateText.mockResolvedValueOnce({ text: JSON.stringify({ sectionVariants: { showcase: "featured" } }) });
+    const result = await buildStoreBlueprint(few, { ai: userAi(false) });
+    expect(result.blueprint.sections.variants?.showcase).toBe("classic");
+  });
 });

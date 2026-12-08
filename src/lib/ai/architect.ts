@@ -35,6 +35,11 @@ import {
   matchAllowedFont,
   pickFontPairingForStore,
   mapBorderRadius,
+  SECTION_VARIANT_VALUES,
+  VARIANT_SECTIONS,
+  applyVariantSafety,
+  parseSectionVariants,
+  pickSectionVariants,
 } from "@/lib/layout-patterns";
 import { buildAnimatedHtmlPresets } from "@/lib/layout-patterns/animated-html-presets";
 import {
@@ -801,6 +806,14 @@ export function buildHeuristicBlueprint(extracted: ExtractedStoreData): StoreBlu
       ),
       moodBanners,
       secondaryBanner,
+      variants: pickSectionVariants({
+        tone,
+        storeName: extracted.storeName,
+        // Cada vitrine recebe só parte dos produtos: vale o tamanho da 1ª.
+        productCount: showcases[0]?.productIds.length ?? 0,
+        hasHeroImage: heroExtracted.length > 0 || extracted.banners.length > 0,
+        heroIsArtwork: heroSlides[0]?.mode === "artwork",
+      }),
       promoStripText: `Descubra a essência e os detalhes de ${extracted.storeName}`,
       benefits: DEFAULT_COPY.benefits.map((b) => ({ ...b })),
       showcases,
@@ -964,6 +977,7 @@ Diretrizes obrigatórias:
 3. BANNERS: Classifique se o banner Hero principal já possui arte gráfica com texto ("artwork") ou se é foto limpa precisando de texto editorial ("editorial").
 4. COPY & DIFERENCIAIS REAIS DA MARCA: Escreva 4 benefícios reais coerentes com o que a loja oferece (sem jargões genéricos) e 3 depoimentos realistas mencionando o tipo de produto real da marca.
 5. DIAGNÓSTICO DE IDENTIDADE & CONVERSÃO: Traga de 2 a 3 insights práticos observados no screenshot do site original (um de identidade/paleta preservada e 1-2 sugestões de melhoria de contraste/CTA/UX com cor alternativa opcional para teste em 1 clique).
+6. COMPOSIÇÃO DAS SEÇÕES: Escolha em "sectionVariants" o estilo de cada seção que combina com a personalidade da marca no screenshot (ex.: boutique/luxo -> hero "split" e depoimentos "quote"; tech/eletrônicos -> vitrine "carousel" e tarja "compact"; loja jovem/colorida -> tarja "cards" e vitrine "featured"). "classic" é o padrão do LIME; evite deixar tudo "classic".
 
 Retorne APENAS um JSON válido com esta estrutura exata:
 {
@@ -996,6 +1010,9 @@ Retorne APENAS um JSON válido com esta estrutura exata:
   "showcase1Title": "título da vitrine 1",
   "showcase2Title": "título da vitrine 2",
   "buyButtonText": "Comprar" | "Comprar agora" | "Adicionar à sacola" | "Eu quero",
+  "sectionVariants": {
+${VARIANT_SECTIONS.map((k) => `    "${k}": ${SECTION_VARIANT_VALUES[k].map((v) => `"${v}"`).join(" | ")}`).join(",\n")}
+  },
   "benefits": [
     { "icon": "truck" | "credit-card" | "shield-check" | "refresh-cw", "title": "curto", "subtitle": "curto" }
   ],
@@ -1267,6 +1284,15 @@ Retorne APENAS um JSON válido com esta estrutura exata:
             : baseBlueprint.sections.announcementText,
         heroSlides: baseBlueprint.sections.heroSlides.map((s, idx) =>
           idx === 0 ? { ...s, mode: heroMode } : s
+        ),
+        // Só valores conhecidos; depois reaplica as regras que dependem dos dados da loja.
+        variants: applyVariantSafety(
+          parseSectionVariants(aiData.sectionVariants, baseBlueprint.sections.variants ?? {}),
+          {
+            productCount: baseBlueprint.sections.showcases[0]?.productIds.length ?? 0,
+            hasHeroImage: extracted.banners.length > 0,
+            heroIsArtwork: heroMode === "artwork",
+          }
         ),
         benefitsBanner: baseBlueprint.sections.benefitsBanner
           ? {
