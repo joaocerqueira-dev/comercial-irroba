@@ -16,16 +16,8 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import {
-  escapeHtml,
-  sanitizeCssColor,
-  sanitizeCustomHtmlBlock,
-  sanitizeFontName,
-  validateSunEditorHtml,
-} from "@/lib/irroba-blocks/sanitize";
-import { compileRichHtmlBlock } from "@/lib/irroba-blocks/rich-html";
-import { formatHtml } from "@/lib/irroba-blocks/format-html";
 import { HtmlCodeEditor } from "./HtmlCodeEditor";
+import { QUICK_PROMPT_CHIPS, buildSafeIframeSrcDoc, useHtmlAiEditor } from "./useHtmlAiEditor";
 import Link from "next/link";
 import { useAiStatus } from "./AiStatusContext";
 import { aiDisabledReason } from "@/lib/ai/status";
@@ -45,79 +37,6 @@ interface HtmlAiEditorProps {
   rich?: boolean;
 }
 
-const QUICK_PROMPT_CHIPS: Array<{ label: string; prompt: string; preferredMode?: "generate" | "refine" }> = [
-  {
-    label: "Grade 3 cards",
-    prompt:
-      "Crie uma grade responsiva com 3 cards elegantes usando as cores e fontes da marca, com destaque visual, título curto e descrição persuasiva em cada card.",
-    preferredMode: "generate",
-  },
-  {
-    label: "Bloco institucional",
-    prompt:
-      "Crie um bloco institucional contando a essência e os diferenciais da marca com título editorial, parágrafo objetivo e botão de ação com alto contraste.",
-    preferredMode: "generate",
-  },
-  {
-    label: "Tabela comparativa",
-    prompt:
-      "Crie uma tabela comparativa limpa e responsiva destacando os benefícios e diferenciais da loja em comparação ao padrão do mercado.",
-    preferredMode: "generate",
-  },
-  {
-    label: "FAQ acordeão",
-    prompt:
-      "Crie uma seção de Perguntas Frequentes (FAQ) usando tags HTML nativas <details> e <summary> estilizadas inline com as cores da loja.",
-    preferredMode: "generate",
-  },
-  {
-    label: "Melhorar responsividade",
-    prompt:
-      "Refine o HTML atual preservando textos e imagens, garantindo excelente visualização no celular com flex-wrap, max-width: 100% e espaçamentos confortáveis.",
-    preferredMode: "refine",
-  },
-  {
-    label: "Ajustar contraste",
-    prompt:
-      "Ajuste o contraste de cores, fundos e botões do HTML atual mantendo a identidade visual da loja para facilitar a leitura e aumentar conversão.",
-    preferredMode: "refine",
-  },
-];
-
-function buildSafeIframeSrcDoc(
-  rawHtml: string,
-  bp: StoreBlueprint,
-  widthMode: "container" | "full",
-  rich: boolean
-): string {
-  const cleanHtml = rich
-    ? `<div id="irb-preview">${compileRichHtmlBlock(rawHtml, "irb-preview")}</div>`
-    : sanitizeCustomHtmlBlock(rawHtml);
-  const bg = sanitizeCssColor(bp.theme.bodyBackground, "#FFFFFF");
-  const fg = sanitizeCssColor(bp.theme.bodyForeground, "#111827");
-  const bodyFont = escapeHtml(sanitizeFontName(bp.theme.bodyFont, "sans-serif"));
-  const innerStyle =
-    widthMode === "container"
-      ? "max-width:1280px;margin:0 auto;padding:12px 16px;"
-      : "width:100%;margin:0;padding:0;";
-
-  return `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<style>
-  *, *::before, *::after { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: ${bg}; color: ${fg}; font-family: '${bodyFont}', system-ui, -apple-system, sans-serif; }
-  img { max-width: 100%; height: auto; }
-</style>
-</head>
-<body>
-  <div style="${innerStyle}">${cleanHtml || '<p style="opacity:.6;font-size:13px;padding:16px;">Bloco HTML vazio.</p>'}</div>
-</body>
-</html>`;
-}
-
 export function HtmlAiEditor({
   previewId,
   html,
@@ -133,130 +52,37 @@ export function HtmlAiEditor({
   const textReason = aiDisabledReason(useAiStatus(), "text");
   const [prompt, setPrompt] = useState("");
   const [refineExisting, setRefineExisting] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [uploadingImg, setUploadingImg] = useState(false);
   const [showImagePicker, setShowImagePicker] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [aiSummary, setAiSummary] = useState<string | null>(null);
-  const [undoStack, setUndoStack] = useState<string[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
-  const [formatting, setFormatting] = useState(false);
   const codeId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const warnings = useMemo(() => validateSunEditorHtml(html, rich), [html, rich]);
-
-  const storeImagePool = useMemo(() => {
-    const seen = new Set<string>();
-    const items: Array<{ url: string; label: string }> = [];
-    const push = (url: string | undefined, lbl: string) => {
-      if (!url || seen.has(url)) return;
-      if (url.startsWith("/api/captures/") || /^https?:\/\//i.test(url)) {
-        seen.add(url);
-        items.push({ url, label: lbl });
-      }
-    };
-    push(bp.sections.hero.imageUrl, "Hero Principal");
-    bp.sections.heroSlides.forEach((s, i) => push(s.imageUrl, s.headline || `Slide ${i + 1}`));
-    push(bp.sections.secondaryBanner?.imageUrl, bp.sections.secondaryBanner?.headline || "Banner Secundário");
-    bp.sections.moodBanners.forEach((m, i) => push(m.imageUrl, m.title || `Galeria ${i + 1}`));
-    bp.products.slice(0, 8).forEach((p) => push(p.imageUrl, p.title));
-    return items.slice(0, 14);
-  }, [
-    bp.sections.hero.imageUrl,
-    bp.sections.heroSlides,
-    bp.sections.secondaryBanner,
-    bp.sections.moodBanners,
-    bp.products,
-  ]);
-
-  const pushUndo = (prevHtml: string) => {
-    setUndoStack((prev) => [...prev.slice(-9), prevHtml]);
-  };
-
-  const handleUndo = () => {
-    setUndoStack((prev) => {
-      if (prev.length === 0) return prev;
-      const copy = [...prev];
-      const last = copy.pop()!;
-      onChange(last);
-      setAiSummary("Alteração anterior restaurada.");
-      setErrorMsg(null);
-      return copy;
-    });
-  };
+  const {
+    loading,
+    uploadingImg,
+    formatting,
+    errorMsg,
+    aiSummary,
+    undoStack,
+    warnings,
+    storeImagePool,
+    handleUndo,
+    runAiGeneration: runAi,
+    handleFormat,
+    resetTo,
+    insertImageSnippet: insertImage,
+    handleUploadImage,
+  } = useHtmlAiEditor({ previewId, html, onChange, sectionTitle, onSuggestedTitle, widthMode, bp, rich });
 
   const runAiGeneration = async (overridePrompt?: string, overrideMode?: "generate" | "refine") => {
-    const cleanPrompt = (overridePrompt ?? prompt).trim();
-    if (cleanPrompt.length < 3) {
-      setErrorMsg("Descreva o que você deseja gerar ou ajustar (mínimo 3 caracteres).");
-      return;
-    }
-
-    const mode: "generate" | "refine" =
-      overrideMode ?? (html.trim() && refineExisting ? "refine" : "generate");
-
-    setLoading(true);
-    setErrorMsg(null);
-    setAiSummary(null);
-
-    try {
-      const res = await fetch(`/api/previews/${previewId}/ai-html`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: cleanPrompt,
-          currentHtml: mode === "refine" && html.trim() ? html : undefined,
-          sectionTitle,
-          widthMode,
-          mode,
-          rich,
-          themeOverride: {
-            primary: bp.theme.primaryBackground,
-            secondary: bp.theme.secondaryBackground,
-            background: bp.theme.bodyBackground,
-            foreground: bp.theme.bodyForeground,
-            headingFont: bp.theme.headingFont,
-            bodyFont: bp.theme.bodyFont,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || "Falha ao gerar HTML com IA.");
-      }
-
-      pushUndo(html);
-      onChange(await formatHtml(String(data.html || "")));
-      if (data.summary) setAiSummary(String(data.summary));
-      if (data.suggestedTitle && onSuggestedTitle) {
-        onSuggestedTitle(String(data.suggestedTitle));
-      }
-      if (!overridePrompt) setPrompt("");
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Erro ao gerar conteúdo HTML.");
-    } finally {
-      setLoading(false);
-    }
+    const mode = overrideMode ?? (html.trim() && refineExisting ? "refine" : "generate");
+    const result = await runAi(overridePrompt ?? prompt, mode);
+    if (result.ok && !overridePrompt) setPrompt("");
   };
 
-  const handleFormat = async () => {
-    if (!html.trim()) return;
-    setFormatting(true);
-    try {
-      const formatted = await formatHtml(html);
-      if (formatted === html) {
-        setAiSummary("O código já está formatado.");
-      } else {
-        pushUndo(html);
-        onChange(formatted);
-        setAiSummary("Código formatado.");
-      }
-      setErrorMsg(null);
-    } finally {
-      setFormatting(false);
-    }
+  const insertImageSnippet = (imageUrl: string, altText?: string) => {
+    insertImage(imageUrl, altText);
+    setShowImagePicker(false);
   };
 
   const formatButton = (
@@ -271,36 +97,6 @@ export function HtmlAiEditor({
       Formatar código
     </button>
   );
-
-  const insertImageSnippet = (imageUrl: string, altText = sectionTitle || bp.brand.name) => {
-    const cleanSnippet = `\n<div style="margin:16px 0;text-align:center;"><img src="${imageUrl.replace(/"/g, "&quot;")}" alt="${escapeHtml(altText)}" style="display:block;width:100%;max-width:100%;height:auto;border-radius:8px;" /></div>\n`;
-    pushUndo(html);
-    onChange(`${html.trimEnd()}${cleanSnippet}`);
-    setShowImagePicker(false);
-    setAiSummary("Imagem inserida no HTML.");
-  };
-
-  const handleUploadImage = async (file: File) => {
-    setUploadingImg(true);
-    setErrorMsg(null);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch(`/api/previews/${previewId}/upload-image`, {
-        method: "POST",
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.imageUrl) {
-        throw new Error(data?.error || "Erro ao enviar imagem.");
-      }
-      insertImageSnippet(String(data.imageUrl), file.name.replace(/\.[^.]+$/, ""));
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Erro no upload da imagem.");
-    } finally {
-      setUploadingImg(false);
-    }
-  };
 
   // Só monta o srcdoc (cheerio) com o modal aberto: fechado, nenhuma edição do Studio paga esse custo
   const iframeSrcDoc = useMemo(
@@ -465,11 +261,7 @@ export function HtmlAiEditor({
           {defaultResetHtml !== undefined && (
             <button
               type="button"
-              onClick={() => {
-                pushUndo(html);
-                onChange(defaultResetHtml);
-                setAiSummary("HTML padrão restaurado.");
-              }}
+              onClick={() => resetTo(defaultResetHtml, "HTML padrão restaurado.")}
               className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50"
             >
               <RotateCcw className="h-3 w-3" />

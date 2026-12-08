@@ -62,6 +62,25 @@ async function saveAndGetBlueprint(): Promise<StoreBlueprint> {
 }
 
 describe("StudioClient (fumaça)", () => {
+  it("aba Editor HTML: cria seção, edita o código e salva", async () => {
+    renderStudio();
+    await click(screen.getByRole("tab", { name: /Editor HTML/ }));
+    expect(screen.getByRole("region", { name: "Chat com a IA" })).toBeTruthy();
+    expect(screen.getByTitle("Prévia do bloco HTML")).toBeTruthy();
+
+    await click(screen.getByRole("button", { name: "Nova seção HTML" }));
+    const code = screen.getByLabelText("HTML, CSS e JS");
+    await act(async () => {
+      fireEvent.change(code, { target: { value: "<p>Editado na aba</p>" } });
+    });
+    const saved = await saveAndGetBlueprint();
+    const htmls = (saved.sections.customSections ?? []).filter((cs) => cs.kind === "html");
+    const created = htmls[htmls.length - 1];
+    expect(created.kind === "html" && created.html).toBe("<p>Editado na aba</p>");
+    // As seções HTML que já existiam não mudam
+    expect(htmls.slice(0, -1).every((cs) => cs.kind === "html" && cs.html !== "<p>Editado na aba</p>")).toBe(true);
+  });
+
   it("troca entre as abas do editor e do estúdio", async () => {
     renderStudio();
     expect(screen.getByLabelText("Nome da Loja")).toBeTruthy();
@@ -140,7 +159,7 @@ describe("StudioClient: barra, painel Cabeçalho e Configurações (Tema LIME)",
     expect(screen.getAllByRole("link", { name: /Ver prévia/ }).length).toBeGreaterThan(0);
     const bar = within(document.querySelector("header")!);
     expect(bar.queryByRole("button", { name: /Restaurar|Ajuda|Código|Layout de Preços|LIME/ })).toBeNull();
-    expect(bar.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Tema", "Configurações"]);
+    expect(bar.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Tema", "Configurações", "Editor HTML"]);
     for (const name of ["Desktop", "Tablet", "Mobile"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }

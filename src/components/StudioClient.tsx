@@ -6,6 +6,7 @@ import type { StoreBlueprint } from "@/lib/types/blueprint";
 import { ElementInspectorPanel } from "./studio/ElementInspectorPanel";
 import { FloatingThemePanel } from "./studio/FloatingThemePanel";
 import { ThemeSettingsScreen } from "./studio/settings/ThemeSettingsScreen";
+import { HtmlEditorScreen } from "./studio/HtmlEditorScreen";
 import { AiStatusContext } from "./studio/AiStatusContext";
 import { StudioTopBar } from "./studio/StudioTopBar";
 import { StudioWorkspace } from "./studio/StudioWorkspace";
@@ -96,6 +97,12 @@ export default function StudioClient({
       {activeTab === "preview" && editorMode === "configuracoes" && (
         <div {...editorModeTabs.getPanelProps("configuracoes", workspacePanelId)} className="flex min-h-0 flex-1 overflow-hidden">
           <ThemeSettingsScreen studio={studio} />
+        </div>
+      )}
+
+      {activeTab === "preview" && editorMode === "html" && (
+        <div {...editorModeTabs.getPanelProps("html", workspacePanelId)} className="flex min-h-0 flex-1 overflow-hidden">
+          <HtmlEditorScreen studio={studio} />
         </div>
       )}
 

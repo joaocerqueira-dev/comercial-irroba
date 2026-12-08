@@ -31,10 +31,10 @@ import {
 } from "./inspectorTargets";
 
 export type EditorSubTab = "insights" | "colors" | "banners" | "structure";
-/** Modo da barra no modelo Irroba: editor visual (Tema) ou a tela Configurações. */
-export type EditorMode = "tema" | "configuracoes";
+/** Modo da barra no modelo Irroba: editor visual (Tema), a tela Configurações ou o Editor HTML. */
+export type EditorMode = "tema" | "configuracoes" | "html";
 export type StudioDevice = "desktop" | "tablet" | "mobile";
-const EDITOR_MODES: readonly EditorMode[] = ["tema", "configuracoes"];
+const EDITOR_MODES: readonly EditorMode[] = ["tema", "configuracoes", "html"];
 const PREVIEW_DEBOUNCE_MS = 200;
 const STUDIO_TABS = ["preview", "compare", "export"] as const;
 const MOBILE_PANES = ["edit", "view"] as const;
@@ -360,6 +360,7 @@ export function useStudioState({
       { targetId: "custom-section", customSectionId: created.id, label: created.title },
       true
     );
+    return created.id;
   };
 
   const duplicateCustomSection = (customSectionId: string) => {
