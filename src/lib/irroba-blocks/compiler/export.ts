@@ -17,6 +17,7 @@ import {
   buildEditorialGalleryHtmlBlock,
   buildEditorialLookbookHtmlBlock,
 } from "./html-blocks";
+import { buildVariantExport } from "./variant-export";
 
 const HEADER_POSITION_LABELS: Record<HeaderScopeStyle["position"], string> = {
   relative: "Padrão",
@@ -196,6 +197,10 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
   const radiusInfo = RADIUS_MAP[bp.theme.radius];
   // Conteúdo HTML reservado exclusivamente para seções editoriais sofisticadas e seções HTML customizadas
   const htmlBlocks: HtmlBlockExport[] = [buildEditorialGalleryHtmlBlock(bp), buildEditorialLookbookHtmlBlock(bp)];
+  // Variantes sem módulo nativo no LIME viram Conteúdo HTML e tiram o módulo nativo do checklist.
+  const variantExport = buildVariantExport(bp);
+  htmlBlocks.push(...variantExport.htmlBlocks);
+  const replaced = variantExport.replaced;
 
   const limeSettings: CompiledExport["limeSettings"] = [
     { section: "Tema Base", field: "Layout Base", value: "LIME (Código 940001)" },
@@ -316,7 +321,7 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
   ];
 
   const bannerModulesChecklist: CompiledExport["bannerModulesChecklist"] = [
-    ...(bp.sections.heroSlides ?? [])
+    ...(replaced.has("hero") ? [] : bp.sections.heroSlides ?? [])
       .filter((s) => s.enabled)
       .map((s, idx) => ({
         slotName: `Banner Principal — Slide ${idx + 1}`,
@@ -329,7 +334,7 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
             ? "Tipo: Carrossel. Subir imagem original em 'Lista de banners para desktop' e versão vertical no Mobile."
             : `Tipo: Carrossel. Incluir arte com texto "${s.headline}" e CTA "${s.ctaText}" (Banner V2 não sobrepõe texto nativamente).`,
       })),
-    ...(bp.sections.slimBanner?.enabled
+    ...(bp.sections.slimBanner?.enabled && !replaced.has("slimBanner")
       ? [
           {
             slotName: "Banner Slim Promocional (Faixa Horizontal)",
@@ -344,7 +349,7 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
           },
         ]
       : []),
-    ...(bp.sections.secondaryBanner?.enabled && bp.sections.secondaryBanner.imageUrl
+    ...(bp.sections.secondaryBanner?.enabled && bp.sections.secondaryBanner.imageUrl && !replaced.has("secondaryBanner")
       ? [
           {
             slotName: "Banner Secundário de Campanha",
@@ -380,7 +385,9 @@ export function compileIrrobaExport(bp: StoreBlueprint): CompiledExport {
           title: b.title,
           description: b.subtitle,
         })),
-    notes: isSiteBenefits
+    notes: replaced.has("tarja")
+      ? "Não usar a Tarja Informativa nativa: o estilo escolhido sai no bloco de Conteúdo HTML \"Tarja de Benefícios\" (veja Blocos HTML)."
+      : isSiteBenefits
       ? "Selecionar 'Layout do Item: Apenas Imagem' e subir as artes originais na ordem abaixo. Ativar slider no Mobile."
       : "Selecionar 'Layout do Item: Horizontal' e cadastrar os 4 itens (Título + Descrição + ícone PNG). Se preferir faixa única, baixe a arte PNG gerada no Studio e use em 'Banner Versão 2'.",
   };

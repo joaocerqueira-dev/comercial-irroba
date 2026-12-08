@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHeuristicBlueprint } from "@/lib/ai/architect";
+import { buildHeuristicBlueprint as buildHeuristicBlueprintRaw } from "@/lib/ai/architect";
 import { contrastRatio } from "@/lib/ai/color-utils";
 import {
   compileIrrobaExport,
@@ -14,6 +14,12 @@ function cssBlock(html: string, selector: string): string {
   const start = html.indexOf(`    ${selector} {\n`);
   if (start < 0) return "";
   return html.slice(start, html.indexOf("}", start));
+}
+
+/** Estes testes cobrem o template clássico do LIME: zera as variantes escolhidas pela heurística. */
+function buildHeuristicBlueprint(extracted: ExtractedStoreData) {
+  const bp = buildHeuristicBlueprintRaw(extracted);
+  return { ...bp, sections: { ...bp.sections, variants: undefined } };
 }
 
 function makeSampleExtracted(overrides: Partial<ExtractedStoreData> = {}): ExtractedStoreData {

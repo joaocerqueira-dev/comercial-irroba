@@ -5,12 +5,14 @@ import { BannerDimensionsControl } from "../BannerDimensionsControl";
 import { ColorField } from "../ColorField";
 import { Field } from "@/components/ui/Field";
 import { patchSecondaryBanner } from "../editors/bannerUpdaters";
+import { SectionVariantPicker } from "./SectionVariantPicker";
 import type { InspectorTargetProps } from "./types";
 
 /** Banner secundário de campanha. */
 export function SecondaryBannerInspector({ previewId, bp, onUpdateBp }: InspectorTargetProps) {
   return (
     <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
+      <SectionVariantPicker section="secondaryBanner" bp={bp} onUpdateBp={onUpdateBp} />
       <BannerDimensionsControl
         title="Tamanho do Banner Secundário (PX)"
         heightPx={bp.sections.secondaryBanner?.heightPx}

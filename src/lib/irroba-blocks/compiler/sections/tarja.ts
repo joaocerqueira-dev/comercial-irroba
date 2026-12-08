@@ -1,11 +1,17 @@
 import { generateBenefitsBannerDataUri } from "../../banner-art-generator";
 import { getBenefitSvgIcon } from "../../icons";
 import { escapeAttr, escapeHtml, sanitizeCssColor, sanitizeUrl } from "../../sanitize";
-import { CONTAINER_WIDTH_PX, PALETTE, TARJA_WIDTH, STOREFRONT_GRAYS as G } from "@/lib/layout-patterns";
+import { CONTAINER_WIDTH_PX, PALETTE, TARJA_WIDTH, STOREFRONT_GRAYS as G, resolveVariant } from "@/lib/layout-patterns";
+import { renderTarjaVariant } from "./variants/lists";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 import { RADIUS_MAP } from "../helpers";
 
 export function renderTarjaBenefitsHtml(bp: StoreBlueprint): string {
+  const variant = resolveVariant(bp, "tarja");
+  if (variant !== "classic") {
+    const html = renderTarjaVariant(bp, variant);
+    if (html) return html;
+  }
   const cfg = bp.sections.benefitsBanner;
   const bg = sanitizeCssColor(cfg?.backgroundColor ?? bp.theme.neutralBackground, PALETTE.neutralSurface);
   const primary = sanitizeCssColor(bp.theme.primaryBackground, PALETTE.ink);

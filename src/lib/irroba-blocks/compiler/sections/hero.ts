@@ -2,8 +2,11 @@ import { IRROBA_ICONS } from "../../icons";
 import { escapeAttr, escapeHtml, sanitizeUrl } from "../../sanitize";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 import type { StorefrontContext } from "../context";
+import { resolveVariant } from "@/lib/layout-patterns";
+import { heroVariantStyle, renderHeroSlideInner, type HeroVariant } from "./variants/banners";
+import { variantPalette } from "./variants/shared";
 
-function getHeroSlidesToRender(bp: StoreBlueprint) {
+export function getHeroSlidesToRender(bp: StoreBlueprint) {
   const activeSlides = (bp.sections.heroSlides ?? []).filter((s) => s.enabled);
   const slidesToRender =
     activeSlides.length > 0
@@ -25,10 +28,16 @@ function getHeroSlidesToRender(bp: StoreBlueprint) {
 
 function renderHeroSlidesHtml(
   bp: StoreBlueprint,
-  slidesToRender: ReturnType<typeof getHeroSlidesToRender>
+  slidesToRender: ReturnType<typeof getHeroSlidesToRender>,
+  variant: HeroVariant | null
 ): string {
   return slidesToRender
     .map((slide, idx) => {
+      if (variant) {
+        return `<div class="heroSlide ${idx === 0 ? "active" : ""}" data-slide-idx="${idx}">
+${renderHeroSlideInner(bp, slide, idx, variant)}
+</div>`;
+      }
       const imgUrl = escapeAttr(sanitizeUrl(slide.imageUrl, ""));
       if (slide.mode === "artwork") {
         return `<div class="heroSlide ${idx === 0 ? "active" : ""}" data-slide-idx="${idx}">
@@ -57,9 +66,18 @@ function renderHeroSlidesHtml(
 export function renderHeroSection(bp: StoreBlueprint, ctx: StorefrontContext): string {
   const { heroCustomWidthPx } = ctx;
   const slidesToRender = getHeroSlidesToRender(bp);
-  const heroSlidesHtml = renderHeroSlidesHtml(bp, slidesToRender);
-  return `<section class="bannerModule" data-irb-section="hero">
-        <div class="${!heroCustomWidthPx && bp.visualOverrides.banner.width === "container" ? "container" : ""}" style="position:relative;${heroCustomWidthPx ? `max-width:${heroCustomWidthPx}px;margin:0 auto;padding:0 20px;` : ""}">
+  const resolved = resolveVariant(bp, "hero");
+  const variant: HeroVariant | null = resolved === "classic" ? null : resolved;
+  const heroSlidesHtml = renderHeroSlidesHtml(bp, slidesToRender, variant);
+  // Variante cuida da própria largura; o wrapper só mantém o carrossel e as setas.
+  const wrapClass = variant
+    ? ""
+    : !heroCustomWidthPx && bp.visualOverrides.banner.width === "container"
+      ? "container"
+      : "";
+  const wrapWidth = !variant && heroCustomWidthPx ? `max-width:${heroCustomWidthPx}px;margin:0 auto;padding:0 20px;` : "";
+  return `<section class="bannerModule${variant ? ` bannerModule--${variant}` : ""}" data-irb-section="hero">${variant ? `\n        ${heroVariantStyle(variant, variantPalette(bp))}` : ""}
+        <div class="${wrapClass}" style="position:relative;${wrapWidth}">
           ${heroSlidesHtml}
           ${
             slidesToRender.length > 1

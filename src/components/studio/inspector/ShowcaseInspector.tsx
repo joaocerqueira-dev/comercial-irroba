@@ -2,6 +2,7 @@
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { CardStyleControls } from "./CardStyleControls";
+import { SectionVariantPicker } from "./SectionVariantPicker";
 import type { InspectorTargetProps } from "./types";
 
 /** Vitrine principal e vitrines adicionais. */
@@ -15,6 +16,7 @@ export function ShowcaseInspector({ bp, selection, onUpdateBp, onSelect }: Inspe
 
   return (
     <div className="space-y-3">
+      <SectionVariantPicker section="showcase" bp={bp} onUpdateBp={onUpdateBp} />
       <div className="space-y-2.5 rounded-xl border border-zinc-200 bg-white p-3">
         <div className="flex items-center justify-between">
           <span className="font-bold text-zinc-800">Títulos das Vitrines</span>

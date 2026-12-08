@@ -1,9 +1,15 @@
 import { escapeHtml } from "../../sanitize";
-import { DEFAULT_COPY } from "@/lib/layout-patterns";
+import { DEFAULT_COPY, resolveVariant } from "@/lib/layout-patterns";
+import { renderTestimonialsVariant } from "./variants/lists";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 
 /** Avaliações de Clientes. */
 export function renderTestimonialsSection(bp: StoreBlueprint): string {
+  const variant = resolveVariant(bp, "testimonials");
+  if (variant !== "classic") {
+    const html = renderTestimonialsVariant(bp, variant);
+    if (html) return `<div data-irb-section="testimonials">${html}</div>`;
+  }
   const testimonialsHtml = bp.sections.testimonials
     .map(
       (t) => `<div class="reviewCard">

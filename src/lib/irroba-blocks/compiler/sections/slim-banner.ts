@@ -1,9 +1,11 @@
 import { escapeAttr, escapeHtml, sanitizeCssColor, sanitizeUrl } from "../../sanitize";
-import { CONTAINER_WIDTH_PX, DEFAULT_COPY, PALETTE } from "@/lib/layout-patterns";
+import { CONTAINER_WIDTH_PX, DEFAULT_COPY, PALETTE, resolveVariant } from "@/lib/layout-patterns";
+import { renderSlimBoxed } from "./variants/banners";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
 import { RADIUS_MAP } from "../helpers";
 
 export function renderSlimBannerHtml(bp: StoreBlueprint): string {
+  if (resolveVariant(bp, "slimBanner") === "boxed") return renderSlimBoxed(bp);
   const slim = bp.sections.slimBanner;
   const bg = sanitizeCssColor(slim?.backgroundColor ?? bp.theme.secondaryBackground, PALETTE.ink);
   const fg = sanitizeCssColor(slim?.textColor ?? bp.theme.secondaryForeground, PALETTE.white);

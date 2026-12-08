@@ -1,6 +1,7 @@
 import { escapeAttr, escapeHtml, formatBrl, sanitizeUrl } from "../../sanitize";
 import type { StoreBlueprint } from "@/lib/types/blueprint";
-import { PRODUCT_CARD_DEFAULTS } from "@/lib/layout-patterns";
+import { PRODUCT_CARD_DEFAULTS, resolveVariant, showcaseVariantFits } from "@/lib/layout-patterns";
+import { renderShowcaseVariant } from "./variants/lists";
 
 const TITLE_ALIGNS = ["left", "center", "right"] as const;
 
@@ -55,6 +56,12 @@ export function renderShowcases(bp: StoreBlueprint): {
       .filter((p): p is StoreBlueprint["products"][number] => Boolean(p));
     const list = items.length > 0 ? items : visibleProducts.slice(0, 8);
     if (list.length === 0) return "";
+
+    const variant = resolveVariant(bp, "showcase");
+    // Poucos produtos para o estilo escolhido (ex.: escolhido à mão no Studio): grade clássica.
+    if (variant !== "classic" && showcaseVariantFits(variant, list.length)) {
+      return renderShowcaseVariant(bp, showcase, list, index, variant);
+    }
 
     const cards = list
       .map((p) => buildProductCardMarkup(p, bp.visualOverrides.pageProduct.buyButtonText))
