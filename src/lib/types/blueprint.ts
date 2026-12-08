@@ -1,5 +1,6 @@
 import { DEFAULT_COPY } from "@/lib/layout-patterns/copy";
 import { LIME_ANNOUNCEMENT_DEFAULTS, LIME_HEADER_DEFAULTS } from "@/lib/layout-patterns/lime-presets";
+import { SECTION_VARIANT_VALUES } from "@/lib/layout-patterns/section-variants";
 import { z } from "zod";
 
 /** Teto de URL de imagem no blueprint (URLs reais ficam bem abaixo disso). */
@@ -348,6 +349,19 @@ export const CustomSectionSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type CustomSection = z.infer<typeof CustomSectionSchema>;
+
+/** Variante visual por seção; valor desconhecido vira `undefined` (= clássico) em vez de invalidar. */
+export const SectionVariantsSchema = z
+  .object({
+    hero: z.enum(SECTION_VARIANT_VALUES.hero).optional().catch(undefined),
+    showcase: z.enum(SECTION_VARIANT_VALUES.showcase).optional().catch(undefined),
+    tarja: z.enum(SECTION_VARIANT_VALUES.tarja).optional().catch(undefined),
+    testimonials: z.enum(SECTION_VARIANT_VALUES.testimonials).optional().catch(undefined),
+    secondaryBanner: z.enum(SECTION_VARIANT_VALUES.secondaryBanner).optional().catch(undefined),
+    slimBanner: z.enum(SECTION_VARIANT_VALUES.slimBanner).optional().catch(undefined),
+  })
+  .optional()
+  .catch(undefined);
 
 export const SectionConfigSchema = z.object({
   id: z.string().min(1).max(120),
@@ -955,6 +969,7 @@ export const StoreBlueprintSchema = z.object({
       })
       .optional(),
     layout: z.array(SectionConfigSchema).optional(),
+    variants: SectionVariantsSchema,
     customSections: z.array(CustomSectionSchema).optional(),
     editorialGalleryCustomHtml: z.string().max(150000).optional(),
     editorialLookbookCustomHtml: z.string().max(150000).optional(),

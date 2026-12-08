@@ -8,3 +8,4 @@ export * from "./typography";
 export * from "./copy";
 export * from "./ai";
 export * from "./lime-presets";
+export * from "./section-variants";
