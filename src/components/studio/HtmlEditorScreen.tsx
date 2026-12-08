@@ -112,7 +112,7 @@ function useHtmlBlocks(studio: StudioState): HtmlBlock[] {
 /** Aba "Editor HTML": chat com a IA, código e prévia do bloco lado a lado. */
 export function HtmlEditorScreen({ studio }: { studio: StudioState }) {
   const blocks = useHtmlBlocks(studio);
-  const [selectedKey, setSelectedKey] = useState<string>(() => blocks[0]?.key ?? "");
+  const { htmlEditorKey: selectedKey, setHtmlEditorKey: setSelectedKey } = studio;
   const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
   const selectId = useId();
   const block = blocks.find((b) => b.key === selectedKey) ?? blocks[0];

@@ -5,8 +5,7 @@ import { AiImageSlot } from "../AiImageSlot";
 import { BannerDimensionsControl } from "../BannerDimensionsControl";
 import { Field } from "@/components/ui/Field";
 import { patchMoodBanner } from "../editors/bannerUpdaters";
-import { getDefaultEditorialGalleryHtml } from "@/lib/irroba-blocks/compiler";
-import { HtmlAiEditor } from "../HtmlAiEditor";
+import { OpenInHtmlEditorButton } from "../OpenInHtmlEditor";
 import type { InspectorTargetProps } from "./types";
 
 /** Galeria editorial (mood banners 3:4). */
@@ -118,37 +117,7 @@ export function EditorialGalleryInspector({ previewId, bp, selection, onUpdateBp
         </div>
       ))}
 
-      {(() => {
-        const defaultGalleryHtml = getDefaultEditorialGalleryHtml(bp);
-        return (
-          <details className="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-2.5">
-            <summary className="cursor-pointer select-none text-xs font-semibold text-emerald-900">
-              Editar HTML com IA (Avançado)
-              {bp.sections.editorialGalleryCustomHtml ? " · Customizado" : ""}
-            </summary>
-            <div className="mt-3">
-              <HtmlAiEditor
-                previewId={previewId}
-                html={bp.sections.editorialGalleryCustomHtml ?? defaultGalleryHtml}
-                defaultResetHtml={defaultGalleryHtml}
-                sectionTitle={bp.sections.moodSectionTitle}
-                widthMode="container"
-                bp={bp}
-                onChange={(nextHtml) =>
-                  onUpdateBp((prev) => ({
-                    ...prev,
-                    sections: {
-                      ...prev.sections,
-                      editorialGalleryCustomHtml:
-                        nextHtml === defaultGalleryHtml || !nextHtml.trim() ? undefined : nextHtml,
-                    },
-                  }))
-                }
-              />
-            </div>
-          </details>
-        );
-      })()}
+      <OpenInHtmlEditorButton blockKey="editorialGallery" customized={Boolean(bp.sections.editorialGalleryCustomHtml)} />
     </div>
   );
 }

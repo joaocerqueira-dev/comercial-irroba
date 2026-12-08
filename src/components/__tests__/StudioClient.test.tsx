@@ -62,6 +62,23 @@ async function saveAndGetBlueprint(): Promise<StoreBlueprint> {
 }
 
 describe("StudioClient (fumaça)", () => {
+  it("painel lateral leva a seção HTML para a aba Editor HTML", async () => {
+    renderStudio();
+    await click(screen.getByRole("tab", { name: /Editor HTML/ }));
+    await click(screen.getByRole("button", { name: "Nova seção HTML" }));
+    const select = screen.getByLabelText("Bloco") as HTMLSelectElement;
+    const createdId = select.value;
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "editorialGallery" } });
+    });
+
+    // No Tema, a seção recém-criada está selecionada e o painel só tem o atalho
+    await click(screen.getByRole("tab", { name: /Tema/ }));
+    expect(screen.queryByLabelText("Código HTML")).toBeNull();
+    await click(screen.getByRole("button", { name: "Abrir no Editor HTML" }));
+    expect((screen.getByLabelText("Bloco") as HTMLSelectElement).value).toBe(createdId);
+  });
+
   it("aba Editor HTML: cria seção, edita o código e salva", async () => {
     renderStudio();
     await click(screen.getByRole("tab", { name: /Editor HTML/ }));

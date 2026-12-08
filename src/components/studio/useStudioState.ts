@@ -72,6 +72,8 @@ export function useStudioState({
   const [editorTab, setEditorTab] = useState<EditorSubTab>("insights");
   const [device, setDevice] = useState<StudioDevice>("desktop");
   const [editorMode, setEditorMode] = useState<EditorMode>("tema");
+  // Bloco aberto na aba Editor HTML (id da seção HTML, "editorialGallery" ou "editorialLookbook")
+  const [htmlEditorKey, setHtmlEditorKey] = useState<string | null>(null);
   const [pageScope, setPageScopeState] = useState<PageScope>("home");
   const [inspectMode, setInspectMode] = useState(true);
   const [selectedElement, setSelectedElement] = useState<InspectorSelection | null>(null);
@@ -139,6 +141,12 @@ export function useStudioState({
   // Seleção que vai para a barra lateral (os alvos do tema abrem o painel flutuante)
   const sidebarSelection = selectedElement && !isFloatingPanelTarget(selectedElement.targetId) ? selectedElement : null;
   const floatingSelection = selectedElement && isFloatingPanelTarget(selectedElement.targetId) ? selectedElement : null;
+
+  const openHtmlEditor = useCallback((blockKey: string) => {
+    setHtmlEditorKey(blockKey);
+    setEditorMode("html");
+    setActiveTab("preview");
+  }, []);
 
   const studioTabs = useTabs({ tabs: STUDIO_TABS, selected: activeTab, onSelect: setActiveTab });
   const editorModeTabs = useTabs({
@@ -644,6 +652,9 @@ export function useStudioState({
     editorMode,
     setEditorMode,
     editorModeTabs,
+    htmlEditorKey,
+    setHtmlEditorKey,
+    openHtmlEditor,
     pageScope,
     setPageScope,
     sidebarSelection,

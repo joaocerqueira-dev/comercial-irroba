@@ -7,6 +7,7 @@ import { ElementInspectorPanel } from "./studio/ElementInspectorPanel";
 import { FloatingThemePanel } from "./studio/FloatingThemePanel";
 import { ThemeSettingsScreen } from "./studio/settings/ThemeSettingsScreen";
 import { HtmlEditorScreen } from "./studio/HtmlEditorScreen";
+import { OpenHtmlEditorContext } from "./studio/OpenInHtmlEditor";
 import { AiStatusContext } from "./studio/AiStatusContext";
 import { StudioTopBar } from "./studio/StudioTopBar";
 import { StudioWorkspace } from "./studio/StudioWorkspace";
@@ -84,6 +85,7 @@ export default function StudioClient({
 
   return (
     <AiStatusContext.Provider value={aiStatus}>
+    <OpenHtmlEditorContext.Provider value={studio.openHtmlEditor}>
     <div className="flex h-screen flex-col bg-irroba-surface">
       {/* Top Bar — Irroba BrandBook 2026 */}
       <StudioTopBar studio={studio} sourceUrl={sourceUrl} detectedPlatform={detectedPlatform} />
@@ -288,6 +290,7 @@ export default function StudioClient({
           studio={studio} selection={floatingSelection} />
       )}
     </div>
+    </OpenHtmlEditorContext.Provider>
     </AiStatusContext.Provider>
   );
 }

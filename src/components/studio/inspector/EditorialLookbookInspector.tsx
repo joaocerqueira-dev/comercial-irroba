@@ -3,8 +3,7 @@
 import { AiImageSlot } from "../AiImageSlot";
 import { Field } from "@/components/ui/Field";
 import { resolveLookbookImages } from "@/lib/irroba-blocks/lookbook-images";
-import { getDefaultEditorialLookbookHtml } from "@/lib/irroba-blocks/compiler";
-import { HtmlAiEditor } from "../HtmlAiEditor";
+import { OpenInHtmlEditorButton } from "../OpenInHtmlEditor";
 import type { InspectorTargetProps } from "./types";
 
 /** Lookbook & manifesto. */
@@ -155,37 +154,7 @@ export function EditorialLookbookInspector({ previewId, bp, onUpdateBp }: Inspec
         }
       />
 
-      {(() => {
-        const defaultLookbookHtml = getDefaultEditorialLookbookHtml(bp);
-        return (
-          <details className="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-2.5">
-            <summary className="cursor-pointer select-none text-xs font-semibold text-emerald-900">
-              Editar HTML com IA (Avançado)
-              {bp.sections.editorialLookbookCustomHtml ? " · Customizado" : ""}
-            </summary>
-            <div className="mt-3">
-              <HtmlAiEditor
-                previewId={previewId}
-                html={bp.sections.editorialLookbookCustomHtml ?? defaultLookbookHtml}
-                defaultResetHtml={defaultLookbookHtml}
-                sectionTitle={bp.sections.lookbook?.headline || "Lookbook & Manifesto"}
-                widthMode="container"
-                bp={bp}
-                onChange={(nextHtml) =>
-                  onUpdateBp((prev) => ({
-                    ...prev,
-                    sections: {
-                      ...prev.sections,
-                      editorialLookbookCustomHtml:
-                        nextHtml === defaultLookbookHtml || !nextHtml.trim() ? undefined : nextHtml,
-                    },
-                  }))
-                }
-              />
-            </div>
-          </details>
-        );
-      })()}
+      <OpenInHtmlEditorButton blockKey="editorialLookbook" customized={Boolean(bp.sections.editorialLookbookCustomHtml)} />
     </div>
   );
 }
