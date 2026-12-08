@@ -6,12 +6,14 @@ import { ColorField } from "../ColorField";
 import { PALETTE } from "@/lib/layout-patterns/palette";
 import { Field } from "@/components/ui/Field";
 import { patchSlimBanner } from "../editors/bannerUpdaters";
+import { SectionVariantPicker } from "./SectionVariantPicker";
 import type { InspectorTargetProps } from "./types";
 
 /** Banner slim promocional. */
 export function SlimBannerInspector({ previewId, bp, onUpdateBp }: InspectorTargetProps) {
   return (
     <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
+      <SectionVariantPicker section="slimBanner" bp={bp} onUpdateBp={onUpdateBp} />
       <BannerDimensionsControl
         title="Tamanho do Banner Slim (PX)"
         heightPx={bp.sections.slimBanner?.heightPx}

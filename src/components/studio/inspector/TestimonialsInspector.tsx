@@ -2,12 +2,14 @@
 
 import { Plus, Star, Trash2 } from "lucide-react";
 import { Field } from "@/components/ui/Field";
+import { SectionVariantPicker } from "./SectionVariantPicker";
 import type { InspectorTargetProps } from "./types";
 
 /** Avaliações de clientes. */
 export function TestimonialsInspector({ bp, selection, onUpdateBp }: InspectorTargetProps) {
   return (
     <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
+      <SectionVariantPicker section="testimonials" bp={bp} onUpdateBp={onUpdateBp} />
       <div>
         <Field label="Título da Seção" labelClassName="mb-1 block font-semibold text-zinc-700">
         <input
