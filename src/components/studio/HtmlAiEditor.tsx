@@ -1,7 +1,7 @@
 "use client";
 
 import { Field } from "@/components/ui/Field";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   Code2,
   Expand,
@@ -13,6 +13,7 @@ import {
   Sparkles,
   Undo2,
   Upload,
+  WandSparkles,
   X,
 } from "lucide-react";
 import {
@@ -23,6 +24,8 @@ import {
   validateSunEditorHtml,
 } from "@/lib/irroba-blocks/sanitize";
 import { compileRichHtmlBlock } from "@/lib/irroba-blocks/rich-html";
+import { formatHtml } from "@/lib/irroba-blocks/format-html";
+import { HtmlCodeEditor } from "./HtmlCodeEditor";
 import Link from "next/link";
 import { useAiStatus } from "./AiStatusContext";
 import { aiDisabledReason } from "@/lib/ai/status";
@@ -138,6 +141,8 @@ export function HtmlAiEditor({
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
+  const [formatting, setFormatting] = useState(false);
+  const codeId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const warnings = useMemo(() => validateSunEditorHtml(html, rich), [html, rich]);
@@ -223,7 +228,7 @@ export function HtmlAiEditor({
       }
 
       pushUndo(html);
-      onChange(String(data.html || ""));
+      onChange(await formatHtml(String(data.html || "")));
       if (data.summary) setAiSummary(String(data.summary));
       if (data.suggestedTitle && onSuggestedTitle) {
         onSuggestedTitle(String(data.suggestedTitle));
@@ -235,6 +240,37 @@ export function HtmlAiEditor({
       setLoading(false);
     }
   };
+
+  const handleFormat = async () => {
+    if (!html.trim()) return;
+    setFormatting(true);
+    try {
+      const formatted = await formatHtml(html);
+      if (formatted === html) {
+        setAiSummary("O código já está formatado.");
+      } else {
+        pushUndo(html);
+        onChange(formatted);
+        setAiSummary("Código formatado.");
+      }
+      setErrorMsg(null);
+    } finally {
+      setFormatting(false);
+    }
+  };
+
+  const formatButton = (
+    <button
+      type="button"
+      disabled={formatting || !html.trim()}
+      onClick={() => void handleFormat()}
+      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+      title="Indentar o código: uma tag por linha, CSS e JS organizados"
+    >
+      {formatting ? <Loader2 className="h-3 w-3 animate-spin" /> : <WandSparkles className="h-3 w-3" />}
+      Formatar código
+    </button>
+  );
 
   const insertImageSnippet = (imageUrl: string, altText = sectionTitle || bp.brand.name) => {
     const cleanSnippet = `\n<div style="margin:16px 0;text-align:center;"><img src="${imageUrl.replace(/"/g, "&quot;")}" alt="${escapeHtml(altText)}" style="display:block;width:100%;max-width:100%;height:auto;border-radius:8px;" /></div>\n`;
@@ -476,16 +512,19 @@ export function HtmlAiEditor({
       )}
 
       <div>
-        <Field label="Código HTML" labelClassName="mb-1 block text-[11px] font-semibold text-zinc-600">
-          <textarea
-            rows={6}
-            value={html}
-            onChange={(e) => onChange(e.target.value)}
-            spellCheck={false}
-            placeholder='<div style="padding:32px 16px;text-align:center;">...</div>'
-            className="w-full rounded-lg border border-zinc-200 bg-zinc-950 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-emerald-200 outline-none focus:border-emerald-500"
-          />
-        </Field>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label htmlFor={codeId} className="text-[11px] font-semibold text-zinc-600">
+            Código HTML
+          </label>
+          {formatButton}
+        </div>
+        <HtmlCodeEditor
+          id={codeId}
+          value={html}
+          onChange={onChange}
+          placeholder='<div style="padding:32px 16px;text-align:center;">...</div>'
+          className="h-64 resize-y"
+        />
       </div>
 
       {/* Modal ampliado com código + preview seguro em iframe sandbox="" */}
@@ -534,15 +573,26 @@ export function HtmlAiEditor({
 
             <div className="grid flex-1 min-h-0 grid-cols-1 lg:grid-cols-2">
               <div className="flex flex-col border-b lg:border-b-0 lg:border-r border-zinc-200 p-3 min-h-0">
-                <span className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                  HTML Inline
-                </span>
-                <textarea
-                  value={html}
-                  onChange={(e) => onChange(e.target.value)}
-                  spellCheck={false}
-                  className="flex-1 w-full resize-none rounded-lg border border-zinc-200 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-emerald-200 outline-none focus:border-emerald-500"
-                />
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    {rich ? "HTML, CSS e JS" : "HTML Inline"}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {undoStack.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleUndo}
+                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+                        title="Desfazer última edição"
+                      >
+                        <Undo2 className="h-3 w-3" />
+                        Desfazer
+                      </button>
+                    )}
+                    {formatButton}
+                  </div>
+                </div>
+                <HtmlCodeEditor value={html} onChange={onChange} className="min-h-0 flex-1" />
               </div>
               <div className="flex flex-col bg-zinc-100 p-3 min-h-0">
                 <span className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
